@@ -1,0 +1,87 @@
+import { apiClient } from './api';
+import { User, LoginCredentials, RegisterData, AuthTokens } from '../types/auth';
+
+export const authService = {
+  async login(credentials: LoginCredentials) {
+    const response = await apiClient.post<{
+      user: User;
+      tokens: AuthTokens;
+    }>('/auth/login/', credentials);
+
+    localStorage.setItem('access_token', response.tokens.access);
+    localStorage.setItem('refresh_token', response.tokens.refresh);
+    
+    return response;
+  },
+
+  async register(data: RegisterData) {
+    console.log('Registration data being sent:', data);
+    const response = await apiClient.post<{
+      user: User;
+      tokens: AuthTokens;
+      message: string;
+    }>('/auth/register/', data);
+
+    localStorage.setItem('access_token', response.tokens.access);
+    localStorage.setItem('refresh_token', response.tokens.refresh);
+    
+    return response;
+  },
+
+  async logout() {
+    const refreshToken = localStorage.getItem('refresh_token');
+    
+    try {
+      await apiClient.post('/auth/logout/', { refresh_token: refreshToken });
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
+    }
+  },
+
+  async getProfile() {
+    return apiClient.get<User>('/auth/profile/');
+  },
+
+  async updateProfile(data: Partial<User>) {
+    return apiClient.patch<User>('/auth/profile/', data);
+  },
+
+  async changePassword(data: {
+    old_password: string;
+    new_password: string;
+    new_password_confirm: string;
+  }) {
+    return apiClient.post('/auth/password/change/', data);
+  },
+
+  async requestPasswordReset(email: string) {
+    return apiClient.post('/auth/password/reset/', { email });
+  },
+
+  async confirmPasswordReset(data: {
+    token: string;
+    password: string;
+    password_confirm: string;
+  }) {
+    return apiClient.post('/auth/password/reset/confirm/', data);
+  },
+
+  async verifyEmail(token: string) {
+    return apiClient.post('/auth/email/verify/', { token });
+  },
+
+  async resendVerificationEmail() {
+    return apiClient.post('/auth/email/resend-verification/');
+  },
+
+  isAuthenticated() {
+    return !!localStorage.getItem('access_token');
+  },
+
+  getAccessToken() {
+    return localStorage.getItem('access_token');
+  },
+};
