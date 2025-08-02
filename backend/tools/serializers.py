@@ -1,0 +1,149 @@
+from rest_framework import serializers
+from .models import Tool, ToolUsage, Document, Template, SavedResult
+
+
+class ToolSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tool
+        fields = [
+            'id', 'name', 'slug', 'description', 'category',
+            'icon', 'is_active', 'is_premium', 'usage_count'
+        ]
+        read_only_fields = ['id', 'usage_count']
+
+
+class ToolUsageSerializer(serializers.ModelSerializer):
+    tool_name = serializers.CharField(source='tool.name', read_only=True)
+    
+    class Meta:
+        model = ToolUsage
+        fields = [
+            'id', 'tool', 'tool_name', 'input_data', 'output_data',
+            'processing_time', 'tokens_used', 'error_message', 'created_at'
+        ]
+        read_only_fields = ['id', 'processing_time', 'tokens_used', 'created_at']
+
+
+class DocumentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Document
+        fields = [
+            'id', 'title', 'content', 'document_type', 'word_count',
+            'language', 'is_public', 'version', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'word_count', 'version', 'created_at', 'updated_at']
+    
+    def create(self, validated_data):
+        document = super().create(validated_data)
+        document.calculate_word_count()
+        return document
+
+
+class TemplateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Template
+        fields = [
+            'id', 'name', 'slug', 'description', 'category',
+            'content', 'variables', 'is_premium', 'usage_count'
+        ]
+        read_only_fields = ['id', 'slug', 'usage_count']
+
+
+class SavedResultSerializer(serializers.ModelSerializer):
+    tool_usage = ToolUsageSerializer(read_only=True)
+    
+    class Meta:
+        model = SavedResult
+        fields = [
+            'id', 'tool_usage', 'title', 'notes',
+            'is_favorite', 'created_at'
+        ]
+        read_only_fields = ['id', 'created_at']
+
+
+# Tool-specific serializers
+class ParaphraseSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    mode = serializers.ChoiceField(
+        choices=['standard', 'formal', 'creative', 'simple', 'expand', 'shorten'],
+        default='standard'
+    )
+
+
+class GrammarCheckSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+
+
+class EssayGeneratorSerializer(serializers.Serializer):
+    topic = serializers.CharField(max_length=500)
+    length = serializers.IntegerField(min_value=100, max_value=2000, default=500)
+    essay_type = serializers.ChoiceField(
+        choices=['argumentative', 'descriptive', 'narrative', 'expository', 'persuasive'],
+        default='argumentative'
+    )
+
+
+class SummarizerSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=50000)
+    length = serializers.ChoiceField(
+        choices=['short', 'medium', 'long', 'bullets'],
+        default='medium'
+    )
+
+
+class PlagiarismCheckSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=50000)
+
+
+class WritingImproverSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    focus = serializers.ChoiceField(
+        choices=['clarity', 'conciseness', 'engagement', 'academic', 'business'],
+        default='clarity'
+    )
+
+
+class OutlineGeneratorSerializer(serializers.Serializer):
+    topic = serializers.CharField(max_length=500)
+    outline_type = serializers.ChoiceField(
+        choices=['essay', 'article', 'report', 'story', 'presentation'],
+        default='essay'
+    )
+
+
+class TranslationSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    target_language = serializers.CharField(max_length=50)
+
+
+class TitleGeneratorSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=5000)
+    style = serializers.ChoiceField(
+        choices=['engaging', 'academic', 'seo', 'creative', 'professional'],
+        default='engaging'
+    )
+
+
+class ToneAnalyzerSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+
+
+class CitationGeneratorSerializer(serializers.Serializer):
+    source_info = serializers.DictField(
+        child=serializers.CharField(),
+        help_text="Dictionary containing source information (title, author, year, url, etc.)"
+    )
+    style = serializers.ChoiceField(
+        choices=['apa', 'mla', 'chicago', 'harvard'],
+        default='apa'
+    )
+
+
+class FlashcardGeneratorSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    num_cards = serializers.IntegerField(min_value=1, max_value=50, default=10)
+
+
+class QuizGeneratorSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    num_questions = serializers.IntegerField(min_value=1, max_value=20, default=5)

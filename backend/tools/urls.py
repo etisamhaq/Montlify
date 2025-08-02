@@ -1,0 +1,40 @@
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from . import views
+
+app_name = 'tools'
+
+router = DefaultRouter()
+router.register(r'documents', views.DocumentViewSet, basename='document')
+router.register(r'templates', views.TemplateViewSet, basename='template')
+router.register(r'saved-results', views.SavedResultViewSet, basename='saved-result')
+
+urlpatterns = [
+    # Tool list
+    path('', views.ToolListView.as_view(), name='tool_list'),
+    
+    # AI-powered tools (specific endpoints must come before slug pattern)
+    path('paraphrase/', views.ParaphraseView.as_view(), name='paraphrase'),
+    path('grammar-check/', views.GrammarCheckView.as_view(), name='grammar_check'),
+    path('essay-writer/', views.EssayGeneratorView.as_view(), name='essay_writer'),
+    path('summarizer/', views.SummarizerView.as_view(), name='summarizer'),
+    path('plagiarism-check/', views.PlagiarismCheckView.as_view(), name='plagiarism_check'),
+    path('writing-improver/', views.WritingImproverView.as_view(), name='writing_improver'),
+    path('outline-generator/', views.OutlineGeneratorView.as_view(), name='outline_generator'),
+    path('translator/', views.TranslationView.as_view(), name='translator'),
+    path('title-generator/', views.TitleGeneratorView.as_view(), name='title_generator'),
+    path('tone-analyzer/', views.ToneAnalyzerView.as_view(), name='tone_analyzer'),
+    path('citation-generator/', views.CitationGeneratorView.as_view(), name='citation_generator'),
+    path('flashcard-creator/', views.FlashcardGeneratorView.as_view(), name='flashcard_creator'),
+    path('quiz-generator/', views.QuizGeneratorView.as_view(), name='quiz_generator'),
+    path('research-assistant/', views.ResearchAssistantView.as_view(), name='research_assistant'),
+    
+    # Usage history
+    path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
+    
+    # Tool detail (must come after specific endpoints)
+    path('<slug:slug>/', views.ToolDetailView.as_view(), name='tool_detail'),
+    
+    # Include router URLs
+    path('', include(router.urls)),
+]
