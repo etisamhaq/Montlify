@@ -1,0 +1,756 @@
+from rest_framework import generics, status, permissions
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.decorators import action
+from rest_framework.viewsets import ModelViewSet
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.db.models import Q
+import time
+import logging
+
+from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .serializers import (
+    ToolSerializer, ToolUsageSerializer, DocumentSerializer,
+    TemplateSerializer, SavedResultSerializer,
+    ParaphraseSerializer, GrammarCheckSerializer, EssayGeneratorSerializer,
+    SummarizerSerializer, PlagiarismCheckSerializer, WritingImproverSerializer,
+    OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
+    ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
+    QuizGeneratorSerializer
+)
+from research.serializers import StartResearchSerializer
+from research.models import ResearchProject
+from research.tasks import conduct_research_task
+from .ai_service import AIService
+from .permissions import HasUsageQuota
+
+logger = logging.getLogger(__name__)
+
+
+class ToolListView(generics.ListAPIView):
+    """List all available tools"""
+    serializer_class = ToolSerializer
+    permission_classes = [permissions.AllowAny]
+    
+    def get_queryset(self):
+        queryset = Tool.objects.filter(is_active=True)
+        category = self.request.query_params.get('category')
+        if category:
+            queryset = queryset.filter(category=category)
+        return queryset
+
+
+class ToolDetailView(generics.RetrieveAPIView):
+    """Get details of a specific tool"""
+    serializer_class = ToolSerializer
+    permission_classes = [permissions.AllowAny]
+    lookup_field = 'slug'
+    
+    def get_queryset(self):
+        return Tool.objects.filter(is_active=True)
+
+
+class BaseToolView(APIView):
+    """Base view for AI tool endpoints"""
+    permission_classes = [permissions.AllowAny]  # Temporarily allow anonymous for testing
+    tool_slug = None
+    
+    def get_tool(self):
+        return get_object_or_404(Tool, slug=self.tool_slug, is_active=True)
+    
+    def handle_ai_error(self, error, tool_name):
+        """Standardized error handling for AI service errors"""
+        error_message = str(error)
+        logger.error(f"{tool_name} error: {error}")
+        
+        if "API key" in error_message or "not configured" in error_message:
+            return Response(
+                {'error': error_message},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        
+        return Response(
+            {'error': f'Failed to process {tool_name}. Please try again later.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+    
+    def check_permissions(self, request):
+        super().check_permissions(request)
+        tool = self.get_tool()
+        
+        # Check if tool is premium and user has access
+        # Temporarily disabled - all tools are free for now
+        # if tool.is_premium and (not request.user.is_authenticated or not request.user.is_pro):
+        #     self.permission_denied(
+        #         request,
+        #         message="This tool requires a Pro subscription"
+        #     )
+    
+    def create_usage_record(self, user, tool, input_data, output_data, processing_time, error_message=""):
+        """Create a usage record and update user quota"""
+        if not user.is_authenticated:
+            # For anonymous users, skip usage tracking
+            return None
+            
+        usage = ToolUsage.objects.create(
+            user=user,
+            tool=tool,
+            input_data=input_data,
+            output_data=output_data if not error_message else None,
+            processing_time=processing_time,
+            error_message=error_message,
+            tokens_used=len(str(input_data)) + len(str(output_data or ""))  # Simple estimation
+        )
+        
+        # Update user usage
+        user.increment_usage()
+        tool.increment_usage()
+        
+        return usage
+
+
+class ParaphraseView(BaseToolView):
+    """Paraphrase text with different modes"""
+    tool_slug = 'paraphrase'
+    
+    def post(self, request):
+        serializer = ParaphraseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.paraphrase(
+                text=serializer.validated_data['text'],
+                mode=serializer.validated_data['mode']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'paraphrased_text': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e)
+            )
+            return self.handle_ai_error(e, "paraphrase")
+
+
+class GrammarCheckView(BaseToolView):
+    """Check grammar and provide corrections"""
+    tool_slug = 'grammar-check'
+    
+    def post(self, request):
+        serializer = GrammarCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.check_grammar(
+                text=serializer.validated_data['text']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "grammar check")
+
+
+class EssayGeneratorView(BaseToolView):
+    """Generate essays on given topics"""
+    tool_slug = 'essay-writer'
+    
+    def post(self, request):
+        serializer = EssayGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_essay(
+                topic=serializer.validated_data['topic'],
+                length=serializer.validated_data['length'],
+                essay_type=serializer.validated_data['essay_type']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'essay': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Essay generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate essay'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class SummarizerView(BaseToolView):
+    """Summarize text content"""
+    tool_slug = 'summarizer'
+    
+    def post(self, request):
+        serializer = SummarizerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.summarize(
+                text=serializer.validated_data['text'],
+                length=serializer.validated_data['length']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'summary': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Summarization error: {e}")
+            return Response(
+                {'error': 'Failed to summarize text'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class DocumentViewSet(ModelViewSet):
+    """CRUD operations for user documents"""
+    serializer_class = DocumentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        return Document.objects.filter(user=self.request.user)
+    
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+    
+    @action(detail=True, methods=['post'])
+    def create_version(self, request, pk=None):
+        """Create a new version of a document"""
+        document = self.get_object()
+        new_version = document.create_version()
+        serializer = self.get_serializer(new_version)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+    
+    @action(detail=False, methods=['get'])
+    def public(self, request):
+        """Get public documents"""
+        queryset = Document.objects.filter(is_public=True)
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
+
+
+class TemplateViewSet(ModelViewSet):
+    """CRUD operations for templates"""
+    serializer_class = TemplateSerializer
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    
+    def get_queryset(self):
+        queryset = Template.objects.all()
+        category = self.request.query_params.get('category')
+        if category:
+            queryset = queryset.filter(category=category)
+        return queryset
+    
+    def perform_create(self, serializer):
+        if self.request.user.is_authenticated:
+            serializer.save(created_by=self.request.user)
+    
+    @action(detail=True, methods=['post'])
+    def use(self, request, pk=None):
+        """Use a template"""
+        template = self.get_object()
+        template.increment_usage()
+        return Response({'message': 'Template usage recorded'})
+
+
+class SavedResultViewSet(ModelViewSet):
+    """CRUD operations for saved results"""
+    serializer_class = SavedResultSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        queryset = SavedResult.objects.filter(user=self.request.user)
+        is_favorite = self.request.query_params.get('is_favorite')
+        if is_favorite:
+            queryset = queryset.filter(is_favorite=True)
+        return queryset
+    
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class ToolUsageHistoryView(generics.ListAPIView):
+    """Get user's tool usage history"""
+    serializer_class = ToolUsageSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        queryset = ToolUsage.objects.filter(user=self.request.user)
+        tool_id = self.request.query_params.get('tool_id')
+        if tool_id:
+            queryset = queryset.filter(tool_id=tool_id)
+        return queryset
+
+
+# Additional tool views
+class PlagiarismCheckView(BaseToolView):
+    tool_slug = 'plagiarism-check'
+    
+    def post(self, request):
+        serializer = PlagiarismCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.check_plagiarism(
+                text=serializer.validated_data['text']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Plagiarism check error: {e}")
+            return Response(
+                {'error': 'Failed to check plagiarism'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class WritingImproverView(BaseToolView):
+    tool_slug = 'writing-improver'
+    
+    def post(self, request):
+        serializer = WritingImproverSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.improve_writing(
+                text=serializer.validated_data['text'],
+                focus=serializer.validated_data['focus']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'improved_text': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Writing improvement error: {e}")
+            return Response(
+                {'error': 'Failed to improve writing'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class OutlineGeneratorView(BaseToolView):
+    tool_slug = 'outline-generator'
+    
+    def post(self, request):
+        serializer = OutlineGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_outline(
+                topic=serializer.validated_data['topic'],
+                outline_type=serializer.validated_data['outline_type']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'outline': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Outline generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate outline'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class TranslationView(BaseToolView):
+    tool_slug = 'translator'
+    
+    def post(self, request):
+        serializer = TranslationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.translate(
+                text=serializer.validated_data['text'],
+                target_language=serializer.validated_data['target_language']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'translated_text': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Translation error: {e}")
+            return Response(
+                {'error': 'Failed to translate text'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class TitleGeneratorView(BaseToolView):
+    tool_slug = 'title-generator'
+    
+    def post(self, request):
+        serializer = TitleGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_title(
+                content=serializer.validated_data['content'],
+                style=serializer.validated_data['style']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'titles': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Title generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate titles'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class ToneAnalyzerView(BaseToolView):
+    tool_slug = 'tone-analyzer'
+    
+    def post(self, request):
+        serializer = ToneAnalyzerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.analyze_tone(
+                text=serializer.validated_data['text']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Tone analysis error: {e}")
+            return Response(
+                {'error': 'Failed to analyze tone'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class CitationGeneratorView(BaseToolView):
+    tool_slug = 'citation-generator'
+    
+    def post(self, request):
+        serializer = CitationGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_citation(
+                source_info=serializer.validated_data['source_info'],
+                style=serializer.validated_data['style']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'citation': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Citation generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate citation'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class FlashcardGeneratorView(BaseToolView):
+    tool_slug = 'flashcard-creator'
+    
+    def post(self, request):
+        serializer = FlashcardGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.create_flashcards(
+                text=serializer.validated_data['text'],
+                num_cards=serializer.validated_data.get('num_cards', 10)
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'flashcards': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Flashcard generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate flashcards'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class QuizGeneratorView(BaseToolView):
+    tool_slug = 'quiz-generator'
+    
+    def post(self, request):
+        serializer = QuizGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_quiz(
+                text=serializer.validated_data['text'],
+                num_questions=serializer.validated_data.get('num_questions', 5)
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data={'quiz': result},
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Quiz generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate quiz'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class ResearchAssistantView(BaseToolView):
+    """Smart Research Assistant tool"""
+    tool_slug = 'research-assistant'
+    
+    def post(self, request):
+        serializer = StartResearchSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        
+        # Create research project
+        project = ResearchProject.objects.create(
+            user=request.user,
+            title=f"Research: {serializer.validated_data['topic'][:50]}",
+            topic=serializer.validated_data['topic'],
+            depth_level=serializer.validated_data['depth_level'],
+            max_sources=serializer.validated_data.get('max_sources', 10),
+            include_academic=serializer.validated_data.get('include_academic', True),
+            include_news=serializer.validated_data.get('include_news', True),
+            include_web=serializer.validated_data.get('include_web', True),
+        )
+        
+        # Start research asynchronously
+        conduct_research_task.delay(project.id)
+        
+        # Track usage
+        usage = self.create_usage_record(
+            user=request.user,
+            tool=tool,
+            input_data=serializer.validated_data,
+            output_data={'project_id': str(project.id)},
+            processing_time=0  # Async processing
+        )
+        
+        return Response({
+            'project_id': str(project.id),
+            'status': 'processing',
+            'message': 'Your research has started. Check back in a few minutes for results.',
+            'usage_id': usage.id if usage else None,
+        }, status=status.HTTP_202_ACCEPTED)
