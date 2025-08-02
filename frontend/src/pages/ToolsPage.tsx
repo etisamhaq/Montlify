@@ -1,0 +1,191 @@
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '../services/api';
+import ToolCard from '../components/ToolCard';
+import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+
+interface Tool {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  icon: string;
+  is_premium: boolean;
+  usage_count: number;
+}
+
+interface ToolsResponse {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: Tool[];
+}
+
+const categories = [
+  { value: 'all', label: 'All Tools' },
+  { value: 'writing', label: 'Writing Tools' },
+  { value: 'education', label: 'Education Tools' },
+  { value: 'seo', label: 'SEO Tools' },
+  { value: 'utility', label: 'Utility Tools' },
+];
+
+const ToolsPage: React.FC = () => {
+  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const { data: toolsData, isLoading, error } = useQuery<ToolsResponse>({
+    queryKey: ['tools', selectedCategory],
+    queryFn: async () => {
+      const params = selectedCategory !== 'all' ? { params: { category: selectedCategory } } : undefined;
+      return apiClient.get('/tools/', params);
+    },
+  });
+
+  const tools = toolsData?.results || [];
+
+  const filteredTools = tools?.filter(tool =>
+    tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    tool.description.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+      {/* Header */}
+      <div className="text-center mb-8">
+        <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
+          AI-Powered Writing Tools
+        </h1>
+        <p className="mt-4 text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+          Access over 150+ tools to enhance your writing, improve grammar, 
+          and create compelling content with the power of AI.
+        </p>
+      </div>
+
+      {/* Search and Filter */}
+      <div className="mb-8">
+        <div className="flex flex-col sm:flex-row gap-4">
+          {/* Search */}
+          <div className="flex-1">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
+              </div>
+              <input
+                type="search"
+                placeholder="Search tools..."
+                className="input pl-10"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Category Filter */}
+          <div className="sm:w-64">
+            <select
+              className="input"
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+            >
+              {categories.map((category) => (
+                <option key={category.value} value={category.value}>
+                  {category.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Tools Grid */}
+      {error ? (
+        <div className="text-center py-12">
+          <p className="text-red-500 dark:text-red-400">
+            Failed to load tools. Please try again later.
+          </p>
+        </div>
+      ) : isLoading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[...Array(6)].map((_, i) => (
+            <div key={i} className="card animate-pulse">
+              <div className="h-12 w-12 bg-gray-200 dark:bg-gray-700 rounded-lg mb-4"></div>
+              <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
+              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-full mb-4"></div>
+              <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
+            </div>
+          ))}
+        </div>
+      ) : filteredTools?.length === 0 ? (
+        <div className="text-center py-12">
+          <p className="text-gray-500 dark:text-gray-400">
+            No tools found matching your search.
+          </p>
+        </div>
+      ) : (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5 }}
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+        >
+          {filteredTools?.map((tool, index) => (
+            <motion.div
+              key={tool.id}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.05 }}
+            >
+              <ToolCard tool={tool} />
+            </motion.div>
+          ))}
+        </motion.div>
+      )}
+
+      {/* Featured Tools Section */}
+      <div className="mt-16">
+        <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+          Most Popular Tools
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="card bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900 dark:to-primary-800 border-primary-200 dark:border-primary-700">
+            <h3 className="text-xl font-semibold text-primary-900 dark:text-primary-100 mb-2">
+              AI Paraphrasing Tool
+            </h3>
+            <p className="text-primary-700 dark:text-primary-200 mb-4">
+              Rewrite any text instantly with multiple modes including formal, creative, and simple styles.
+            </p>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-primary-600 dark:text-primary-300">
+                Used by 10,000+ writers
+              </span>
+              <button className="btn btn-primary">
+                Try Now
+              </button>
+            </div>
+          </div>
+          
+          <div className="card bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900 dark:to-green-800 border-green-200 dark:border-green-700">
+            <h3 className="text-xl font-semibold text-green-900 dark:text-green-100 mb-2">
+              Grammar & Style Checker
+            </h3>
+            <p className="text-green-700 dark:text-green-200 mb-4">
+              Fix grammar errors and improve your writing style with AI-powered suggestions.
+            </p>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-green-600 dark:text-green-300">
+                99% accuracy rate
+              </span>
+              <button className="btn bg-green-600 text-white hover:bg-green-700">
+                Try Now
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ToolsPage;
