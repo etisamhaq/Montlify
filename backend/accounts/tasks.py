@@ -200,23 +200,28 @@ def send_monthly_usage_report(user_id):
 
 @shared_task
 def reset_monthly_usage():
-    """Reset monthly usage count for all users on the 1st of each month"""
+    """Reset monthly usage count for users whose reset date has passed"""
     try:
-        # Reset usage for free users
-        free_users = User.objects.filter(subscription_tier='free')
-        free_users.update(monthly_usage_count=0, usage_reset_date=timezone.now())
+        now = timezone.now()
         
-        logger.info(f"Reset monthly usage for {free_users.count()} free users")
-        
-        # Send monthly reports to active users
-        active_users = User.objects.filter(
-            last_login__gte=timezone.now() - timedelta(days=30)
+        # Find users whose usage needs to be reset (last reset was more than 30 days ago)
+        users_to_reset = User.objects.filter(
+            last_usage_reset__lte=now - timedelta(days=30)
         )
         
-        for user in active_users:
-            send_monthly_usage_report.delay(user.id)
+        reset_count = 0
+        for user in users_to_reset:
+            user.reset_monthly_usage()
+            reset_count += 1
         
-        return True
+        logger.info(f"Reset monthly usage for {reset_count} users")
+        
+        # Send monthly reports to active users who were reset
+        for user in users_to_reset:
+            if user.last_login and user.last_login >= now - timedelta(days=30):
+                send_monthly_usage_report.delay(user.id)
+        
+        return f"Reset {reset_count} users"
         
     except Exception as e:
         logger.error(f"Error resetting monthly usage: {e}")
@@ -227,23 +232,23 @@ def reset_monthly_usage():
 def check_usage_limits():
     """Check and warn users approaching their usage limits"""
     try:
-        # Check free users at 80% of limit
-        warning_threshold = int(settings.USAGE_LIMIT_FREE * 0.8)
+        # Get all users
+        users = User.objects.filter(is_active=True)
+        warned_count = 0
         
-        users_to_warn = User.objects.filter(
-            subscription_tier='free',
-            monthly_usage_count__gte=warning_threshold,
-            monthly_usage_count__lt=settings.USAGE_LIMIT_FREE
-        )
+        for user in users:
+            usage_limit = user.get_usage_limit()
+            warning_threshold = int(usage_limit * 0.8)
+            
+            if warning_threshold <= user.monthly_usage_count < usage_limit:
+                # Check if we already sent a warning this month
+                cache_key = f"usage_warning_sent:{user.id}:{timezone.now().month}"
+                if not cache.get(cache_key):
+                    send_usage_limit_warning.delay(user.id)
+                    cache.set(cache_key, True, 86400 * 30)  # Remember for 30 days
+                    warned_count += 1
         
-        for user in users_to_warn:
-            # Check if we already sent a warning this month
-            cache_key = f"usage_warning_sent:{user.id}:{timezone.now().month}"
-            if not cache.get(cache_key):
-                send_usage_limit_warning.delay(user.id)
-                cache.set(cache_key, True, 86400 * 30)  # Remember for 30 days
-        
-        logger.info(f"Checked usage limits, warned {users_to_warn.count()} users")
+        logger.info(f"Checked usage limits, warned {warned_count} users")
         return True
         
     except Exception as e:

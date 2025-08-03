@@ -7,8 +7,7 @@ from django.db.models import Count, Sum, Q, F, Avg
 from datetime import datetime, timedelta
 import logging
 
-from tools.models import ToolUsage, Tool, Document, SavedResult
-from payments.models import UsageQuota
+from tools.models import ToolUsage, Tool
 
 logger = logging.getLogger(__name__)
 
@@ -21,16 +20,10 @@ class DashboardStatsView(APIView):
         user = request.user
         
         try:
-            # Get usage quota
-            usage_quota = UsageQuota.objects.get(user=user)
-            
             # Calculate time saved (estimate: 5 minutes per tool usage)
             total_usage = ToolUsage.objects.filter(user=user).count()
             time_saved_minutes = total_usage * 5
             time_saved_hours = round(time_saved_minutes / 60, 1)
-            
-            # Get documents count
-            documents_count = Document.objects.filter(user=user).count()
             
             # Get unique tools used count
             tools_used_count = ToolUsage.objects.filter(user=user).values('tool').distinct().count()
@@ -110,29 +103,29 @@ class DashboardStatsView(APIView):
                 count=Count('id')
             ).order_by('-count')
             
+            # Get user's usage limit and current usage
+            usage_limit = user.get_usage_limit()
+            current_usage = user.monthly_usage_count
+            usage_percentage = (current_usage / usage_limit) * 100 if usage_limit > 0 else 0
+            
             response_data = {
                 'stats': {
                     'monthly_usage': {
-                        'current': usage_quota.current_usage,
-                        'limit': usage_quota.monthly_limit,
-                        'percentage': (usage_quota.current_usage / usage_quota.monthly_limit) * 100,
+                        'current': current_usage,
+                        'limit': usage_limit,
+                        'percentage': usage_percentage,
                         'change': f"+{int(usage_change)}%" if usage_change > 0 else f"{int(usage_change)}%",
-                        'changeType': 'positive' if usage_change > 0 else 'negative',
-                    },
-                    'documents_created': {
-                        'value': documents_count,
-                        'change': '+12%',  # TODO: Calculate actual change
-                        'changeType': 'positive',
+                        'changeType': 'positive' if usage_change > 0 else 'negative' if usage_change < 0 else 'neutral',
                     },
                     'tools_used': {
                         'value': tools_used_count,
                         'change': f'+{tools_used_count}' if tools_used_count > 0 else '0',
-                        'changeType': 'positive',
+                        'changeType': 'positive' if tools_used_count > 0 else 'neutral',
                     },
                     'time_saved': {
                         'value': f'{time_saved_hours} hrs',
                         'change': f'+{round(time_saved_hours * 0.2, 1)} hrs',  # Estimate 20% increase
-                        'changeType': 'positive',
+                        'changeType': 'positive' if time_saved_hours > 0 else 'neutral',
                     },
                 },
                 'recentTools': recent_tools,
@@ -143,39 +136,6 @@ class DashboardStatsView(APIView):
             
             return Response(response_data)
             
-        except UsageQuota.DoesNotExist:
-            # Create quota if it doesn't exist
-            UsageQuota.objects.create(user=user)
-            return Response({
-                'stats': {
-                    'monthly_usage': {
-                        'current': 0,
-                        'limit': 100,
-                        'percentage': 0,
-                        'change': '0%',
-                        'changeType': 'neutral',
-                    },
-                    'documents_created': {
-                        'value': 0,
-                        'change': '0%',
-                        'changeType': 'neutral',
-                    },
-                    'tools_used': {
-                        'value': 0,
-                        'change': '0',
-                        'changeType': 'neutral',
-                    },
-                    'time_saved': {
-                        'value': '0 hrs',
-                        'change': '0 hrs',
-                        'changeType': 'neutral',
-                    },
-                },
-                'recentTools': [],
-                'popularTools': [],
-                'usageTrend': [],
-                'toolCategories': [],
-            })
         except Exception as e:
             logger.error(f"Dashboard stats error: {e}")
             return Response(

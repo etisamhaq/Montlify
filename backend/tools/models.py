@@ -24,6 +24,7 @@ class Tool(models.Model):
     
     is_active = models.BooleanField(default=True)
     is_premium = models.BooleanField(default=False)
+    is_implemented = models.BooleanField(default=True, help_text="Whether the tool has been implemented")
     
     # Configuration
     config = models.JSONField(default=dict, blank=True)
@@ -200,3 +201,46 @@ class SavedResult(models.Model):
     
     def __str__(self):
         return f"{self.title} - {self.user.email}"
+
+
+class VideoChat(models.Model):
+    """Store video chat sessions"""
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='video_chats')
+    tool = models.ForeignKey(Tool, on_delete=models.SET_NULL, null=True)
+    
+    # Video information
+    video_filename = models.CharField(max_length=255)
+    video_file_path = models.CharField(max_length=500)
+    video_size = models.BigIntegerField(help_text="File size in bytes")
+    video_duration = models.FloatField(null=True, blank=True, help_text="Duration in seconds")
+    
+    # Transcription data
+    transcript = models.TextField()
+    language = models.CharField(max_length=10, default='en')
+    transcription_model = models.CharField(max_length=50, default='whisper-large-v3-turbo')
+    
+    # Chat data
+    chat_history = models.JSONField(default=list)
+    
+    # Metadata
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        db_table = 'video_chats'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'created_at']),
+        ]
+    
+    def __str__(self):
+        return f"Video Chat: {self.video_filename} - {self.user.email}"
+    
+    def add_message(self, role: str, content: str):
+        """Add a message to the chat history"""
+        self.chat_history.append({
+            'role': role,
+            'content': content,
+            'timestamp': timezone.now().isoformat()
+        })
+        self.save(update_fields=['chat_history', 'updated_at'])

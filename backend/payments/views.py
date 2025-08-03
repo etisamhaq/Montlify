@@ -168,21 +168,30 @@ def create_checkout_session(request):
     """Create a checkout session for subscription"""
     try:
         product_id = request.data.get('product_id')
+        if not product_id:
+            return Response({
+                'error': 'Product ID is required'
+            }, status=status.HTTP_400_BAD_REQUEST)
+            
+        logger.info(f"Creating checkout for user {request.user.email} with product {product_id}")
+        
         success_url = request.build_absolute_uri('/dashboard?subscription=success')
         
         checkout = PolarService().create_checkout_session(
             request.user, product_id, success_url
         )
         
-        logger.info(f"Returning checkout data: {checkout}")
+        logger.info(f"Checkout created successfully: {checkout}")
         
         return Response({
             'checkout_url': checkout['url'],
             'checkout_id': checkout['id']
         })
     except Exception as e:
+        logger.error(f"Failed to create checkout: {str(e)}", exc_info=True)
         return Response({
-            'error': str(e)
+            'error': str(e),
+            'detail': 'Failed to create checkout session. Please try again.'
         }, status=status.HTTP_400_BAD_REQUEST)
 
 

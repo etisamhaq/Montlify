@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat
 
 
 class ToolSerializer(serializers.ModelSerializer):
@@ -7,7 +7,7 @@ class ToolSerializer(serializers.ModelSerializer):
         model = Tool
         fields = [
             'id', 'name', 'slug', 'description', 'category',
-            'icon', 'is_active', 'is_premium', 'usage_count'
+            'icon', 'is_active', 'is_premium', 'is_implemented', 'usage_count'
         ]
         read_only_fields = ['id', 'usage_count']
 
@@ -147,3 +147,49 @@ class FlashcardGeneratorSerializer(serializers.Serializer):
 class QuizGeneratorSerializer(serializers.Serializer):
     text = serializers.CharField(max_length=10000)
     num_questions = serializers.IntegerField(min_value=1, max_value=20, default=5)
+
+
+class MetaDescriptionSerializer(serializers.Serializer):
+    content = serializers.CharField(max_length=10000)
+    keywords = serializers.ListField(
+        child=serializers.CharField(max_length=50),
+        allow_empty=True,
+        required=False,
+        help_text="List of keywords to include in the meta description"
+    )
+    tone = serializers.ChoiceField(
+        choices=['professional', 'casual', 'urgent', 'informative', 'promotional'],
+        default='professional'
+    )
+    target_length = serializers.IntegerField(
+        min_value=120,
+        max_value=160,
+        default=155,
+        help_text="Target character length for the meta description"
+    )
+
+
+class VideoUploadSerializer(serializers.Serializer):
+    video = serializers.FileField(
+        help_text="Video file to upload (MP4, MOV, AVI, MKV, WebM)"
+    )
+    whisper_model = serializers.ChoiceField(
+        choices=['whisper-large-v3', 'whisper-large-v3-turbo'],
+        default='whisper-large-v3-turbo',
+        required=False
+    )
+
+
+class VideoChatSerializer(serializers.Serializer):
+    session_id = serializers.CharField(help_text="Video chat session ID")
+    question = serializers.CharField(max_length=1000, help_text="Question about the video")
+
+
+class VideoChatSessionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VideoChat
+        fields = [
+            'id', 'video_filename', 'video_size', 'video_duration',
+            'transcript', 'language', 'chat_history', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']

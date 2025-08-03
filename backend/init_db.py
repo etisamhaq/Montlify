@@ -21,6 +21,15 @@ User = get_user_model()
 
 def create_tools():
     """Create initial tools"""
+    # List of implemented tools
+    implemented_slugs = [
+        'paraphrase', 'grammar-check', 'essay-writer', 'summarizer',
+        'plagiarism-check', 'writing-improver', 'outline-generator',
+        'translator', 'title-generator', 'tone-analyzer',
+        'citation-generator', 'flashcard-creator', 'quiz-generator',
+        'meta-description-generator', 'video-chat',
+    ]
+    
     tools = [
         {
             'name': 'AI Paraphrasing Tool',
@@ -29,6 +38,7 @@ def create_tools():
             'category': 'writing',
             'icon': 'pencil-square',
             'is_premium': False,
+            'is_implemented': True,
         },
         {
             'name': 'Grammar & Style Checker',
@@ -126,10 +136,67 @@ def create_tools():
             'icon': 'academic-cap',
             'is_premium': True,
         },
+        {
+            'name': 'Meta Description Generator',
+            'slug': 'meta-description-generator',
+            'description': 'Create compelling meta descriptions for better search engine visibility.',
+            'category': 'writing',
+            'icon': 'magnifying-glass',
+            'is_premium': False,
+        },
+        {
+            'name': 'Video Chat',
+            'slug': 'video-chat',
+            'description': 'Upload videos and chat about their content using AI-powered transcription.',
+            'category': 'utility',
+            'icon': 'video-camera',
+            'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'Code Generator',
+            'slug': 'code-generator',
+            'description': 'Generate code snippets and functions in multiple programming languages.',
+            'category': 'utility',
+            'icon': 'sparkles',
+            'is_premium': True,
+            'is_implemented': False,
+        },
+        {
+            'name': 'Email Writer',
+            'slug': 'email-writer',
+            'description': 'Create professional emails for business, marketing, and personal communication.',
+            'category': 'writing',
+            'icon': 'pencil-square',
+            'is_premium': False,
+            'is_implemented': False,
+        },
+        {
+            'name': 'Social Media Post Generator',
+            'slug': 'social-media-generator',
+            'description': 'Create engaging posts for Twitter, LinkedIn, Instagram, and more.',
+            'category': 'writing',
+            'icon': 'sparkles',
+            'is_premium': False,
+            'is_implemented': False,
+        },
+        {
+            'name': 'Resume Builder',
+            'slug': 'resume-builder',
+            'description': 'Build professional resumes with AI-powered suggestions and formatting.',
+            'category': 'writing',
+            'icon': 'document-text',
+            'is_premium': True,
+            'is_implemented': False,
+        },
     ]
     
     for tool_data in tools:
-        Tool.objects.get_or_create(
+        # Set is_implemented based on the list if not explicitly set
+        if 'is_implemented' not in tool_data:
+            tool_data['is_implemented'] = tool_data['slug'] in implemented_slugs
+        
+        Tool.objects.update_or_create(
             slug=tool_data['slug'],
             defaults=tool_data
         )

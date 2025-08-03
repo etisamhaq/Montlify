@@ -27,7 +27,15 @@ urlpatterns = [
     path('citation-generator/', views.CitationGeneratorView.as_view(), name='citation_generator'),
     path('flashcard-creator/', views.FlashcardGeneratorView.as_view(), name='flashcard_creator'),
     path('quiz-generator/', views.QuizGeneratorView.as_view(), name='quiz_generator'),
+    path('quiz-generator/evaluate/', views.QuizEvaluationView.as_view(), name='quiz_evaluate'),
     path('research-assistant/', views.ResearchAssistantView.as_view(), name='research_assistant'),
+    path('meta-description-generator/', views.MetaDescriptionGeneratorView.as_view(), name='meta_description_generator'),
+    
+    # Video chat
+    path('video-chat/upload/', views.VideoChatUploadView.as_view(), name='video_chat_upload'),
+    path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
+    path('video-chat/sessions/', views.VideoChatListView.as_view(), name='video_chat_list'),
+    path('video-chat/sessions/<int:pk>/', views.VideoChatSessionView.as_view(), name='video_chat_session'),
     
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),

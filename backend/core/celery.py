@@ -17,10 +17,10 @@ app.autodiscover_tasks()
 
 # Celery Beat Schedule
 app.conf.beat_schedule = {
-    # Reset monthly usage on the 1st of each month at midnight
+    # Check and reset monthly usage daily at midnight
     'reset-monthly-usage': {
         'task': 'accounts.tasks.reset_monthly_usage',
-        'schedule': crontab(minute=0, hour=0, day_of_month=1),
+        'schedule': crontab(minute=0, hour=0),  # Daily at midnight
     },
     
     # Check usage limits every hour

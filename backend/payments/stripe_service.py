@@ -12,7 +12,7 @@ stripe.api_key = settings.STRIPE_SECRET_KEY
 class StripeService:
     # Stripe price IDs for subscription plans
     PRICE_IDS = {
-        'pro_monthly': 'price_pro_monthly',  # $3/month
+        'pro_monthly': 'price_pro_monthly',  # $5/month
     }
     
     @classmethod

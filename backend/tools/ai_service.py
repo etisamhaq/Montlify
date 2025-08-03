@@ -3,6 +3,8 @@ from django.conf import settings
 import logging
 from typing import Dict, List, Optional
 import json
+import os
+import tempfile
 
 logger = logging.getLogger(__name__)
 
@@ -256,22 +258,57 @@ class AIService:
     def generate_title(self, content: str, style: str = "engaging") -> List[str]:
         """Generate title suggestions for content"""
         style_prompts = {
-            "engaging": "engaging and attention-grabbing",
-            "academic": "formal and academic",
-            "seo": "SEO-optimized",
-            "creative": "creative and unique",
-            "professional": "professional and clear",
+            "engaging": "engaging and attention-grabbing that spark curiosity",
+            "academic": "formal and academic following scholarly conventions",
+            "seo": "SEO-optimized with keywords and search-friendly structure",
+            "creative": "creative and unique that stand out from the crowd",
+            "professional": "professional and clear for business contexts",
+        }
+        
+        style_instructions = {
+            "engaging": "Use power words, numbers, and emotional triggers. Create curiosity gaps.",
+            "academic": "Be precise and descriptive. Include the main topic and methodology if applicable.",
+            "seo": "Include primary keywords near the beginning. Use modifiers like 'best', 'guide', 'how to'.",
+            "creative": "Use metaphors, wordplay, or unexpected angles. Be memorable and distinctive.",
+            "professional": "Be direct and value-focused. Emphasize benefits and outcomes.",
         }
         
         messages = [
-            {"role": "system", "content": "You are an expert at creating compelling titles."},
-            {"role": "user", "content": f"Generate 5 {style_prompts.get(style, 'engaging')} title suggestions for:\n\n{content[:500]}"}
+            {"role": "system", "content": f"""You are an expert at creating compelling titles. 
+            Generate exactly 5 {style_prompts.get(style, 'engaging')} title suggestions.
+            {style_instructions.get(style, '')}
+            
+            Guidelines:
+            - Keep titles between 50-60 characters when possible
+            - Make each title unique and different in approach
+            - Ensure titles accurately reflect the content
+            - Use appropriate capitalization
+            - Do not use quotation marks around the titles
+            - Return only the titles, one per line, without numbers or bullets"""},
+            {"role": "user", "content": f"Create 5 title suggestions for this content:\n\n{content[:1000]}"}
         ]
         
-        response = self._generate_completion(messages)
-        # Split response into lines and clean up
-        titles = [line.strip() for line in response.split('\n') if line.strip() and not line.strip().startswith(('1.', '2.', '3.', '4.', '5.'))]
-        return titles[:5]
+        response = self._generate_completion(messages, temperature=0.8)
+        
+        # Clean and process titles
+        titles = []
+        for line in response.split('\n'):
+            # Clean the line
+            cleaned = line.strip()
+            # Remove common prefixes like "1.", "•", "-", etc.
+            cleaned = cleaned.lstrip('0123456789.-•*) ')
+            # Remove quotes if present
+            cleaned = cleaned.strip('"\'')
+            
+            if cleaned and len(cleaned) > 10:  # Minimum length check
+                titles.append(cleaned)
+        
+        # Ensure we have at least some titles
+        if not titles and response.strip():
+            # Fallback: just split by newlines and take non-empty lines
+            titles = [line.strip() for line in response.split('\n') if line.strip()][:5]
+        
+        return titles[:5]  # Return maximum 5 titles
     
     def analyze_tone(self, text: str) -> Dict:
         """Analyze the tone and style of text"""
@@ -309,35 +346,408 @@ class AIService:
     def create_flashcards(self, text: str, num_cards: int = 10) -> List[Dict]:
         """Create flashcards from text content"""
         messages = [
-            {"role": "system", "content": "You are an expert at creating educational flashcards."},
-            {"role": "user", "content": f"""Create {num_cards} flashcards from this text. 
-            Return a JSON array where each card has 'question' and 'answer' fields.
+            {"role": "system", "content": """You are an expert at creating educational flashcards. 
+            You must return ONLY a valid JSON array, no other text or explanation.
+            Each flashcard should test understanding of key concepts from the material."""},
+            {"role": "user", "content": f"""Create exactly {num_cards} flashcards from this text. 
+            Return ONLY a JSON array where each flashcard object has exactly these fields:
+            - "question": A clear, specific question about the content
+            - "answer": A concise, accurate answer
             
-            Text: {text}"""}
+            Example format:
+            [
+                {{"question": "What is photosynthesis?", "answer": "The process by which plants convert light energy into chemical energy"}},
+                {{"question": "Where does photosynthesis occur?", "answer": "In the chloroplasts of plant cells"}}
+            ]
+            
+            Text to create flashcards from: {text}"""}
         ]
         
-        response = self._generate_completion(messages)
         try:
-            return json.loads(response)
-        except json.JSONDecodeError:
+            response = self._generate_completion(messages, temperature=0.7)
+            # Clean the response - remove any markdown formatting
+            response = response.strip()
+            if response.startswith('```json'):
+                response = response[7:]
+            if response.startswith('```'):
+                response = response[3:]
+            if response.endswith('```'):
+                response = response[:-3]
+            response = response.strip()
+            
+            # Parse JSON
+            flashcards = json.loads(response)
+            
+            # Validate structure
+            if not isinstance(flashcards, list):
+                logger.error(f"Flashcards response is not a list: {type(flashcards)}")
+                return []
+            
+            # Ensure all flashcards have required fields
+            valid_flashcards = []
+            for card in flashcards:
+                if isinstance(card, dict) and 'question' in card and 'answer' in card:
+                    valid_flashcards.append({
+                        'question': str(card['question']),
+                        'answer': str(card['answer'])
+                    })
+            
+            logger.info(f"Generated {len(valid_flashcards)} valid flashcards from {num_cards} requested")
+            return valid_flashcards[:num_cards]  # Limit to requested number
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse flashcards JSON: {e}. Response: {response[:200]}...")
+            # Try to extract flashcards manually if JSON parsing fails
+            try:
+                # Fallback: try to find JSON array in the response
+                import re
+                json_match = re.search(r'\[\s*\{.*?\}\s*\]', response, re.DOTALL)
+                if json_match:
+                    flashcards = json.loads(json_match.group())
+                    valid_flashcards = []
+                    for card in flashcards:
+                        if isinstance(card, dict) and 'question' in card and 'answer' in card:
+                            valid_flashcards.append({
+                                'question': str(card['question']),
+                                'answer': str(card['answer'])
+                            })
+                    return valid_flashcards[:num_cards]
+            except:
+                pass
+            return []
+        except Exception as e:
+            logger.error(f"Error creating flashcards: {e}")
             return []
     
     def generate_quiz(self, text: str, num_questions: int = 5) -> List[Dict]:
         """Generate quiz questions from text"""
         messages = [
-            {"role": "system", "content": "You are an expert at creating educational quiz questions."},
-            {"role": "user", "content": f"""Create {num_questions} multiple-choice questions from this text.
-            Return a JSON array where each question has:
-            - question: the question text
-            - options: array of 4 options
-            - correct_answer: index of correct option (0-3)
-            - explanation: brief explanation
+            {"role": "system", "content": """You are an expert at creating educational quiz questions.
+            Create clear, unambiguous multiple-choice questions that test understanding of key concepts.
+            Ensure questions are factual and have one definitively correct answer.
+            Make distractors (wrong answers) plausible but clearly incorrect."""},
+            {"role": "user", "content": f"""Create exactly {num_questions} multiple-choice questions from this text.
+            Return ONLY a valid JSON array where each question object has exactly these fields:
+            - "question": Clear question text
+            - "options": Array of exactly 4 answer options (strings)
+            - "correct_answer": Index of the correct option (0, 1, 2, or 3)
+            - "explanation": Brief explanation of why the answer is correct
             
-            Text: {text}"""}
+            Guidelines:
+            - Questions should test comprehension, not just memorization
+            - Options should be similar in length and structure
+            - Avoid "all of the above" or "none of the above" options
+            - Make questions progressively cover different aspects of the content
+            
+            Content to create questions from:
+            {text}"""}
         ]
         
-        response = self._generate_completion(messages)
         try:
-            return json.loads(response)
-        except json.JSONDecodeError:
+            response = self._generate_completion(messages, temperature=0.5)
+            
+            # Clean the response
+            response = response.strip()
+            if response.startswith('```json'):
+                response = response[7:]
+            if response.startswith('```'):
+                response = response[3:]
+            if response.endswith('```'):
+                response = response[:-3]
+            response = response.strip()
+            
+            # Parse JSON
+            questions = json.loads(response)
+            
+            # Validate structure
+            if not isinstance(questions, list):
+                logger.error(f"Quiz response is not a list: {type(questions)}")
+                return []
+            
+            # Validate each question
+            valid_questions = []
+            for q in questions[:num_questions]:
+                if (isinstance(q, dict) and 
+                    'question' in q and 
+                    'options' in q and 
+                    'correct_answer' in q and 
+                    'explanation' in q and
+                    isinstance(q['options'], list) and 
+                    len(q['options']) == 4 and
+                    isinstance(q['correct_answer'], int) and
+                    0 <= q['correct_answer'] <= 3):
+                    valid_questions.append(q)
+            
+            return valid_questions
+            
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse quiz JSON: {e}")
             return []
+        except Exception as e:
+            logger.error(f"Error generating quiz: {e}")
+            return []
+    
+    def evaluate_quiz(self, questions: List[Dict], user_answers: List[int]) -> Dict:
+        """Evaluate quiz answers and provide feedback"""
+        correct_count = 0
+        total_questions = len(questions)
+        
+        # Calculate score
+        for i, question in enumerate(questions):
+            if i < len(user_answers) and user_answers[i] == question['correct_answer']:
+                correct_count += 1
+        
+        score_percentage = (correct_count / total_questions * 100) if total_questions > 0 else 0
+        
+        # Generate personalized feedback using LLM
+        messages = [
+            {"role": "system", "content": """You are an encouraging educational assistant.
+            Provide constructive feedback on quiz performance.
+            Be positive and motivating while also being educational."""},
+            {"role": "user", "content": f"""A student completed a quiz with the following results:
+            - Total questions: {total_questions}
+            - Correct answers: {correct_count}
+            - Score: {score_percentage:.1f}%
+            
+            Provide brief, encouraging feedback (2-3 sentences) that:
+            1. Acknowledges their performance
+            2. Offers encouragement
+            3. Suggests next steps for learning
+            
+            Keep the tone positive and constructive."""}
+        ]
+        
+        try:
+            feedback = self._generate_completion(messages, temperature=0.7, max_tokens=200)
+        except Exception as e:
+            logger.error(f"Error generating feedback: {e}")
+            feedback = "Good effort! Keep practicing to improve your understanding."
+        
+        # Compile results
+        results = {
+            'score': score_percentage,
+            'correct_answers': correct_count,
+            'total_questions': total_questions,
+            'feedback': feedback,
+            'question_results': []
+        }
+        
+        # Add detailed results for each question
+        for i, question in enumerate(questions):
+            user_answer = user_answers[i] if i < len(user_answers) else -1
+            is_correct = user_answer == question['correct_answer']
+            
+            results['question_results'].append({
+                'question_index': i,
+                'is_correct': is_correct,
+                'user_answer': user_answer,
+                'correct_answer': question['correct_answer'],
+                'explanation': question['explanation']
+            })
+        
+        return results
+    
+    def generate_meta_description(self, content: str, keywords: Optional[List[str]] = None, 
+                                 tone: str = "professional", target_length: int = 155) -> Dict:
+        """Generate SEO-optimized meta descriptions"""
+        keyword_instruction = ""
+        if keywords:
+            keyword_instruction = f"Include these keywords naturally: {', '.join(keywords)}. "
+        
+        tone_instructions = {
+            "professional": "Use a professional, authoritative tone",
+            "casual": "Use a friendly, conversational tone",
+            "urgent": "Create urgency to encourage clicks",
+            "informative": "Focus on providing valuable information",
+            "promotional": "Emphasize benefits and value propositions"
+        }
+        
+        messages = [
+            {"role": "system", "content": """You are an SEO expert specializing in creating compelling meta descriptions.
+            Your meta descriptions must:
+            1. Be between 150-160 characters (never exceed 160)
+            2. Include a clear call-to-action
+            3. Be unique and relevant to the content
+            4. Use active voice
+            5. Create curiosity or provide value
+            6. Avoid duplicate phrases or keyword stuffing"""},
+            {"role": "user", "content": f"""Create 3 different meta descriptions for this content.
+            {keyword_instruction}
+            {tone_instructions.get(tone, tone_instructions['professional'])}.
+            Target length: {target_length} characters.
+            
+            Content: {content[:1000]}
+            
+            Return ONLY a JSON object with this exact structure:
+            {{
+                "descriptions": [
+                    {{
+                        "text": "meta description text",
+                        "length": 155,
+                        "keywords_included": ["keyword1", "keyword2"]
+                    }}
+                ],
+                "best_practices_score": 85,
+                "seo_tips": ["tip1", "tip2"]
+            }}"""}
+        ]
+        
+        try:
+            response = self._generate_completion(messages, temperature=0.7)
+            # Clean the response
+            response = response.strip()
+            if response.startswith('```json'):
+                response = response[7:]
+            if response.startswith('```'):
+                response = response[3:]
+            if response.endswith('```'):
+                response = response[:-3]
+            response = response.strip()
+            
+            result = json.loads(response)
+            
+            # Validate and enhance the result
+            validated_descriptions = []
+            for desc in result.get('descriptions', []):
+                if isinstance(desc, dict) and 'text' in desc:
+                    text = desc['text']
+                    # Ensure length compliance
+                    if len(text) > 160:
+                        text = text[:157] + '...'
+                    
+                    validated_descriptions.append({
+                        'text': text,
+                        'length': len(text),
+                        'keywords_included': desc.get('keywords_included', [])
+                    })
+            
+            # Calculate SEO score based on best practices
+            if validated_descriptions:
+                primary_desc = validated_descriptions[0]
+                score = 100
+                
+                # Length check
+                if primary_desc['length'] < 120:
+                    score -= 15
+                elif primary_desc['length'] > 160:
+                    score -= 20
+                
+                # Keyword check
+                if keywords:
+                    keywords_found = sum(1 for kw in keywords if kw.lower() in primary_desc['text'].lower())
+                    if keywords_found == 0:
+                        score -= 20
+                    elif keywords_found < len(keywords) // 2:
+                        score -= 10
+                
+                # Character checks
+                if not any(c in primary_desc['text'] for c in '.!?'):
+                    score -= 5  # No sentence ending
+                if primary_desc['text'].count('"') % 2 != 0:
+                    score -= 5  # Unmatched quotes
+                
+                result['best_practices_score'] = max(0, score)
+            
+            return {
+                'descriptions': validated_descriptions,
+                'best_practices_score': result.get('best_practices_score', 85),
+                'seo_tips': result.get('seo_tips', [
+                    'Keep descriptions between 150-160 characters',
+                    'Include primary keywords naturally',
+                    'Use action-oriented language',
+                    'Make each description unique'
+                ])
+            }
+            
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Meta description generation error: {e}")
+            # Return a fallback response
+            fallback_text = content[:150].strip()
+            if len(fallback_text) == 150:
+                fallback_text = fallback_text[:147] + '...'
+            
+            return {
+                'descriptions': [{
+                    'text': fallback_text,
+                    'length': len(fallback_text),
+                    'keywords_included': keywords or []
+                }],
+                'best_practices_score': 60,
+                'seo_tips': [
+                    'Generated basic description from content',
+                    'Consider adding keywords for better SEO',
+                    'Customize for better engagement'
+                ]
+            }
+    
+    def transcribe_video(self, video_file_path: str, model: str = "whisper-large-v3-turbo") -> Dict:
+        """Transcribe video/audio using Groq's Whisper API"""
+        if self.use_mock:
+            return {
+                'transcript': '[MOCK] This is a mock transcription of the video content.',
+                'duration': 60,
+                'language': 'en'
+            }
+        
+        try:
+            # Open the audio/video file
+            with open(video_file_path, 'rb') as audio_file:
+                # Use Groq's Whisper API for transcription
+                transcription = self.client.audio.transcriptions.create(
+                    file=audio_file,
+                    model=model,  # whisper-large-v3 or whisper-large-v3-turbo
+                    response_format="verbose_json",  # Get detailed response
+                    temperature=0.0
+                )
+            
+            # Process the transcription response
+            result = {
+                'transcript': transcription.text,
+                'duration': getattr(transcription, 'duration', None),
+                'language': getattr(transcription, 'language', 'en'),
+                'segments': []
+            }
+            
+            # Extract segments if available
+            if hasattr(transcription, 'segments'):
+                result['segments'] = [
+                    {
+                        'start': seg.get('start', 0),
+                        'end': seg.get('end', 0),
+                        'text': seg.get('text', '')
+                    }
+                    for seg in transcription.segments
+                ]
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Video transcription error: {e}")
+            if "invalid_api_key" in str(e).lower() or "401" in str(e):
+                raise Exception("Invalid GROQ API key. Please check your API key configuration.")
+            else:
+                raise Exception(f"Transcription error: {str(e)}")
+    
+    def chat_with_video(self, transcript: str, user_question: str, chat_history: List[Dict] = None) -> str:
+        """Chat about video content based on its transcript"""
+        if chat_history is None:
+            chat_history = []
+        
+        messages = [
+            {"role": "system", "content": f"""You are a helpful assistant that answers questions about video content.
+            You have access to the full transcript of the video. Answer questions based on what was said in the video.
+            Be specific and cite relevant parts of the transcript when answering.
+            If the answer is not in the video content, say so clearly.
+            
+            Video Transcript:
+            {transcript}"""},
+        ]
+        
+        # Add chat history
+        for msg in chat_history:
+            messages.append({"role": msg['role'], "content": msg['content']})
+        
+        # Add current question
+        messages.append({"role": "user", "content": user_question})
+        
+        return self._generate_completion(messages, temperature=0.7, max_tokens=1000)

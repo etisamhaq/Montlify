@@ -29,7 +29,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    
+
     # Third party apps
     'rest_framework',
     'rest_framework_simplejwt',
@@ -38,7 +38,7 @@ INSTALLED_APPS = [
     'django_filters',
     'channels',
     'storages',
-    
+
     # Local apps
     'accounts',
     'tools',
@@ -144,6 +144,14 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# File upload settings
+FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100MB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100MB
+
+# Allowed video formats
+ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.flv', '.wmv', '.mpg', '.mpeg']
+MAX_VIDEO_SIZE = 100 * 1024 * 1024  # 100MB
+
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -217,7 +225,7 @@ CHANNEL_LAYERS = {
 # Email Configuration
 EMAIL_BACKEND = 'sendgrid_backend.SendgridBackend'
 SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
-DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@aiwritingplatform.com')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com')
 SENDGRID_SANDBOX_MODE_IN_DEBUG = False
 
 # Polar Configuration
@@ -231,12 +239,12 @@ GROQ_MODEL = os.getenv('GROQ_MODEL', 'mixtral-8x7b-32768')
 
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {
-    'requests': 10,
+    'requests': 80,
     'window': 60  # 10 requests per minute for anonymous users
 }
 
 RATE_LIMIT_FREE = {
-    'requests': 60,
+    'requests': 100,
     'window': 60  # 60 requests per minute for free users
 }
 
@@ -246,7 +254,7 @@ RATE_LIMIT_PRO = {
 }
 
 # Usage Limits
-USAGE_LIMIT_FREE = 100  # 100 uses per month for free users
+USAGE_LIMIT_FREE = 200 # 100 uses per month for free users
 USAGE_LIMIT_PRO = -1  # Unlimited for pro users
 
 # Security Settings (for production)

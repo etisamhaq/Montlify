@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class PolarService:
     # Polar product IDs for subscription plans
     PRODUCT_IDS = {
-        'pro_monthly': '7a620e51-4f87-4a0a-a28f-f4bb3de333b7',  # $3/month
+        'pro_monthly': '7a620e51-4f87-4a0a-a28f-f4bb3de333b7',  # $5/month
     }
     
     def __init__(self):

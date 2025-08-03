@@ -6,10 +6,11 @@ from rest_framework.viewsets import ModelViewSet
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
+from django.conf import settings
 import time
 import logging
 
-from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat
 from .serializers import (
     ToolSerializer, ToolUsageSerializer, DocumentSerializer,
     TemplateSerializer, SavedResultSerializer,
@@ -17,7 +18,8 @@ from .serializers import (
     SummarizerSerializer, PlagiarismCheckSerializer, WritingImproverSerializer,
     OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
     ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
-    QuizGeneratorSerializer
+    QuizGeneratorSerializer, MetaDescriptionSerializer,
+    VideoUploadSerializer, VideoChatSerializer, VideoChatSessionSerializer
 )
 from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
@@ -714,6 +716,58 @@ class QuizGeneratorView(BaseToolView):
             )
 
 
+class QuizEvaluationView(BaseToolView):
+    """Evaluate quiz answers"""
+    tool_slug = 'quiz-generator'
+    
+    def post(self, request):
+        # Validate input
+        questions = request.data.get('questions', [])
+        user_answers = request.data.get('user_answers', [])
+        
+        if not questions or not isinstance(questions, list):
+            return Response(
+                {'error': 'Invalid questions format'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        if not isinstance(user_answers, list):
+            return Response(
+                {'error': 'Invalid answers format'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.evaluate_quiz(questions, user_answers)
+            processing_time = time.time() - start_time
+            
+            # Record usage
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data={'num_questions': len(questions), 'num_answers': len(user_answers)},
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Quiz evaluation error: {e}")
+            return Response(
+                {'error': 'Failed to evaluate quiz'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
 class ResearchAssistantView(BaseToolView):
     """Smart Research Assistant tool"""
     tool_slug = 'research-assistant'
@@ -754,3 +808,214 @@ class ResearchAssistantView(BaseToolView):
             'message': 'Your research has started. Check back in a few minutes for results.',
             'usage_id': usage.id if usage else None,
         }, status=status.HTTP_202_ACCEPTED)
+
+
+class MetaDescriptionGeneratorView(BaseToolView):
+    """Generate SEO-optimized meta descriptions"""
+    tool_slug = 'meta-description-generator'
+    
+    def post(self, request):
+        serializer = MetaDescriptionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        try:
+            result = ai_service.generate_meta_description(
+                content=serializer.validated_data['content'],
+                keywords=serializer.validated_data.get('keywords'),
+                tone=serializer.validated_data['tone'],
+                target_length=serializer.validated_data['target_length']
+            )
+            processing_time = time.time() - start_time
+            
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Meta description generation error: {e}")
+            return Response(
+                {'error': 'Failed to generate meta descriptions'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class VideoChatUploadView(BaseToolView):
+    """Upload and transcribe video for chat"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        import os
+        import tempfile
+        from django.core.files.storage import default_storage
+        
+        serializer = VideoUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        video_file = serializer.validated_data['video']
+        whisper_model = serializer.validated_data.get('whisper_model', 'whisper-large-v3-turbo')
+        
+        # Validate file extension
+        file_ext = os.path.splitext(video_file.name)[1].lower()
+        if file_ext not in settings.ALLOWED_VIDEO_EXTENSIONS:
+            return Response(
+                {'error': f'Invalid file format. Allowed formats: {", ".join(settings.ALLOWED_VIDEO_EXTENSIONS)}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        # Validate file size
+        if video_file.size > settings.MAX_VIDEO_SIZE:
+            return Response(
+                {'error': f'File too large. Maximum size: {settings.MAX_VIDEO_SIZE // (1024*1024)}MB'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        start_time = time.time()
+        
+        try:
+            # Create a temporary file to store the uploaded video
+            with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
+                for chunk in video_file.chunks():
+                    tmp_file.write(chunk)
+                tmp_file_path = tmp_file.name
+            
+            # Transcribe the video
+            transcription_result = ai_service.transcribe_video(tmp_file_path, model=whisper_model)
+            
+            # Create video chat session
+            video_chat = VideoChat.objects.create(
+                user=request.user,
+                tool=tool,
+                video_filename=video_file.name,
+                video_file_path=tmp_file_path,  # In production, store in proper media storage
+                video_size=video_file.size,
+                video_duration=transcription_result.get('duration'),
+                transcript=transcription_result['transcript'],
+                language=transcription_result.get('language', 'en'),
+                transcription_model=whisper_model
+            )
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data={'filename': video_file.name, 'size': video_file.size},
+                output_data={'session_id': str(video_chat.id), 'transcript_length': len(transcription_result['transcript'])},
+                processing_time=processing_time
+            )
+            
+            # Clean up temp file after successful processing
+            if os.path.exists(tmp_file_path):
+                os.unlink(tmp_file_path)
+            
+            serializer = VideoChatSessionSerializer(video_chat)
+            return Response({
+                'result': serializer.data,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            # Clean up temp file on error
+            if 'tmp_file_path' in locals() and os.path.exists(tmp_file_path):
+                os.unlink(tmp_file_path)
+            
+            logger.error(f"Video upload/transcription error: {e}")
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class VideoChatView(BaseToolView):
+    """Chat with video content"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        serializer = VideoChatSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            # Get video chat session
+            video_chat = VideoChat.objects.get(
+                id=serializer.validated_data['session_id'],
+                user=request.user
+            )
+        except VideoChat.DoesNotExist:
+            return Response(
+                {'error': 'Video chat session not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        start_time = time.time()
+        
+        try:
+            # Get the user's question
+            question = serializer.validated_data['question']
+            
+            # Generate response using AI
+            response = ai_service.chat_with_video(
+                transcript=video_chat.transcript,
+                user_question=question,
+                chat_history=video_chat.chat_history
+            )
+            
+            # Update chat history
+            video_chat.add_message('user', question)
+            video_chat.add_message('assistant', response)
+            
+            processing_time = time.time() - start_time
+            
+            return Response({
+                'result': {
+                    'response': response,
+                    'session_id': str(video_chat.id),
+                    'chat_history': video_chat.chat_history
+                },
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"Video chat error: {e}")
+            return Response(
+                {'error': 'Failed to process chat message'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class VideoChatSessionView(generics.RetrieveAPIView):
+    """Get video chat session details"""
+    serializer_class = VideoChatSessionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        return VideoChat.objects.filter(user=self.request.user)
+
+
+class VideoChatListView(generics.ListAPIView):
+    """List user's video chat sessions"""
+    serializer_class = VideoChatSessionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        return VideoChat.objects.filter(user=self.request.user)
