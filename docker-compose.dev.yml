@@ -67,6 +67,26 @@ services:
       - redis
     command: celery -A core worker -l info
 
+  # Celery Beat
+  celery-beat:
+    build: ./backend
+    volumes:
+      - ./backend:/app
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=dev-secret-key-not-for-production
+      - DB_HOST=db
+      - DB_NAME=aiwriting_dev
+      - DB_USER=aiwriting
+      - DB_PASSWORD=devpassword123
+      - REDIS_URL=redis://redis:6379/1
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+    depends_on:
+      - backend
+      - redis
+    command: celery -A core beat -l info
+
   # React Frontend (Development)
   frontend:
     image: node:20-alpine

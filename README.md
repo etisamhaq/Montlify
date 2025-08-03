@@ -1,6 +1,6 @@
-# AI Writing Platform
+# Montlify - 100+ AI Tools Platform
 
-A comprehensive AI-powered writing platform that offers 150+ tools for content creation, editing, and analysis. Built with Django, React, and powered by Groq AI.
+Montlify is a comprehensive platform offering 100+ AI tools for just $5/month with unlimited usage. Access writing, education, research, and productivity tools all in one place. Built with Django, React, and powered by Groq AI.
 
 ## Features
 
@@ -194,6 +194,31 @@ npm test
 docker-compose -f docker-compose.dev.yml exec backend python test_tools.py
 ```
 
+### Troubleshooting
+
+#### Clear Redis Cache (Rate Limit Issues)
+If you encounter "too many requests" errors during login/register:
+
+```bash
+# Method 1: Using Django management command
+docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache
+
+# Method 2: Clear only rate limits
+docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache --stats
+docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache  # clears only rate limits
+
+# Method 3: Clear ALL cache (use with caution)
+docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache --all
+
+# Method 4: Direct script
+docker-compose -f docker-compose.dev.yml exec backend python clear_cache.py clear-rate-limits
+```
+
+Current rate limits:
+- Login: 10 requests per 5 minutes
+- Register: 15 requests per hour
+- API endpoints: 100 requests per minute (default)
+
 ## Contributing
 
 1. Fork the repository
@@ -209,7 +234,7 @@ docker-compose -f docker-compose.dev.yml exec backend python test_tools.py
 ## Project Structure
 
 ```
-ai-writing-platform/
+montlify/
 ├── backend/
 │   ├── accounts/         # User authentication
 │   ├── api/             # API configuration
@@ -239,8 +264,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Support
 
 - Documentation: [docs/](docs/)
-- Issues: [GitHub Issues](https://github.com/yourusername/ai-writing-platform/issues)
-- Email: support@aiwritingplatform.com
+- Issues: [GitHub Issues](https://github.com/etisamhaq/Montlify-AI-Tools/issues)
+- Email: support@montlify.com
 
 ## Production Status
 

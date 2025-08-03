@@ -120,3 +120,5 @@ dump.rdb
 # Monitoring data
 grafana-storage/
 prometheus-data/
+
+.env.production
