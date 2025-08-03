@@ -13,6 +13,7 @@ interface Tool {
   category: string;
   icon: string;
   is_premium: boolean;
+  is_implemented: boolean;
   usage_count: number;
 }
 

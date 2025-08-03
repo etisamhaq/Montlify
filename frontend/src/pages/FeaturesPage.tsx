@@ -1,0 +1,305 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { 
+  SparklesIcon, 
+  BoltIcon, 
+  ShieldCheckIcon, 
+  CurrencyDollarIcon,
+  DocumentTextIcon,
+  AcademicCapIcon,
+  GlobeAltIcon,
+  ClockIcon,
+  ChartBarIcon,
+  UserGroupIcon,
+  CloudArrowUpIcon,
+  LockClosedIcon
+} from '@heroicons/react/24/outline';
+
+const FeaturesPage: React.FC = () => {
+  const mainFeatures = [
+    {
+      name: '100+ AI Tools',
+      description: 'Access a comprehensive suite of AI-powered writing tools for every content need.',
+      icon: SparklesIcon,
+    },
+    {
+      name: 'Lightning Fast',
+      description: 'Generate high-quality content in seconds, not hours. Save time and boost productivity.',
+      icon: BoltIcon,
+    },
+    {
+      name: 'Always Accurate',
+      description: 'Powered by advanced AI models to ensure accuracy and relevance in every output.',
+      icon: ShieldCheckIcon,
+    },
+    {
+      name: 'Affordable Pricing',
+      description: 'Just $5/month for unlimited access to all tools. No hidden fees or surprises.',
+      icon: CurrencyDollarIcon,
+    },
+  ];
+
+  const toolCategories = [
+    {
+      title: 'Writing & Content Creation',
+      icon: DocumentTextIcon,
+      tools: [
+        'Essay Writer',
+        'Blog Post Generator',
+        'Story Writer',
+        'Email Composer',
+        'Social Media Posts',
+        'Product Descriptions',
+        'Creative Writing',
+        'Technical Writing'
+      ]
+    },
+    {
+      title: 'Academic Tools',
+      icon: AcademicCapIcon,
+      tools: [
+        'Research Assistant',
+        'Citation Generator',
+        'Thesis Statement Creator',
+        'Literature Review',
+        'Abstract Writer',
+        'Study Guide Maker',
+        'Flashcard Creator',
+        'Quiz Generator'
+      ]
+    },
+    {
+      title: 'Language & Translation',
+      icon: GlobeAltIcon,
+      tools: [
+        'Language Translator',
+        'Grammar Checker',
+        'Paraphrasing Tool',
+        'Text Simplifier',
+        'Tone Analyzer',
+        'Writing Improver',
+        'Spell Checker',
+        'Punctuation Fixer'
+      ]
+    },
+    {
+      title: 'SEO & Marketing',
+      icon: ChartBarIcon,
+      tools: [
+        'SEO Meta Generator',
+        'Keyword Research',
+        'Title Generator',
+        'Content Optimizer',
+        'Ad Copy Writer',
+        'Landing Page Copy',
+        'Email Subject Lines',
+        'Call-to-Action Generator'
+      ]
+    }
+  ];
+
+  const benefits = [
+    {
+      icon: ClockIcon,
+      title: 'Save Hours Daily',
+      description: 'Reduce content creation time by up to 90% with our AI-powered tools.'
+    },
+    {
+      icon: UserGroupIcon,
+      title: 'Join 50,000+ Users',
+      description: 'Be part of a growing community of writers, students, and professionals.'
+    },
+    {
+      icon: CloudArrowUpIcon,
+      title: 'Cloud-Based Platform',
+      description: 'Access your work from anywhere, anytime. All your content is securely stored.'
+    },
+    {
+      icon: LockClosedIcon,
+      title: 'Privacy First',
+      description: 'Your data is encrypted and never shared. We respect your privacy and content ownership.'
+    }
+  ];
+
+  return (
+    <div className="bg-white dark:bg-gray-900">
+      {/* Hero Section */}
+      <div className="relative isolate px-6 pt-14 lg:px-8">
+        <div className="mx-auto max-w-2xl py-16 sm:py-24">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="text-center"
+          >
+            <h1 className="text-4xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-6xl">
+              Everything You Need to Write Better
+            </h1>
+            <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
+              Discover our comprehensive suite of AI-powered tools designed to transform 
+              your writing experience. From essays to emails, we've got you covered.
+            </p>
+          </motion.div>
+        </div>
+      </div>
+
+      {/* Main Features */}
+      <div className="mx-auto max-w-7xl px-6 lg:px-8 pb-24">
+        <div className="mx-auto max-w-2xl lg:max-w-none">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.2 }}
+            className="grid grid-cols-1 gap-x-8 gap-y-16 lg:grid-cols-4"
+          >
+            {mainFeatures.map((feature, index) => (
+              <motion.div
+                key={feature.name}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.3 + index * 0.1 }}
+                className="flex flex-col"
+              >
+                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-lg bg-primary-600">
+                  <feature.icon className="h-6 w-6 text-white" aria-hidden="true" />
+                </div>
+                <h3 className="flex items-center text-lg font-semibold text-gray-900 dark:text-white">
+                  {feature.name}
+                </h3>
+                <p className="mt-2 flex flex-auto flex-col text-base text-gray-600 dark:text-gray-300">
+                  {feature.description}
+                </p>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </div>
+
+      {/* Tool Categories */}
+      <div className="bg-gray-50 dark:bg-gray-800 py-24">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.4 }}
+            className="mx-auto max-w-2xl text-center mb-16"
+          >
+            <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              100+ Specialized Tools
+            </h2>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Every tool you need for any writing task, all in one platform
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {toolCategories.map((category, index) => (
+              <motion.div
+                key={category.title}
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.5 + index * 0.1 }}
+                className="rounded-2xl bg-white dark:bg-gray-900 p-8 shadow-sm ring-1 ring-gray-900/5"
+              >
+                <div className="flex items-center gap-x-4 mb-6">
+                  <category.icon className="h-8 w-8 text-primary-600" />
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white">
+                    {category.title}
+                  </h3>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {category.tools.map((tool) => (
+                    <div
+                      key={tool}
+                      className="flex items-center text-sm text-gray-600 dark:text-gray-300"
+                    >
+                      <span className="mr-2 text-primary-600">•</span>
+                      {tool}
+                    </div>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Benefits Section */}
+      <div className="py-24">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.6 }}
+            className="mx-auto max-w-2xl text-center mb-16"
+          >
+            <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              Why Choose Montlify?
+            </h2>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              More than just tools - a complete content creation ecosystem
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-4">
+            {benefits.map((benefit, index) => (
+              <motion.div
+                key={benefit.title}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.7 + index * 0.1 }}
+                className="text-center"
+              >
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900">
+                  <benefit.icon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {benefit.title}
+                </h3>
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                  {benefit.description}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* CTA Section */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 0.9 }}
+        className="bg-primary-600 dark:bg-primary-700"
+      >
+        <div className="px-6 py-16 sm:px-6 sm:py-24 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Ready to Transform Your Writing?
+            </h2>
+            <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-primary-100">
+              Join thousands who are already creating amazing content with Montlify. 
+              Start your free trial today - no credit card required.
+            </p>
+            <div className="mt-10 flex items-center justify-center gap-x-6">
+              <a
+                href="/register"
+                className="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-primary-600 shadow-sm hover:bg-primary-50"
+              >
+                Start Free Trial
+              </a>
+              <a
+                href="/pricing"
+                className="text-sm font-semibold leading-6 text-white hover:text-primary-100"
+              >
+                View Pricing <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export default FeaturesPage;

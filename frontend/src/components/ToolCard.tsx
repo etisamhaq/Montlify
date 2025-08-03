@@ -9,7 +9,8 @@ import {
   ChartBarIcon,
   CheckBadgeIcon,
   MagnifyingGlassIcon,
-  LockClosedIcon
+  LockClosedIcon,
+  VideoCameraIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 
@@ -21,6 +22,7 @@ interface Tool {
   category: string;
   icon: string;
   is_premium: boolean;
+  is_implemented: boolean;
   usage_count: number;
 }
 
@@ -37,6 +39,7 @@ const iconMap: { [key: string]: React.ComponentType<any> } = {
   'chart-bar': ChartBarIcon,
   'check-badge': CheckBadgeIcon,
   'magnifying-glass': MagnifyingGlassIcon,
+  'video-camera': VideoCameraIcon,
 };
 
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
@@ -52,12 +55,19 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
         <div className="p-3 bg-primary-100 dark:bg-primary-900 rounded-lg">
           <Icon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
         </div>
-        {/* Temporarily hide premium badge - all tools are free
-        {tool.is_premium && (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-            Pro
-          </span>
-        )} */}
+        <div className="flex gap-2">
+          {!tool.is_implemented && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200">
+              Coming Soon
+            </span>
+          )}
+          {/* Temporarily hide premium badge - all tools are free
+          {tool.is_premium && (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
+              Pro
+            </span>
+          )} */}
+        </div>
       </div>
       
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
@@ -73,7 +83,14 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
           Used {tool.usage_count.toLocaleString()} times
         </div>
         
-        {canUseTool ? (
+        {!tool.is_implemented ? (
+          <button
+            disabled
+            className="btn btn-secondary w-full opacity-75 cursor-not-allowed"
+          >
+            Coming Soon
+          </button>
+        ) : canUseTool ? (
           <Link
             to={`/tools/${tool.slug}`}
             className="btn btn-primary w-full text-center"

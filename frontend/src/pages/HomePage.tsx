@@ -47,7 +47,7 @@ const HomePage: React.FC = () => {
 
   const stats = [
     { label: 'Active Users', value: '50,000+' },
-    { label: 'Tools Available', value: '150+' },
+    { label: 'Tools Available', value: '100+' },
     { label: 'Documents Processed', value: '10M+' },
     { label: 'Languages Supported', value: '20+' },
   ];
@@ -64,12 +64,13 @@ const HomePage: React.FC = () => {
             className="text-center"
           >
             <h1 className="text-5xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-6xl">
-              Transform Your Writing with{' '}
-              <span className="text-primary-600">AI-Powered Tools</span>
+              Welcome to <span className="text-primary-600">Montlify</span>
+              <br />
+              <span className="text-4xl">100+ AI Tools in One Platform</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-gray-600 dark:text-gray-300">
-              Access 150+ advanced writing tools powered by cutting-edge AI. 
-              From paraphrasing to essay writing, grammar checking to content optimization.
+              Access 100+ advanced AI tools for just $5/month with unlimited usage. 
+              Writing, education, research, and productivity - all in one powerful platform.
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link

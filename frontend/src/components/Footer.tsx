@@ -6,35 +6,25 @@ const Footer: React.FC = () => {
 
   const footerLinks = {
     Product: [
-      { name: 'Features', href: '#features' },
+      { name: 'Features', href: '/features' },
       { name: 'Tools', href: '/tools' },
       { name: 'Pricing', href: '/pricing' },
-      { name: 'API', href: '#api' },
     ],
     Company: [
-      { name: 'About', href: '#about' },
-      { name: 'Blog', href: '#blog' },
-      { name: 'Careers', href: '#careers' },
-      { name: 'Contact', href: '#contact' },
-    ],
-    Support: [
-      { name: 'Help Center', href: '#help' },
-      { name: 'Documentation', href: '#docs' },
-      { name: 'Status', href: '#status' },
-      { name: 'Terms', href: '#terms' },
+      { name: 'About', href: '/about' },
+      { name: 'Blog', href: '/blog' },
+      { name: 'Contact', href: '/contact' },
     ],
     Legal: [
-      { name: 'Privacy', href: '#privacy' },
-      { name: 'Terms', href: '#terms' },
-      { name: 'Cookie Policy', href: '#cookies' },
-      { name: 'License', href: '#license' },
+      { name: 'Privacy Policy', href: '/privacy' },
+      { name: 'Terms of Service', href: '/terms' },
     ],
   };
 
   return (
     <footer className="bg-gray-900">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 md:grid-cols-3">
           {Object.entries(footerLinks).map(([category, links]) => (
             <div key={category}>
               <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-400">
@@ -73,7 +63,7 @@ const Footer: React.FC = () => {
                 />
               </svg>
               <span className="ml-2 text-lg font-semibold text-white">
-                AI Writing Platform
+                Montlify
               </span>
             </div>
             
@@ -100,7 +90,7 @@ const Footer: React.FC = () => {
           </div>
           
           <div className="mt-8 text-center text-sm text-gray-400">
-            &copy; {currentYear} AI Writing Platform. All rights reserved.
+            &copy; {currentYear} Montlify. All rights reserved.
           </div>
         </div>
       </div>

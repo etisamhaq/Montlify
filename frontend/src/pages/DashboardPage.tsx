@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   ChartBarIcon,
-  DocumentTextIcon,
   SparklesIcon,
   ClockIcon,
   ArrowUpIcon,
@@ -24,11 +23,6 @@ interface DashboardData {
       current: number;
       limit: number;
       percentage: number;
-      change: string;
-      changeType: string;
-    };
-    documents_created: {
-      value: number;
       change: string;
       changeType: string;
     };
@@ -149,13 +143,6 @@ const DashboardPage: React.FC = () => {
       percentage: dashboardData?.stats.monthly_usage.percentage || 0,
     },
     {
-      name: 'Documents Created',
-      value: dashboardData?.stats.documents_created.value || 0,
-      icon: DocumentTextIcon,
-      change: dashboardData?.stats.documents_created.change || '0%',
-      changeType: dashboardData?.stats.documents_created.changeType || 'neutral',
-    },
-    {
       name: 'Tools Used',
       value: dashboardData?.stats.tools_used.value || 0,
       icon: SparklesIcon,
@@ -201,7 +188,7 @@ const DashboardPage: React.FC = () => {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {statsCards.map((stat, index) => (
           <motion.div
             key={stat.name}

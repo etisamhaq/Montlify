@@ -22,6 +22,8 @@ import CitationGenerator from '../components/tools/CitationGenerator';
 import FlashcardCreator from '../components/tools/FlashcardCreator';
 import QuizGeneratorTool from '../components/tools/QuizGeneratorTool';
 import ResearchAssistant from '../components/tools/ResearchAssistant';
+import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerator';
+import VideoChat from '../components/tools/VideoChat';
 
 interface Tool {
   id: string;
@@ -31,6 +33,7 @@ interface Tool {
   category: string;
   icon: string;
   is_premium: boolean;
+  is_implemented: boolean;
   usage_count: number;
 }
 
@@ -49,6 +52,8 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'flashcard-creator': FlashcardCreator,
   'quiz-generator': QuizGeneratorTool,
   'research-assistant': ResearchAssistant,
+  'meta-description-generator': MetaDescriptionGenerator,
+  'video-chat': VideoChat,
 };
 
 const ToolPage: React.FC = () => {
@@ -79,8 +84,8 @@ const ToolPage: React.FC = () => {
 
   const ToolComponent = toolComponents[tool.slug];
 
-  if (!ToolComponent) {
-    // Fallback for tools without specific components
+  if (!ToolComponent || !tool.is_implemented) {
+    // Show coming soon for unimplemented tools
     return (
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8">
         <Link

@@ -1,20 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import { 
   UserCircleIcon, 
   CreditCardIcon, 
-  BellIcon, 
   ShieldCheckIcon,
-  CogIcon,
   ArrowUpIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import { authService } from '../services/auth';
-import { useTheme } from '../contexts/ThemeContext';
 
 const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuthStore();
@@ -23,9 +21,7 @@ const ProfilePage: React.FC = () => {
   const tabs = [
     { id: 'profile', name: 'Profile', icon: UserCircleIcon },
     { id: 'subscription', name: 'Subscription', icon: CreditCardIcon },
-    { id: 'notifications', name: 'Notifications', icon: BellIcon },
     { id: 'security', name: 'Security', icon: ShieldCheckIcon },
-    { id: 'preferences', name: 'Preferences', icon: CogIcon },
   ];
 
   return (
@@ -70,9 +66,7 @@ const ProfilePage: React.FC = () => {
           >
             {activeTab === 'profile' && <ProfileTab />}
             {activeTab === 'subscription' && <SubscriptionTab />}
-            {activeTab === 'notifications' && <NotificationsTab />}
             {activeTab === 'security' && <SecurityTab />}
-            {activeTab === 'preferences' && <PreferencesTab />}
           </motion.div>
         </div>
       </div>
@@ -196,6 +190,7 @@ const ProfileTab: React.FC = () => {
 // Subscription Tab Component
 const SubscriptionTab: React.FC = () => {
   const { user } = useAuthStore();
+  const navigate = useNavigate();
   
   const { data: subscriptionResponse } = useQuery({
     queryKey: ['subscription'],
@@ -231,7 +226,10 @@ const SubscriptionTab: React.FC = () => {
                 </p>
               </div>
               {!user?.is_pro && (
-                <button className="btn btn-primary">
+                <button 
+                  className="btn btn-primary"
+                  onClick={() => navigate('/pricing')}
+                >
                   <ArrowUpIcon className="h-4 w-4 mr-2" />
                   Upgrade to Pro
                 </button>
@@ -241,7 +239,7 @@ const SubscriptionTab: React.FC = () => {
             {subscription && user?.is_pro && (
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 <p>Next billing date: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
-                <p>Amount: $3.00/month</p>
+                <p>Amount: $5.00/month</p>
               </div>
             )}
           </div>
@@ -284,58 +282,6 @@ const SubscriptionTab: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
-  );
-};
-
-// Notifications Tab Component
-const NotificationsTab: React.FC = () => {
-  const { user, updateUser } = useAuthStore();
-  const [emailNotifications, setEmailNotifications] = useState(user?.email_notifications ?? false);
-
-  const handleSave = async () => {
-    try {
-      const updatedUser = await authService.updateProfile({ email_notifications: emailNotifications });
-      updateUser(updatedUser);
-      toast.success('Notification preferences updated');
-    } catch (error) {
-      toast.error('Failed to update preferences');
-    }
-  };
-
-  return (
-    <div className="card">
-      <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
-        Notification Preferences
-      </h2>
-      
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-              Email Notifications
-            </h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Receive updates about your account and usage
-            </p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              className="sr-only peer"
-              checked={emailNotifications}
-              onChange={(e) => setEmailNotifications(e.target.checked)}
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
-          </label>
-        </div>
-        
-        <div className="pt-4">
-          <button onClick={handleSave} className="btn btn-primary">
-            Save Preferences
-          </button>
-        </div>
-      </div>
     </div>
   );
 };
@@ -427,89 +373,6 @@ const SecurityTab: React.FC = () => {
           </button>
         </div>
       </form>
-    </div>
-  );
-};
-
-// Preferences Tab Component
-const PreferencesTab: React.FC = () => {
-  const { user, updateUser } = useAuthStore();
-  const { darkMode: currentDarkMode, setDarkMode: setThemeDarkMode } = useTheme();
-  const [darkMode, setDarkMode] = useState(currentDarkMode);
-  const [language, setLanguage] = useState(user?.preferred_language ?? 'en');
-
-  // Sync dark mode with current theme
-  useEffect(() => {
-    setDarkMode(currentDarkMode);
-  }, [currentDarkMode]);
-
-  const handleSave = async () => {
-    try {
-      const updatedUser = await authService.updateProfile({ 
-        dark_mode: darkMode,
-        preferred_language: language 
-      });
-      updateUser(updatedUser);
-      
-      // Apply dark mode immediately
-      setThemeDarkMode(darkMode);
-      
-      toast.success('Preferences updated');
-    } catch (error) {
-      toast.error('Failed to update preferences');
-    }
-  };
-
-  return (
-    <div className="card">
-      <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
-        Preferences
-      </h2>
-      
-      <div className="space-y-6">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Language
-          </label>
-          <select
-            className="input"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            <option value="en">English</option>
-            <option value="es">Spanish</option>
-            <option value="fr">French</option>
-            <option value="de">German</option>
-            <option value="zh">Chinese</option>
-          </select>
-        </div>
-        
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-medium text-gray-900 dark:text-white">
-              Dark Mode
-            </h3>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              Use dark theme across the platform
-            </p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              className="sr-only peer"
-              checked={darkMode}
-              onChange={(e) => setDarkMode(e.target.checked)}
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary-600"></div>
-          </label>
-        </div>
-        
-        <div className="pt-4">
-          <button onClick={handleSave} className="btn btn-primary">
-            Save Preferences
-          </button>
-        </div>
-      </div>
     </div>
   );
 };

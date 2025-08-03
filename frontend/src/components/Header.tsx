@@ -1,15 +1,18 @@
 import React, { Fragment } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Disclosure, Menu, Transition } from '@headlessui/react';
-import { Bars3Icon, XMarkIcon, UserCircleIcon } from '@heroicons/react/24/outline';
+import { Bars3Icon, XMarkIcon, UserCircleIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
+import { useTheme } from '../contexts/ThemeContext';
 
 const Header: React.FC = () => {
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useAuthStore();
+  const { darkMode, toggleDarkMode } = useTheme();
 
   const navigation = [
     { name: 'Home', href: '/', auth: false },
+    { name: 'Features', href: '/features', auth: false },
     { name: 'Tools', href: '/tools', auth: true },
     { name: 'Dashboard', href: '/dashboard', auth: true },
     { name: 'Pricing', href: '/pricing', auth: false },
@@ -42,7 +45,7 @@ const Header: React.FC = () => {
                     />
                   </svg>
                   <span className="ml-2 text-xl font-bold text-gray-900 dark:text-white">
-                    AI Writing Platform
+                    Montlify
                   </span>
                 </Link>
                 <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
@@ -60,6 +63,19 @@ const Header: React.FC = () => {
                 </div>
               </div>
               <div className="hidden sm:ml-6 sm:flex sm:items-center">
+                {/* Dark Mode Toggle */}
+                <button
+                  onClick={toggleDarkMode}
+                  className="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-300 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  aria-label="Toggle dark mode"
+                >
+                  {darkMode ? (
+                    <SunIcon className="h-5 w-5" />
+                  ) : (
+                    <MoonIcon className="h-5 w-5" />
+                  )}
+                </button>
+                
                 {isAuthenticated ? (
                   <Menu as="div" className="relative ml-3">
                     <div>
@@ -158,6 +174,20 @@ const Header: React.FC = () => {
                 ))}
             </div>
             <div className="border-t border-gray-200 pb-3 pt-4 dark:border-gray-700">
+              {/* Dark Mode Toggle for Mobile */}
+              <div className="px-4 pb-3">
+                <button
+                  onClick={toggleDarkMode}
+                  className="flex items-center w-full px-3 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white rounded-md"
+                >
+                  {darkMode ? (
+                    <SunIcon className="h-5 w-5 mr-3" />
+                  ) : (
+                    <MoonIcon className="h-5 w-5 mr-3" />
+                  )}
+                  {darkMode ? 'Light Mode' : 'Dark Mode'}
+                </button>
+              </div>
               {isAuthenticated ? (
                 <>
                   <div className="flex items-center px-4">
