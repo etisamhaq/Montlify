@@ -1083,3 +1083,85 @@ class ContentCalendarView(BaseToolView):
             
         except Exception as e:
             return self.handle_ai_error(e, "Content Calendar Generation")
+
+
+class CourseOutlineCreatorView(BaseToolView):
+    """Generate comprehensive course outlines"""
+    tool_slug = 'course-outline-creator'
+    
+    def post(self, request):
+        from rest_framework import serializers
+        
+        # Define serializer for course outline input
+        class CourseOutlineSerializer(serializers.Serializer):
+            topic = serializers.CharField(
+                required=True,
+                help_text="Course topic or subject"
+            )
+            target_audience = serializers.CharField(
+                required=True,
+                help_text="Target audience for the course"
+            )
+            duration = serializers.CharField(
+                required=True,
+                help_text="Course duration (e.g., '8 weeks', '3 months')"
+            )
+            level = serializers.ChoiceField(
+                choices=['beginner', 'intermediate', 'advanced'],
+                required=True,
+                help_text="Course difficulty level"
+            )
+            format = serializers.ChoiceField(
+                choices=['video', 'text', 'mixed', 'workshop'],
+                required=True,
+                help_text="Course delivery format"
+            )
+            learning_goals = serializers.CharField(
+                required=False,
+                allow_blank=True,
+                help_text="Specific learning goals (optional)"
+            )
+            prerequisites = serializers.CharField(
+                required=False,
+                allow_blank=True,
+                help_text="Course prerequisites (optional)"
+            )
+        
+        serializer = CourseOutlineSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        start_time = time.time()
+        
+        try:
+            # Generate course outline using AI
+            result = ai_service.generate_course_outline(
+                topic=serializer.validated_data['topic'],
+                target_audience=serializer.validated_data['target_audience'],
+                duration=serializer.validated_data['duration'],
+                level=serializer.validated_data['level'],
+                format=serializer.validated_data['format'],
+                learning_goals=serializer.validated_data.get('learning_goals', ''),
+                prerequisites=serializer.validated_data.get('prerequisites', '')
+            )
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record if user is authenticated
+            if request.user.is_authenticated:
+                self.create_usage_record(
+                    user=request.user,
+                    tool=tool,
+                    input_data=serializer.validated_data,
+                    output_data=result,
+                    processing_time=processing_time
+                )
+            
+            return Response({
+                'result': result,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "Course Outline Generation")

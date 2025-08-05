@@ -43,8 +43,8 @@ class RateLimitMiddleware(MiddlewareMixin):
 
         # Define rate limits for different endpoints
         endpoint_limits = {
-            '/api/auth/login/': {'requests': 50, 'window': 300},  # 5 requests per 5 minutes
-            '/api/auth/register/': {'requests': 50, 'window': 3600},  # 3 requests per hour
+            '/api/auth/login/': {'requests': 100, 'window': 300},  # 5 requests per 5 minutes
+            '/api/auth/register/': {'requests': 100, 'window': 3600},  # 3 requests per hour
             '/api/tools/': {'requests': rate_limit['requests'], 'window': rate_limit['window']},
             '/api/payments/': {'requests': 20, 'window': 60},  # 10 requests per minute
         }

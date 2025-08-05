@@ -850,3 +850,117 @@ JSON structure (generate all 30 days):
                 "business_description": business_description,
                 "calendar": []
             }
+    
+    def generate_course_outline(self, topic: str, target_audience: str, duration: str, 
+                               level: str, format: str, learning_goals: str = "", 
+                               prerequisites: str = "") -> Dict:
+        """Generate a comprehensive course outline"""
+        messages = [
+            {"role": "system", "content": """You are an expert instructional designer and curriculum developer. Create a comprehensive course outline based on the provided information.
+
+IMPORTANT: Return ONLY valid JSON, no markdown formatting, no code blocks.
+
+Structure your response with:
+1. Course title and summary
+2. Learning objectives (5-8 SMART goals)
+3. Prerequisites (if any)
+4. Modules with lessons and time estimates
+5. Assessments and activities
+6. Resources and materials
+
+JSON structure:
+{
+  "courseTitle": "course name",
+  "courseSummary": "brief description",
+  "duration": "total duration",
+  "level": "difficulty level",
+  "prerequisites": ["prereq1", "prereq2"],
+  "learningObjectives": ["objective1", "objective2"],
+  "modules": [
+    {
+      "moduleNumber": 1,
+      "title": "module title",
+      "duration": "estimated time",
+      "objectives": ["module objective 1", "module objective 2"],
+      "lessons": [
+        {
+          "title": "lesson title",
+          "duration": "time estimate",
+          "topics": ["topic1", "topic2"],
+          "activities": ["activity1", "activity2"],
+          "resources": ["resource1", "resource2"]
+        }
+      ],
+      "assignments": [
+        {
+          "title": "assignment title",
+          "description": "brief description",
+          "type": "quiz/project/discussion"
+        }
+      ]
+    }
+  ],
+  "assessmentStrategy": {
+    "formative": ["assessment type 1", "assessment type 2"],
+    "summative": ["final assessment type"],
+    "grading": "grading approach"
+  },
+  "resources": [
+    {
+      "type": "textbook/video/article",
+      "title": "resource title",
+      "description": "why it's useful"
+    }
+  ]
+}"""},
+            {"role": "user", "content": f"""Create a comprehensive course outline for:
+Topic: {topic}
+Target Audience: {target_audience}
+Duration: {duration}
+Level: {level}
+Format: {format}
+{f'Learning Goals: {learning_goals}' if learning_goals else ''}
+{f'Prerequisites: {prerequisites}' if prerequisites else ''}
+
+Return ONLY valid JSON."""}
+        ]
+        
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=6000)
+            
+            # Parse JSON response
+            try:
+                # Remove any markdown formatting if present
+                cleaned_response = response.strip()
+                if cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
+                
+                cleaned_response = cleaned_response.strip()
+                course_data = json.loads(cleaned_response)
+                
+                # Validate the structure
+                if 'modules' in course_data and isinstance(course_data['modules'], list):
+                    logger.info(f"Successfully generated course outline with {len(course_data['modules'])} modules")
+                    return course_data
+                else:
+                    raise ValueError("Invalid course outline structure")
+                    
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error(f"Failed to parse course outline JSON: {e}")
+                logger.error(f"Raw response: {response[:500]}...")
+                
+                return {
+                    "error": "Failed to generate course outline. Please try again.",
+                    "topic": topic,
+                    "modules": []
+                }
+                
+        except Exception as e:
+            logger.error(f"Course outline generation error: {e}")
+            return {
+                "error": f"Failed to generate course outline: {str(e)}",
+                "topic": topic,
+                "modules": []
+            }

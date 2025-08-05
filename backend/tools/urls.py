@@ -31,6 +31,7 @@ urlpatterns = [
     path('research-assistant/', views.ResearchAssistantView.as_view(), name='research_assistant'),
     path('meta-description-generator/', views.MetaDescriptionGeneratorView.as_view(), name='meta_description_generator'),
     path('content-calendar/', views.ContentCalendarView.as_view(), name='content_calendar'),
+    path('course-outline-creator/', views.CourseOutlineCreatorView.as_view(), name='course_outline_creator'),
     
     # Video chat
     path('video-chat/upload/', views.VideoChatUploadView.as_view(), name='video_chat_upload'),

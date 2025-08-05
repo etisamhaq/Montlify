@@ -28,6 +28,7 @@ def create_tools():
         'translator', 'title-generator', 'tone-analyzer',
         'citation-generator', 'flashcard-creator', 'quiz-generator',
         'meta-description-generator', 'video-chat', 'content-calendar',
+        'course-outline-creator',
     ]
     
     tools = [
@@ -195,6 +196,15 @@ def create_tools():
             'description': 'Generate a complete 30-day content calendar for all social media platforms with hooks, captions, hashtags, and optimal posting times.',
             'category': 'seo',
             'icon': 'calendar',
+            'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'AI Course Outline Creator',
+            'slug': 'course-outline-creator',
+            'description': 'Generate comprehensive course outlines with modules, lessons, learning objectives, and assessments for any subject or skill.',
+            'category': 'education',
+            'icon': 'academic-cap',
             'is_premium': True,
             'is_implemented': True,
         },
