@@ -10,7 +10,8 @@ import {
   CheckBadgeIcon,
   MagnifyingGlassIcon,
   LockClosedIcon,
-  VideoCameraIcon
+  VideoCameraIcon,
+  CalendarIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 
@@ -40,6 +41,7 @@ const iconMap: { [key: string]: React.ComponentType<any> } = {
   'check-badge': CheckBadgeIcon,
   'magnifying-glass': MagnifyingGlassIcon,
   'video-camera': VideoCameraIcon,
+  'calendar': CalendarIcon,
 };
 
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {

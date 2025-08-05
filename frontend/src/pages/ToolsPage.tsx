@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import ToolCard from '../components/ToolCard';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { Link } from 'react-router-dom';
 
 interface Tool {
   id: string;
@@ -28,7 +29,7 @@ const categories = [
   { value: 'all', label: 'All Tools' },
   { value: 'writing', label: 'Writing Tools' },
   { value: 'education', label: 'Education Tools' },
-  { value: 'seo', label: 'SEO Tools' },
+  { value: 'seo', label: 'SEO & Marketing Tools' },
   { value: 'utility', label: 'Utility Tools' },
 ];
 
@@ -161,9 +162,9 @@ const ToolsPage: React.FC = () => {
               <span className="text-sm text-primary-600 dark:text-primary-300">
                 Used by 10,000+ writers
               </span>
-              <button className="btn btn-primary">
+              <Link to="/tools/paraphrase" className="btn btn-primary">
                 Try Now
-              </button>
+              </Link>
             </div>
           </div>
           
@@ -178,9 +179,9 @@ const ToolsPage: React.FC = () => {
               <span className="text-sm text-green-600 dark:text-green-300">
                 99% accuracy rate
               </span>
-              <button className="btn bg-green-600 text-white hover:bg-green-700">
+              <Link to="/tools/grammar-check" className="btn bg-green-600 text-white hover:bg-green-700">
                 Try Now
-              </button>
+              </Link>
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { 
   SparklesIcon, 
   BoltIcon, 
@@ -12,7 +13,10 @@ import {
   ChartBarIcon,
   UserGroupIcon,
   CloudArrowUpIcon,
-  LockClosedIcon
+  LockClosedIcon,
+  CalendarIcon,
+  VideoCameraIcon,
+  QuestionMarkCircleIcon
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
@@ -106,8 +110,8 @@ const FeaturesPage: React.FC = () => {
     },
     {
       icon: UserGroupIcon,
-      title: 'Join 50,000+ Users',
-      description: 'Be part of a growing community of writers, students, and professionals.'
+      title: 'Increase Productivity',
+      description: 'Complete writing tasks 10x faster with AI assistance and automation.'
     },
     {
       icon: CloudArrowUpIcon,
@@ -118,6 +122,30 @@ const FeaturesPage: React.FC = () => {
       icon: LockClosedIcon,
       title: 'Privacy First',
       description: 'Your data is encrypted and never shared. We respect your privacy and content ownership.'
+    }
+  ];
+
+  const topTools = [
+    {
+      name: 'Social Media Content Calendar',
+      description: 'Generate a complete 30-day content strategy with hooks, captions, hashtags, and optimal posting times for all platforms.',
+      icon: CalendarIcon,
+      link: '/tools/content-calendar',
+      color: 'bg-purple-600'
+    },
+    {
+      name: 'Video Chat AI',
+      description: 'Upload any video and have intelligent conversations about its content using advanced AI transcription.',
+      icon: VideoCameraIcon,
+      link: '/tools/video-chat',
+      color: 'bg-blue-600'
+    },
+    {
+      name: 'Quiz Generator',
+      description: 'Transform any text into interactive multiple-choice quizzes perfect for studying or testing knowledge.',
+      icon: QuestionMarkCircleIcon,
+      link: '/tools/quiz-generator',
+      color: 'bg-green-600'
     }
   ];
 
@@ -218,6 +246,54 @@ const FeaturesPage: React.FC = () => {
                     </div>
                   ))}
                 </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Top Tools Section */}
+      <div className="py-24 bg-gradient-to-br from-primary-50 to-purple-50 dark:from-gray-900 dark:to-purple-900">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.5 }}
+            className="mx-auto max-w-2xl text-center mb-16"
+          >
+            <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              Our Top Tools
+            </h2>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Discover our most popular AI-powered tools that save you time and boost productivity
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+            {topTools.map((tool, index) => (
+              <motion.div
+                key={tool.name}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.6 + index * 0.1 }}
+                className="relative rounded-2xl bg-white dark:bg-gray-800 p-8 shadow-lg ring-1 ring-gray-900/5 hover:shadow-xl transition-shadow"
+              >
+                <div className={`inline-flex rounded-lg p-3 ${tool.color}`}>
+                  <tool.icon className="h-6 w-6 text-white" aria-hidden="true" />
+                </div>
+                <h3 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+                  {tool.name}
+                </h3>
+                <p className="mt-2 text-base text-gray-600 dark:text-gray-300">
+                  {tool.description}
+                </p>
+                <Link
+                  to={tool.link}
+                  className="mt-4 inline-flex items-center text-sm font-semibold text-primary-600 hover:text-primary-700"
+                >
+                  Try it now
+                  <span className="ml-2" aria-hidden="true">→</span>
+                </Link>
               </motion.div>
             ))}
           </div>

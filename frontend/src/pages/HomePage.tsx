@@ -46,9 +46,9 @@ const HomePage: React.FC = () => {
   ];
 
   const stats = [
-    { label: 'Active Users', value: '50,000+' },
+    { label: 'Time Saved Per Day', value: '2+ Hours' },
     { label: 'Tools Available', value: '100+' },
-    { label: 'Documents Processed', value: '10M+' },
+    { label: 'Productivity Increase', value: '75%' },
     { label: 'Languages Supported', value: '20+' },
   ];
 
@@ -146,10 +146,10 @@ const HomePage: React.FC = () => {
           <div className="mx-auto max-w-2xl lg:max-w-none">
             <div className="text-center">
               <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Trusted by thousands of writers worldwide
+                Boost Your Productivity with AI
               </h2>
               <p className="mt-4 text-lg leading-8 text-gray-300">
-                Join our growing community of content creators, students, and professionals
+                Save time, enhance quality, and streamline your content creation workflow
               </p>
             </div>
             <dl className="mt-16 grid grid-cols-1 gap-0.5 overflow-hidden rounded-2xl text-center sm:grid-cols-2 lg:grid-cols-4">
