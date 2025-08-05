@@ -60,7 +60,7 @@ const ToolsPage: React.FC = () => {
           AI-Powered Writing Tools
         </h1>
         <p className="mt-4 text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-          Access over 150+ tools to enhance your writing, improve grammar, 
+          Access over 100+ tools to enhance your writing, improve grammar,
           and create compelling content with the power of AI.
         </p>
       </div>
@@ -160,14 +160,13 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-primary-600 dark:text-primary-300">
-                Used by 10,000+ writers
               </span>
               <Link to="/tools/paraphrase" className="btn btn-primary">
                 Try Now
               </Link>
             </div>
           </div>
-          
+
           <div className="card bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900 dark:to-green-800 border-green-200 dark:border-green-700">
             <h3 className="text-xl font-semibold text-green-900 dark:text-green-100 mb-2">
               Grammar & Style Checker
@@ -177,7 +176,6 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-green-600 dark:text-green-300">
-                99% accuracy rate
               </span>
               <Link to="/tools/grammar-check" className="btn bg-green-600 text-white hover:bg-green-700">
                 Try Now

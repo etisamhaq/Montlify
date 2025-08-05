@@ -127,6 +127,13 @@ const FeaturesPage: React.FC = () => {
 
   const topTools = [
     {
+      name: 'AI Course Outline Creator',
+      description: 'Generate comprehensive course outlines with modules, lessons, learning objectives, and assessments for any subject.',
+      icon: AcademicCapIcon,
+      link: '/tools/course-outline-creator',
+      color: 'bg-indigo-600'
+    },
+    {
       name: 'Social Media Content Calendar',
       description: 'Generate a complete 30-day content strategy with hooks, captions, hashtags, and optimal posting times for all platforms.',
       icon: CalendarIcon,
@@ -269,7 +276,7 @@ const FeaturesPage: React.FC = () => {
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-4">
             {topTools.map((tool, index) => (
               <motion.div
                 key={tool.name}

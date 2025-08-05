@@ -11,7 +11,7 @@ const RegisterPage: React.FC = () => {
   const { register: registerUser, isLoading, error } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
-  
+
   const {
     register,
     handleSubmit,
@@ -106,7 +106,7 @@ const RegisterPage: React.FC = () => {
 
           <div>
             <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-              Username (optional)
+              Username
             </label>
             <input
               id="username"

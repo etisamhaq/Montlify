@@ -25,6 +25,7 @@ import ResearchAssistant from '../components/tools/ResearchAssistant';
 import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerator';
 import VideoChat from '../components/tools/VideoChat';
 import ContentCalendarTool from '../components/tools/ContentCalendarTool';
+import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
 
 interface Tool {
   id: string;
@@ -56,6 +57,7 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'meta-description-generator': MetaDescriptionGenerator,
   'video-chat': VideoChat,
   'content-calendar': ContentCalendarTool,
+  'course-outline-creator': CourseOutlineCreator,
 };
 
 const ToolPage: React.FC = () => {

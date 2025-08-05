@@ -48,17 +48,13 @@ const AuthLayout: React.FC = () => {
                 Transform Your Writing with AI
               </h2>
               <p className="text-xl opacity-90 max-w-md">
-                Access powerful AI tools to enhance your writing, improve grammar, 
+                Access powerful AI tools to enhance your writing, improve grammar,
                 and create compelling content effortlessly.
               </p>
               <div className="mt-8 flex justify-center space-x-8">
                 <div className="text-center">
-                  <div className="text-3xl font-bold">150+</div>
+                  <div className="text-3xl font-bold">100+</div>
                   <div className="text-sm opacity-75">Tools</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-3xl font-bold">50K+</div>
-                  <div className="text-sm opacity-75">Users</div>
                 </div>
                 <div className="text-center">
                   <div className="text-3xl font-bold">99%</div>
