@@ -66,7 +66,23 @@ class BaseToolView(APIView):
         error_message = str(error)
         logger.error(f"{tool_name} error: {error}")
         
-        if "API key" in error_message or "not configured" in error_message:
+        # Provide specific error messages for common issues
+        if "GROQ API key is not configured" in error_message:
+            return Response(
+                {'error': 'The AI service is not configured. Please contact support or configure your GROQ API key.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        elif "Invalid GROQ API key" in error_message:
+            return Response(
+                {'error': 'Invalid API key. Please check your GROQ API key configuration.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        elif "rate limit" in error_message.lower():
+            return Response(
+                {'error': 'API rate limit exceeded. Please try again in a few moments.'},
+                status=status.HTTP_429_TOO_MANY_REQUESTS
+            )
+        elif "API key" in error_message or "not configured" in error_message:
             return Response(
                 {'error': error_message},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
@@ -1019,3 +1035,51 @@ class VideoChatListView(generics.ListAPIView):
     
     def get_queryset(self):
         return VideoChat.objects.filter(user=self.request.user)
+
+
+class ContentCalendarView(BaseToolView):
+    """Generate 30-day social media content calendar"""
+    tool_slug = 'content-calendar'
+    
+    def post(self, request):
+        from rest_framework import serializers
+        
+        # Define serializer inline for simplicity
+        class ContentCalendarSerializer(serializers.Serializer):
+            business_description = serializers.CharField(
+                required=True,
+                help_text="One-line description of your business"
+            )
+        
+        serializer = ContentCalendarSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        start_time = time.time()
+        
+        try:
+            business_description = serializer.validated_data['business_description']
+            
+            # Generate content calendar using AI
+            result = ai_service.generate_content_calendar(business_description)
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record if user is authenticated
+            if request.user.is_authenticated:
+                self.create_usage_record(
+                    user=request.user,
+                    tool=tool,
+                    input_data={'business_description': business_description},
+                    output_data=result,
+                    processing_time=processing_time
+                )
+            
+            return Response({
+                'result': result,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "Content Calendar Generation")

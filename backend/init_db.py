@@ -27,7 +27,7 @@ def create_tools():
         'plagiarism-check', 'writing-improver', 'outline-generator',
         'translator', 'title-generator', 'tone-analyzer',
         'citation-generator', 'flashcard-creator', 'quiz-generator',
-        'meta-description-generator', 'video-chat',
+        'meta-description-generator', 'video-chat', 'content-calendar',
     ]
     
     tools = [
@@ -188,6 +188,15 @@ def create_tools():
             'icon': 'document-text',
             'is_premium': True,
             'is_implemented': False,
+        },
+        {
+            'name': 'Social Media Content Calendar',
+            'slug': 'content-calendar',
+            'description': 'Generate a complete 30-day content calendar for all social media platforms with hooks, captions, hashtags, and optimal posting times.',
+            'category': 'seo',
+            'icon': 'calendar',
+            'is_premium': True,
+            'is_implemented': True,
         },
     ]
     

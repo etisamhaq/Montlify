@@ -24,7 +24,7 @@ class AIService:
     def _generate_completion(self, messages: List[Dict], temperature: float = 0.7, max_tokens: int = 2000) -> str:
         """Generate a completion using Groq API"""
         if self.use_mock:
-            raise Exception("AI service is not configured. Please set up your GROQ API key in the environment variables.")
+            raise Exception("GROQ API key is not configured. Please add your GROQ_API_KEY to the .env file.")
         
         try:
             completion = self.client.chat.completions.create(
@@ -38,6 +38,8 @@ class AIService:
             logger.error(f"Groq API error: {e}")
             if "invalid_api_key" in str(e).lower() or "401" in str(e):
                 raise Exception("Invalid GROQ API key. Please check your API key configuration.")
+            elif "rate_limit" in str(e).lower():
+                raise Exception("API rate limit exceeded. Please try again in a few moments.")
             else:
                 raise Exception(f"AI service error: {str(e)}")
     
@@ -751,3 +753,100 @@ class AIService:
         messages.append({"role": "user", "content": user_question})
         
         return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
+    
+    def generate_content_calendar(self, business_description: str) -> Dict:
+        """Generate a 30-day social media content calendar"""
+        messages = [
+            {"role": "system", "content": """You are a social media content strategist. Generate a 30-day content calendar.
+
+IMPORTANT: Return ONLY valid JSON, no markdown formatting, no code blocks, no extra text.
+
+For each day provide:
+1. Hook: 5-10 word attention-grabber
+2. Caption: 50-100 words max
+3. Hashtags: 5-8 relevant hashtags
+4. Design Prompt: Brief visual idea
+5. Posting Times: Times for each platform
+
+JSON structure (generate all 30 days):
+{
+  "business_name": "name",
+  "business_type": "type",
+  "target_audience": "audience",
+  "content_themes": ["theme1", "theme2", "theme3"],
+  "calendar": [
+    {
+      "day": 1,
+      "date": "Day 1",
+      "hook": "short hook",
+      "caption": "post content",
+      "hashtags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
+      "design_prompt": "visual idea",
+      "posting_times": {
+        "instagram": "9:00 AM",
+        "tiktok": "3:00 PM",
+        "linkedin": "8:00 AM",
+        "twitter": "2:00 PM"
+      }
+    }
+  ]
+}"""},
+            {"role": "user", "content": f"Generate a 30-day content calendar for: {business_description}. Return ONLY valid JSON."}
+        ]
+        
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=8000)
+            
+            # Try to extract JSON from the response
+            try:
+                # Remove markdown code blocks if present
+                cleaned_response = response.strip()
+                if cleaned_response.startswith('```json'):
+                    cleaned_response = cleaned_response[7:]  # Remove ```json
+                elif cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[3:]  # Remove ```
+                
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:-3]  # Remove ending ```
+                
+                cleaned_response = cleaned_response.strip()
+                
+                # Try to find JSON in the response
+                json_start = cleaned_response.find('{')
+                json_end = cleaned_response.rfind('}') + 1
+                
+                if json_start != -1 and json_end > json_start:
+                    json_str = cleaned_response[json_start:json_end]
+                    calendar_data = json.loads(json_str)
+                    
+                    # Validate the structure
+                    if 'calendar' in calendar_data and isinstance(calendar_data['calendar'], list):
+                        # Ensure we have at least some days
+                        if len(calendar_data['calendar']) == 0:
+                            raise ValueError("No calendar days generated")
+                        logger.info(f"Successfully parsed calendar with {len(calendar_data['calendar'])} days")
+                        return calendar_data
+                    else:
+                        raise ValueError("Invalid calendar structure")
+                else:
+                    raise ValueError("No JSON found in response")
+                    
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error(f"Failed to parse calendar JSON: {e}")
+                logger.error(f"Raw response: {response[:500]}...")
+                
+                # Return a structured error that the frontend can handle
+                return {
+                    "error": "Failed to generate calendar. The AI response was not in the expected format.",
+                    "business_description": business_description,
+                    "calendar": []  # Empty calendar to prevent frontend errors
+                }
+                
+        except Exception as e:
+            logger.error(f"Content calendar generation error: {e}")
+            # Return a user-friendly error
+            return {
+                "error": f"Failed to generate content calendar: {str(e)}",
+                "business_description": business_description,
+                "calendar": []
+            }
