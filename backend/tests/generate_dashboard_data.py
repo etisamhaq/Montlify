@@ -17,13 +17,13 @@ response = requests.post(login_url, json=login_data)
 if response.status_code == 200:
     tokens = response.json()['tokens']
     access_token = tokens['access']
-    print("Login successful!")
-    
+    print("Login successful!") 
+
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Content-Type": "application/json"
     }
-    
+
     # Use different tools to generate activity
     tools_to_use = [
         {
@@ -68,12 +68,12 @@ if response.status_code == 200:
             }
         }
     ]
-    
+
     print("\nGenerating tool usage data...")
     for i, tool in enumerate(tools_to_use, 1):
         print(f"\n{i}. Using {tool['url'].split('/')[-2]} tool...")
         tool_response = requests.post(tool['url'], json=tool['data'], headers=headers)
-        
+
         if tool_response.status_code == 200:
             result = tool_response.json()
             print(f"   Success! Processing time: {result.get('processing_time', 0):.2f}s")
@@ -81,17 +81,17 @@ if response.status_code == 200:
         else:
             print(f"   Failed: {tool_response.status_code}")
             print(f"   Error: {tool_response.text}")
-        
+
         # Small delay between requests
         time.sleep(0.5)
-    
+
     print("\n\nNow checking updated dashboard stats...")
     time.sleep(1)
-    
+
     # Check updated stats
     stats_url = "http://localhost:8000/api/dashboard/stats/"
     stats_response = requests.get(stats_url, headers=headers)
-    
+
     if stats_response.status_code == 200:
         stats = stats_response.json()
         print("\nUpdated Dashboard Stats:")
@@ -100,7 +100,7 @@ if response.status_code == 200:
         print(f"  Time Saved: {stats['stats']['time_saved']['value']}")
         print(f"  Popular Tools: {[t['name'] for t in stats['popularTools']]}")
         print(f"  Recent Activity: {len(stats['recentTools'])} tools used")
-        
+
 else:
     print(f"Login failed: {response.status_code}")
     print(response.text)
