@@ -26,6 +26,7 @@ import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerat
 import VideoChat from '../components/tools/VideoChat';
 import ContentCalendarTool from '../components/tools/ContentCalendarTool';
 import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
+import YouTubeTranscript from '../components/tools/YouTubeTranscript';
 
 interface Tool {
   id: string;
@@ -58,6 +59,7 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'video-chat': VideoChat,
   'content-calendar': ContentCalendarTool,
   'course-outline-creator': CourseOutlineCreator,
+  'youtube-transcript': YouTubeTranscript,
 };
 
 const ToolPage: React.FC = () => {
