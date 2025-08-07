@@ -754,6 +754,102 @@ class AIService:
         
         return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
     
+    def generate_youtube_summary(self, transcript: str, video_title: str = "") -> str:
+        """Generate a concise summary of YouTube video transcript"""
+        messages = [
+            {"role": "system", "content": """You are an expert at summarizing video content. Create a clear, concise summary that captures the main ideas and key information from the video transcript.
+            
+            Guidelines:
+            - Write in clear, engaging paragraphs
+            - Focus on the main topics and key takeaways
+            - Keep the summary between 150-300 words
+            - Use present tense when describing the video content
+            - Maintain the original tone and style of the content"""},
+            {"role": "user", "content": f"""{"Video Title: " + video_title if video_title else ""}
+            
+Transcript:
+{transcript[:8000]}  # Limit to avoid token limits
+
+Please provide a comprehensive summary of this video."""}
+        ]
+        
+        return self._generate_completion(messages, temperature=0.5, max_tokens=1000)
+    
+    def extract_youtube_key_points(self, transcript: str) -> List[str]:
+        """Extract key points from YouTube video transcript"""
+        messages = [
+            {"role": "system", "content": """You are an expert at identifying and extracting key information from video content.
+            
+            Extract 5-10 key points or takeaways from the video transcript.
+            
+            Return ONLY a JSON array of strings, no markdown formatting:
+            ["Key point 1", "Key point 2", ...]
+            
+            Each key point should be:
+            - Clear and self-contained
+            - 1-2 sentences maximum
+            - Actionable or informative
+            - Covering the most important concepts"""},
+            {"role": "user", "content": f"""Extract the key points from this transcript:
+
+{transcript[:8000]}  # Limit to avoid token limits
+
+Return ONLY a JSON array of key points."""}
+        ]
+        
+        try:
+            response = self._generate_completion(messages, temperature=0.3, max_tokens=1000)
+            
+            # Clean and parse the response
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('['):cleaned.rfind(']')+1]
+            
+            key_points = json.loads(cleaned)
+            
+            if isinstance(key_points, list):
+                return key_points[:10]  # Limit to 10 points
+            else:
+                raise ValueError("Invalid response format")
+                
+        except (json.JSONDecodeError, ValueError) as e:
+            logger.error(f"Failed to parse key points: {e}")
+            # Fallback: return a simple list
+            return [
+                "Unable to extract key points automatically",
+                "Please review the transcript or summary for main ideas"
+            ]
+    
+    def chat_with_youtube(self, transcript: str, user_question: str, chat_history: List[Dict] = None) -> str:
+        """Chat about YouTube video content based on its transcript"""
+        if chat_history is None:
+            chat_history = []
+        
+        messages = [
+            {"role": "system", "content": f"""You are a helpful assistant that answers questions about YouTube video content.
+            You have access to the full transcript of the video. Answer questions based on what was discussed in the video.
+            
+            Guidelines:
+            - Be specific and cite relevant parts when answering
+            - If something wasn't covered in the video, say so clearly
+            - Provide context when needed
+            - Keep answers concise but informative
+            - Use the same terminology as used in the video
+            
+            Video Transcript:
+            {transcript[:6000]}"""},  # Limit context to manage tokens
+        ]
+        
+        # Add recent chat history (last 5 exchanges)
+        recent_history = chat_history[-10:] if len(chat_history) > 10 else chat_history
+        for msg in recent_history:
+            messages.append({"role": msg['role'], "content": msg['content']})
+        
+        # Add current question
+        messages.append({"role": "user", "content": user_question})
+        
+        return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
+    
     def generate_content_calendar(self, business_description: str) -> Dict:
         """Generate a 30-day social media content calendar"""
         messages = [

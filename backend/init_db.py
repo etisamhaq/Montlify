@@ -28,7 +28,7 @@ def create_tools():
         'translator', 'title-generator', 'tone-analyzer',
         'citation-generator', 'flashcard-creator', 'quiz-generator',
         'meta-description-generator', 'video-chat', 'content-calendar',
-        'course-outline-creator',
+        'course-outline-creator', 'youtube-transcript',
     ]
     
     tools = [
@@ -205,6 +205,15 @@ def create_tools():
             'description': 'Generate comprehensive course outlines with modules, lessons, learning objectives, and assessments for any subject or skill.',
             'category': 'education',
             'icon': 'academic-cap',
+            'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'YouTube Transcript & Summary',
+            'slug': 'youtube-transcript',
+            'description': 'Extract transcripts from YouTube videos and get AI-powered summaries, key points, and interactive chat about the video content.',
+            'category': 'utility',
+            'icon': 'play-circle',
             'is_premium': True,
             'is_implemented': True,
         },

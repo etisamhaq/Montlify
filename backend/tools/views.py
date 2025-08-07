@@ -10,7 +10,7 @@ from django.conf import settings
 import time
 import logging
 
-from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat
+from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat, YouTubeTranscript
 from .serializers import (
     ToolSerializer, ToolUsageSerializer, DocumentSerializer,
     TemplateSerializer, SavedResultSerializer,
@@ -19,12 +19,14 @@ from .serializers import (
     OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
     ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
     QuizGeneratorSerializer, MetaDescriptionSerializer,
-    VideoUploadSerializer, VideoChatSerializer, VideoChatSessionSerializer
+    VideoUploadSerializer, VideoChatSerializer, VideoChatSessionSerializer,
+    YouTubeTranscriptSerializer, YouTubeTranscriptSessionSerializer, YouTubeChatSerializer
 )
 from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
 from research.tasks import conduct_research_task
 from .ai_service import AIService
+from .youtube_service import YouTubeService
 from .permissions import HasUsageQuota
 
 logger = logging.getLogger(__name__)
@@ -1083,6 +1085,166 @@ class ContentCalendarView(BaseToolView):
             
         except Exception as e:
             return self.handle_ai_error(e, "Content Calendar Generation")
+
+
+class YouTubeTranscriptView(BaseToolView):
+    """Process YouTube video URL and extract transcript with AI analysis"""
+    tool_slug = 'youtube-transcript'
+    
+    def post(self, request):
+        serializer = YouTubeTranscriptSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        youtube_service = YouTubeService()
+        
+        youtube_url = serializer.validated_data['youtube_url']
+        languages = serializer.validated_data.get('languages', ['en'])
+        
+        start_time = time.time()
+        
+        try:
+            # Extract video information and transcript
+            video_info = youtube_service.get_video_info(youtube_url)
+            
+            if not video_info['success']:
+                return Response(
+                    {'error': video_info['error']},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+            
+            # Generate AI content
+            transcript = video_info['transcript']
+            summary = ai_service.generate_youtube_summary(transcript, video_info.get('title', ''))
+            key_points = ai_service.extract_youtube_key_points(transcript)
+            
+            # Create YouTube transcript session (handle anonymous users)
+            youtube_session = YouTubeTranscript.objects.create(
+                user=request.user if request.user.is_authenticated else None,
+                tool=tool,
+                youtube_url=youtube_url,
+                video_id=video_info['video_id'],
+                title=video_info.get('title', f"YouTube Video {video_info['video_id']}"),
+                channel=video_info.get('channel', ''),
+                duration=video_info.get('duration'),
+                transcript=transcript,
+                transcript_segments=video_info.get('segments', []),
+                language=video_info.get('language', 'en'),
+                is_generated=video_info.get('is_generated', False),
+                summary=summary,
+                key_points=key_points
+            )
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data={'url': youtube_url},
+                output_data={
+                    'session_id': str(youtube_session.id),
+                    'transcript_length': len(transcript),
+                    'key_points_count': len(key_points)
+                },
+                processing_time=processing_time
+            )
+            
+            # Return the session data
+            session_serializer = YouTubeTranscriptSessionSerializer(youtube_session)
+            return Response({
+                'result': session_serializer.data,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            }, status=status.HTTP_201_CREATED)
+            
+        except Exception as e:
+            logger.error(f"YouTube transcript error: {e}")
+            return Response(
+                {'error': str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class YouTubeChatView(BaseToolView):
+    """Chat with YouTube video content"""
+    tool_slug = 'youtube-transcript'
+    
+    def post(self, request):
+        serializer = YouTubeChatSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            # Get YouTube transcript session
+            youtube_session = YouTubeTranscript.objects.get(
+                id=serializer.validated_data['session_id'],
+                user=request.user
+            )
+        except YouTubeTranscript.DoesNotExist:
+            return Response(
+                {'error': 'YouTube transcript session not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        start_time = time.time()
+        
+        try:
+            # Get the user's question
+            question = serializer.validated_data['question']
+            
+            # Generate response using AI
+            response = ai_service.chat_with_youtube(
+                transcript=youtube_session.transcript,
+                user_question=question,
+                chat_history=youtube_session.chat_history
+            )
+            
+            # Update chat history
+            youtube_session.add_chat_message('user', question)
+            youtube_session.add_chat_message('assistant', response)
+            
+            processing_time = time.time() - start_time
+            
+            return Response({
+                'result': {
+                    'response': response,
+                    'session_id': str(youtube_session.id),
+                    'chat_history': youtube_session.chat_history
+                },
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            logger.error(f"YouTube chat error: {e}")
+            return Response(
+                {'error': 'Failed to process chat message'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+
+class YouTubeSessionView(generics.RetrieveAPIView):
+    """Get YouTube transcript session details"""
+    serializer_class = YouTubeTranscriptSessionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        return YouTubeTranscript.objects.filter(user=self.request.user)
+
+
+class YouTubeSessionListView(generics.ListAPIView):
+    """List user's YouTube transcript sessions"""
+    serializer_class = YouTubeTranscriptSessionSerializer
+    permission_classes = [permissions.AllowAny]  # Allow anonymous for now
+    
+    def get_queryset(self):
+        if self.request.user.is_authenticated:
+            return YouTubeTranscript.objects.filter(user=self.request.user)
+        else:
+            # Return empty queryset for anonymous users
+            return YouTubeTranscript.objects.none()
 
 
 class CourseOutlineCreatorView(BaseToolView):

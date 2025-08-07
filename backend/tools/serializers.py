@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat
+from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat, YouTubeTranscript
 
 
 class ToolSerializer(serializers.ModelSerializer):
@@ -193,3 +193,47 @@ class VideoChatSessionSerializer(serializers.ModelSerializer):
             'transcript', 'language', 'chat_history', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class YouTubeTranscriptSerializer(serializers.Serializer):
+    """Serializer for YouTube transcript extraction request"""
+    youtube_url = serializers.URLField(
+        help_text="YouTube video URL",
+        required=True
+    )
+    languages = serializers.ListField(
+        child=serializers.CharField(max_length=10),
+        required=False,
+        help_text="Preferred languages for transcript (e.g., ['en', 'es'])"
+    )
+
+
+class YouTubeTranscriptSessionSerializer(serializers.ModelSerializer):
+    """Serializer for YouTube transcript session data"""
+    formatted_duration = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = YouTubeTranscript
+        fields = [
+            'id', 'youtube_url', 'video_id', 'title', 'channel', 
+            'duration', 'formatted_duration', 'transcript', 
+            'language', 'is_generated', 'summary', 'key_points',
+            'chat_history', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at', 'formatted_duration']
+    
+    def get_formatted_duration(self, obj):
+        return obj.get_formatted_duration()
+
+
+class YouTubeChatSerializer(serializers.Serializer):
+    """Serializer for YouTube video chat interaction"""
+    session_id = serializers.UUIDField(
+        help_text="YouTube transcript session ID",
+        required=True
+    )
+    question = serializers.CharField(
+        max_length=1000,
+        help_text="Question about the video content",
+        required=True
+    )

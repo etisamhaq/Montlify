@@ -39,6 +39,12 @@ urlpatterns = [
     path('video-chat/sessions/', views.VideoChatListView.as_view(), name='video_chat_list'),
     path('video-chat/sessions/<int:pk>/', views.VideoChatSessionView.as_view(), name='video_chat_session'),
     
+    # YouTube transcript
+    path('youtube-transcript/', views.YouTubeTranscriptView.as_view(), name='youtube_transcript'),
+    path('youtube-transcript/chat/', views.YouTubeChatView.as_view(), name='youtube_chat'),
+    path('youtube-transcript/sessions/', views.YouTubeSessionListView.as_view(), name='youtube_session_list'),
+    path('youtube-transcript/sessions/<uuid:pk>/', views.YouTubeSessionView.as_view(), name='youtube_session'),
+    
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
     
