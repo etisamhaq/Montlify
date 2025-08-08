@@ -8,11 +8,17 @@ import {
   AcademicCapIcon,
   SparklesIcon,
   LanguageIcon,
-  ChartBarIcon
+  ChartBarIcon,
+  EyeIcon
 } from '@heroicons/react/24/outline';
 
 const HomePage: React.FC = () => {
   const features = [
+    {
+      name: 'VisiSense AI Screen Analyzer',
+      description: 'Extract text from screenshots with OCR, analyze content in multiple languages, and get instant AI insights.',
+      icon: EyeIcon,
+    },
     {
       name: 'AI-Powered Paraphrasing',
       description: 'Rewrite text instantly with multiple modes: formal, creative, simple, and more.',
@@ -32,11 +38,6 @@ const HomePage: React.FC = () => {
       name: 'Study Tools',
       description: 'Create summaries, flashcards, and quizzes from any text content.',
       icon: AcademicCapIcon,
-    },
-    {
-      name: 'Content Optimizer',
-      description: 'Optimize your content for SEO and readability with AI recommendations.',
-      icon: ChartBarIcon,
     },
     {
       name: 'Multi-language Support',

@@ -150,7 +150,24 @@ const ToolsPage: React.FC = () => {
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
           Most Popular Tools
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="card bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900 dark:to-purple-800 border-purple-200 dark:border-purple-700">
+            <h3 className="text-xl font-semibold text-purple-900 dark:text-purple-100 mb-2">
+              VisiSense AI - Screen Analyzer
+            </h3>
+            <p className="text-purple-700 dark:text-purple-200 mb-4">
+              Analyze screenshots with OCR, extract text in multiple languages, and get instant AI insights.
+            </p>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-purple-600 dark:text-purple-300">
+                ⭐ Premium
+              </span>
+              <Link to="/tools/visisense-ai" className="btn bg-purple-600 text-white hover:bg-purple-700">
+                Try Now
+              </Link>
+            </div>
+          </div>
+
           <div className="card bg-gradient-to-br from-primary-50 to-primary-100 dark:from-primary-900 dark:to-primary-800 border-primary-200 dark:border-primary-700">
             <h3 className="text-xl font-semibold text-primary-900 dark:text-primary-100 mb-2">
               AI Paraphrasing Tool

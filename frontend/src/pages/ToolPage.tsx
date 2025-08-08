@@ -23,10 +23,9 @@ import FlashcardCreator from '../components/tools/FlashcardCreator';
 import QuizGeneratorTool from '../components/tools/QuizGeneratorTool';
 import ResearchAssistant from '../components/tools/ResearchAssistant';
 import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerator';
-import VideoChat from '../components/tools/VideoChat';
 import ContentCalendarTool from '../components/tools/ContentCalendarTool';
 import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
-import YouTubeTranscript from '../components/tools/YouTubeTranscript';
+import VisiSenseAI from '../components/tools/VisiSenseAI';
 
 interface Tool {
   id: string;
@@ -56,10 +55,9 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'quiz-generator': QuizGeneratorTool,
   'research-assistant': ResearchAssistant,
   'meta-description-generator': MetaDescriptionGenerator,
-  'video-chat': VideoChat,
   'content-calendar': ContentCalendarTool,
   'course-outline-creator': CourseOutlineCreator,
-  'youtube-transcript': YouTubeTranscript,
+  'visisense-ai': VisiSenseAI,
 };
 
 const ToolPage: React.FC = () => {
