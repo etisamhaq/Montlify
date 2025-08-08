@@ -23,6 +23,10 @@ RUN apt-get update && apt-get install -y \
     libwebp-dev \
     netcat-traditional \
     curl \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-ara \
+    tesseract-ocr-urd \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies

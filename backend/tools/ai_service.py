@@ -1,10 +1,15 @@
 from groq import Groq
 from django.conf import settings
 import logging
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import json
 import os
 import tempfile
+import base64
+from PIL import Image
+import pytesseract
+from langdetect import detect, LangDetectException
+import io
 
 logger = logging.getLogger(__name__)
 
@@ -682,173 +687,210 @@ class AIService:
                 ]
             }
     
-    def transcribe_video(self, video_file_path: str, model: str = "whisper-large-v3-turbo") -> Dict:
-        """Transcribe video/audio using Groq's Whisper API"""
-        if self.use_mock:
-            return {
-                'transcript': '[MOCK] This is a mock transcription of the video content.',
-                'duration': 60,
-                'language': 'en'
-            }
-        
+    
+    
+    def process_image_with_ocr(self, image_data: str, language: str = 'eng') -> Dict:
+        """Process image and extract text using OCR"""
         try:
-            # Open the audio/video file
-            with open(video_file_path, 'rb') as audio_file:
-                # Use Groq's Whisper API for transcription
-                transcription = self.client.audio.transcriptions.create(
-                    file=audio_file,
-                    model=model,  # whisper-large-v3 or whisper-large-v3-turbo
-                    response_format="verbose_json",  # Get detailed response
-                    temperature=0.0
-                )
+            # Decode base64 image
+            if ',' in image_data:
+                image_data = image_data.split(',')[1]
             
-            # Process the transcription response
-            result = {
-                'transcript': transcription.text,
-                'duration': getattr(transcription, 'duration', None),
-                'language': getattr(transcription, 'language', 'en'),
-                'segments': []
+            image_bytes = base64.b64decode(image_data)
+            image = Image.open(io.BytesIO(image_bytes))
+            
+            # Convert to RGB if necessary
+            if image.mode != 'RGB':
+                image = image.convert('RGB')
+            
+            # Perform OCR
+            extracted_text = pytesseract.image_to_string(image, lang=language)
+            
+            # Try to detect language
+            detected_language = 'en'
+            try:
+                if extracted_text.strip():
+                    detected_language = detect(extracted_text)
+            except LangDetectException:
+                pass
+            
+            # Get image dimensions
+            width, height = image.size
+            
+            return {
+                'extracted_text': extracted_text,
+                'detected_language': detected_language,
+                'image_dimensions': {'width': width, 'height': height},
+                'word_count': len(extracted_text.split()),
+                'success': True
             }
-            
-            # Extract segments if available
-            if hasattr(transcription, 'segments'):
-                result['segments'] = [
-                    {
-                        'start': seg.get('start', 0),
-                        'end': seg.get('end', 0),
-                        'text': seg.get('text', '')
-                    }
-                    for seg in transcription.segments
-                ]
-            
-            return result
             
         except Exception as e:
-            logger.error(f"Video transcription error: {e}")
-            if "invalid_api_key" in str(e).lower() or "401" in str(e):
-                raise Exception("Invalid GROQ API key. Please check your API key configuration.")
-            else:
-                raise Exception(f"Transcription error: {str(e)}")
+            logger.error(f"OCR processing error: {e}")
+            return {
+                'extracted_text': '',
+                'error': str(e),
+                'success': False
+            }
     
-    def chat_with_video(self, transcript: str, user_question: str, chat_history: List[Dict] = None) -> str:
-        """Chat about video content based on its transcript"""
+    def analyze_screen_content(self, image_data: str, question: str = None, context: str = None) -> Dict:
+        """Analyze screen content and answer questions about it"""
+        # First extract text from image
+        ocr_result = self.process_image_with_ocr(image_data)
+        
+        if not ocr_result['success']:
+            return {
+                'error': 'Failed to process image',
+                'details': ocr_result.get('error', 'Unknown error')
+            }
+        
+        extracted_text = ocr_result['extracted_text']
+        detected_language = ocr_result['detected_language']
+        
+        # If no specific question, provide a summary
+        if not question:
+            question = "Provide a detailed summary of the content in this image."
+        
+        # Build context for AI
+        messages = [
+            {"role": "system", "content": """You are VisiSense AI, an intelligent screen analysis assistant. 
+            You analyze screen content and provide helpful, context-aware responses.
+            You can understand multiple languages and provide translations when needed.
+            Be concise but comprehensive in your responses."""},
+            {"role": "user", "content": f"""Analyze this screen content and answer the question.
+            
+            Extracted Text from Image:
+            {extracted_text}
+            
+            Detected Language: {detected_language}
+            {f'Additional Context: {context}' if context else ''}
+            
+            Question: {question}
+            
+            Provide a helpful and detailed response. If translation is needed, include it."""}
+        ]
+        
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=1500)
+            
+            return {
+                'analysis': response,
+                'extracted_text': extracted_text,
+                'detected_language': detected_language,
+                'word_count': ocr_result['word_count'],
+                'success': True
+            }
+            
+        except Exception as e:
+            logger.error(f"Screen analysis error: {e}")
+            return {
+                'error': str(e),
+                'extracted_text': extracted_text,
+                'success': False
+            }
+    
+    def translate_screen_text(self, text: str, target_language: str = 'English') -> str:
+        """Translate extracted screen text to target language"""
+        messages = [
+            {"role": "system", "content": "You are a professional translator. Translate accurately while preserving meaning and context."},
+            {"role": "user", "content": f"""Translate the following text to {target_language}.
+            Preserve formatting and structure where possible.
+            
+            Text:
+            {text}
+            
+            Translation:"""}
+        ]
+        
+        return self._generate_completion(messages, temperature=0.3, max_tokens=2000)
+    
+    def answer_screen_question(self, extracted_text: str, question: str, chat_history: List[Dict] = None) -> str:
+        """Answer questions about screen content with chat history support"""
         if chat_history is None:
             chat_history = []
         
         messages = [
-            {"role": "system", "content": f"""You are a helpful assistant that answers questions about video content.
-            You have access to the full transcript of the video. Answer questions based on what was said in the video.
-            Be specific and cite relevant parts of the transcript when answering.
-            If the answer is not in the video content, say so clearly.
+            {"role": "system", "content": f"""You are VisiSense AI, helping users understand screen content.
+            You have access to text extracted from their screen. Answer questions based on this content.
+            Be specific and helpful. If something isn't clear in the extracted text, say so.
             
-            Video Transcript:
-            {transcript}"""},
+            Screen Content:
+            {extracted_text}"""},
         ]
         
         # Add chat history
-        for msg in chat_history:
+        for msg in chat_history[-5:]:  # Keep last 5 messages for context
             messages.append({"role": msg['role'], "content": msg['content']})
         
         # Add current question
-        messages.append({"role": "user", "content": user_question})
+        messages.append({"role": "user", "content": question})
         
         return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
     
-    def generate_youtube_summary(self, transcript: str, video_title: str = "") -> str:
-        """Generate a concise summary of YouTube video transcript"""
-        messages = [
-            {"role": "system", "content": """You are an expert at summarizing video content. Create a clear, concise summary that captures the main ideas and key information from the video transcript.
-            
-            Guidelines:
-            - Write in clear, engaging paragraphs
-            - Focus on the main topics and key takeaways
-            - Keep the summary between 150-300 words
-            - Use present tense when describing the video content
-            - Maintain the original tone and style of the content"""},
-            {"role": "user", "content": f"""{"Video Title: " + video_title if video_title else ""}
-            
-Transcript:
-{transcript[:8000]}  # Limit to avoid token limits
-
-Please provide a comprehensive summary of this video."""}
-        ]
+    def extract_key_information(self, text: str, info_type: str = 'general') -> Dict:
+        """Extract specific types of information from screen text"""
         
-        return self._generate_completion(messages, temperature=0.5, max_tokens=1000)
-    
-    def extract_youtube_key_points(self, transcript: str) -> List[str]:
-        """Extract key points from YouTube video transcript"""
+        info_prompts = {
+            'general': "Extract all key information, facts, and important points",
+            'definitions': "Extract all definitions, terms, and their explanations",
+            'numbers': "Extract all numbers, statistics, dates, and quantitative data",
+            'names': "Extract all names of people, places, organizations, and products",
+            'actions': "Extract all actions, instructions, or steps mentioned",
+            'questions': "Extract all questions or queries present in the text",
+            'code': "Extract and explain any code snippets or technical commands"
+        }
+        
         messages = [
-            {"role": "system", "content": """You are an expert at identifying and extracting key information from video content.
+            {"role": "system", "content": "You are an expert at extracting and organizing information from text."},
+            {"role": "user", "content": f"""{info_prompts.get(info_type, info_prompts['general'])} from this text.
             
-            Extract 5-10 key points or takeaways from the video transcript.
+            Return a JSON object with:
+            - extracted_items: list of extracted information
+            - summary: brief summary of findings
+            - count: number of items found
             
-            Return ONLY a JSON array of strings, no markdown formatting:
-            ["Key point 1", "Key point 2", ...]
-            
-            Each key point should be:
-            - Clear and self-contained
-            - 1-2 sentences maximum
-            - Actionable or informative
-            - Covering the most important concepts"""},
-            {"role": "user", "content": f"""Extract the key points from this transcript:
-
-{transcript[:8000]}  # Limit to avoid token limits
-
-Return ONLY a JSON array of key points."""}
+            Text:
+            {text}"""}
         ]
         
         try:
-            response = self._generate_completion(messages, temperature=0.3, max_tokens=1000)
+            response = self._generate_completion(messages, temperature=0.3, max_tokens=1500)
             
-            # Clean and parse the response
+            # Try to parse as JSON
             cleaned = response.strip()
             if cleaned.startswith('```'):
-                cleaned = cleaned[cleaned.find('['):cleaned.rfind(']')+1]
+                cleaned = cleaned[cleaned.find('{'):cleaned.rfind('}')+1]
             
-            key_points = json.loads(cleaned)
+            return json.loads(cleaned)
             
-            if isinstance(key_points, list):
-                return key_points[:10]  # Limit to 10 points
-            else:
-                raise ValueError("Invalid response format")
-                
-        except (json.JSONDecodeError, ValueError) as e:
-            logger.error(f"Failed to parse key points: {e}")
-            # Fallback: return a simple list
-            return [
-                "Unable to extract key points automatically",
-                "Please review the transcript or summary for main ideas"
-            ]
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Information extraction error: {e}")
+            return {
+                'extracted_items': [],
+                'summary': 'Unable to extract information',
+                'count': 0,
+                'error': str(e)
+            }
     
-    def chat_with_youtube(self, transcript: str, user_question: str, chat_history: List[Dict] = None) -> str:
-        """Chat about YouTube video content based on its transcript"""
-        if chat_history is None:
-            chat_history = []
+    def generate_screen_summary(self, text: str, summary_type: str = 'concise') -> str:
+        """Generate different types of summaries for screen content"""
+        
+        summary_prompts = {
+            'concise': "Provide a concise 2-3 sentence summary",
+            'detailed': "Provide a detailed summary with main points and sub-points",
+            'bullets': "Provide a bullet-point summary of key information",
+            'academic': "Provide an academic-style abstract of the content",
+            'simplified': "Provide a simplified summary that a child could understand"
+        }
         
         messages = [
-            {"role": "system", "content": f"""You are a helpful assistant that answers questions about YouTube video content.
-            You have access to the full transcript of the video. Answer questions based on what was discussed in the video.
+            {"role": "system", "content": "You are an expert at summarizing screen content clearly and effectively."},
+            {"role": "user", "content": f"""{summary_prompts.get(summary_type, summary_prompts['concise'])} of this content:
             
-            Guidelines:
-            - Be specific and cite relevant parts when answering
-            - If something wasn't covered in the video, say so clearly
-            - Provide context when needed
-            - Keep answers concise but informative
-            - Use the same terminology as used in the video
-            
-            Video Transcript:
-            {transcript[:6000]}"""},  # Limit context to manage tokens
+            {text}"""}
         ]
         
-        # Add recent chat history (last 5 exchanges)
-        recent_history = chat_history[-10:] if len(chat_history) > 10 else chat_history
-        for msg in recent_history:
-            messages.append({"role": msg['role'], "content": msg['content']})
-        
-        # Add current question
-        messages.append({"role": "user", "content": user_question})
-        
-        return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
+        return self._generate_completion(messages, temperature=0.5, max_tokens=800)
     
     def generate_content_calendar(self, business_description: str) -> Dict:
         """Generate a 30-day social media content calendar"""

@@ -27,8 +27,8 @@ def create_tools():
         'plagiarism-check', 'writing-improver', 'outline-generator',
         'translator', 'title-generator', 'tone-analyzer',
         'citation-generator', 'flashcard-creator', 'quiz-generator',
-        'meta-description-generator', 'video-chat', 'content-calendar',
-        'course-outline-creator', 'youtube-transcript',
+        'meta-description-generator', 'content-calendar',
+        'course-outline-creator', 'visisense-ai',
     ]
     
     tools = [
@@ -146,15 +146,6 @@ def create_tools():
             'is_premium': False,
         },
         {
-            'name': 'Video Chat',
-            'slug': 'video-chat',
-            'description': 'Upload videos and chat about their content using AI-powered transcription.',
-            'category': 'utility',
-            'icon': 'video-camera',
-            'is_premium': True,
-            'is_implemented': True,
-        },
-        {
             'name': 'Code Generator',
             'slug': 'code-generator',
             'description': 'Generate code snippets and functions in multiple programming languages.',
@@ -209,11 +200,11 @@ def create_tools():
             'is_implemented': True,
         },
         {
-            'name': 'YouTube Transcript & Summary',
-            'slug': 'youtube-transcript',
-            'description': 'Extract transcripts from YouTube videos and get AI-powered summaries, key points, and interactive chat about the video content.',
+            'name': 'VisiSense AI - Screen Analyzer',
+            'slug': 'visisense-ai',
+            'description': 'Intelligent real-time screen companion that analyzes screenshots, extracts text in multiple languages, and provides instant AI-powered insights and answers about any content on your screen.',
             'category': 'utility',
-            'icon': 'play-circle',
+            'icon': 'eye',
             'is_premium': True,
             'is_implemented': True,
         },

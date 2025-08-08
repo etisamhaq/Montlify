@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat, YouTubeTranscript
+from .models import Tool, ToolUsage, Document, Template, SavedResult
 
 
 class ToolSerializer(serializers.ModelSerializer):
@@ -149,6 +149,63 @@ class QuizGeneratorSerializer(serializers.Serializer):
     num_questions = serializers.IntegerField(min_value=1, max_value=20, default=5)
 
 
+class VisiSenseUploadSerializer(serializers.Serializer):
+    image = serializers.CharField(help_text="Base64 encoded image data")
+    question = serializers.CharField(
+        max_length=1000,
+        required=False,
+        help_text="Question about the image content"
+    )
+    context = serializers.CharField(
+        max_length=500,
+        required=False,
+        help_text="Additional context about the image"
+    )
+    language = serializers.CharField(
+        max_length=10,
+        default='eng',
+        required=False,
+        help_text="OCR language code (eng, ara, urd, etc.)"
+    )
+
+
+class VisiSenseQuestionSerializer(serializers.Serializer):
+    extracted_text = serializers.CharField(help_text="Previously extracted text from image")
+    question = serializers.CharField(max_length=1000, help_text="Question about the content")
+    chat_history = serializers.ListField(
+        child=serializers.DictField(),
+        required=False,
+        help_text="Previous chat messages"
+    )
+
+
+class VisiSenseTranslateSerializer(serializers.Serializer):
+    text = serializers.CharField(help_text="Text to translate")
+    target_language = serializers.CharField(
+        max_length=50,
+        default='English',
+        help_text="Target language for translation"
+    )
+
+
+class VisiSenseExtractSerializer(serializers.Serializer):
+    text = serializers.CharField(help_text="Text to extract information from")
+    info_type = serializers.ChoiceField(
+        choices=['general', 'definitions', 'numbers', 'names', 'actions', 'questions', 'code'],
+        default='general',
+        help_text="Type of information to extract"
+    )
+
+
+class VisiSenseSummarySerializer(serializers.Serializer):
+    text = serializers.CharField(help_text="Text to summarize")
+    summary_type = serializers.ChoiceField(
+        choices=['concise', 'detailed', 'bullets', 'academic', 'simplified'],
+        default='concise',
+        help_text="Type of summary to generate"
+    )
+
+
 class MetaDescriptionSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=10000)
     keywords = serializers.ListField(
@@ -169,71 +226,7 @@ class MetaDescriptionSerializer(serializers.Serializer):
     )
 
 
-class VideoUploadSerializer(serializers.Serializer):
-    video = serializers.FileField(
-        help_text="Video file to upload (MP4, MOV, AVI, MKV, WebM)"
-    )
-    whisper_model = serializers.ChoiceField(
-        choices=['whisper-large-v3', 'whisper-large-v3-turbo'],
-        default='whisper-large-v3-turbo',
-        required=False
-    )
 
 
-class VideoChatSerializer(serializers.Serializer):
-    session_id = serializers.CharField(help_text="Video chat session ID")
-    question = serializers.CharField(max_length=1000, help_text="Question about the video")
 
 
-class VideoChatSessionSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = VideoChat
-        fields = [
-            'id', 'video_filename', 'video_size', 'video_duration',
-            'transcript', 'language', 'chat_history', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
-
-
-class YouTubeTranscriptSerializer(serializers.Serializer):
-    """Serializer for YouTube transcript extraction request"""
-    youtube_url = serializers.URLField(
-        help_text="YouTube video URL",
-        required=True
-    )
-    languages = serializers.ListField(
-        child=serializers.CharField(max_length=10),
-        required=False,
-        help_text="Preferred languages for transcript (e.g., ['en', 'es'])"
-    )
-
-
-class YouTubeTranscriptSessionSerializer(serializers.ModelSerializer):
-    """Serializer for YouTube transcript session data"""
-    formatted_duration = serializers.SerializerMethodField()
-    
-    class Meta:
-        model = YouTubeTranscript
-        fields = [
-            'id', 'youtube_url', 'video_id', 'title', 'channel', 
-            'duration', 'formatted_duration', 'transcript', 
-            'language', 'is_generated', 'summary', 'key_points',
-            'chat_history', 'created_at', 'updated_at'
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'formatted_duration']
-    
-    def get_formatted_duration(self, obj):
-        return obj.get_formatted_duration()
-
-
-class YouTubeChatSerializer(serializers.Serializer):
-    """Serializer for YouTube video chat interaction"""
-    session_id = serializers.UUIDField(
-        help_text="YouTube transcript session ID",
-        required=True
-    )
-    question = serializers.CharField(
-        max_length=1000,
-        help_text="Question about the video content",
-        required=True
-    )

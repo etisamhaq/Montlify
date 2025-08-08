@@ -33,17 +33,12 @@ urlpatterns = [
     path('content-calendar/', views.ContentCalendarView.as_view(), name='content_calendar'),
     path('course-outline-creator/', views.CourseOutlineCreatorView.as_view(), name='course_outline_creator'),
     
-    # Video chat
-    path('video-chat/upload/', views.VideoChatUploadView.as_view(), name='video_chat_upload'),
-    path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
-    path('video-chat/sessions/', views.VideoChatListView.as_view(), name='video_chat_list'),
-    path('video-chat/sessions/<int:pk>/', views.VideoChatSessionView.as_view(), name='video_chat_session'),
-    
-    # YouTube transcript
-    path('youtube-transcript/', views.YouTubeTranscriptView.as_view(), name='youtube_transcript'),
-    path('youtube-transcript/chat/', views.YouTubeChatView.as_view(), name='youtube_chat'),
-    path('youtube-transcript/sessions/', views.YouTubeSessionListView.as_view(), name='youtube_session_list'),
-    path('youtube-transcript/sessions/<uuid:pk>/', views.YouTubeSessionView.as_view(), name='youtube_session'),
+    # VisiSense AI endpoints
+    path('visisense-ai/analyze/', views.VisiSenseAnalyzeView.as_view(), name='visisense_analyze'),
+    path('visisense-ai/question/', views.VisiSenseQuestionView.as_view(), name='visisense_question'),
+    path('visisense-ai/translate/', views.VisiSenseTranslateView.as_view(), name='visisense_translate'),
+    path('visisense-ai/extract/', views.VisiSenseExtractView.as_view(), name='visisense_extract'),
+    path('visisense-ai/summary/', views.VisiSenseSummaryView.as_view(), name='visisense_summary'),
     
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),

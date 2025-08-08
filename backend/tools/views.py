@@ -10,7 +10,7 @@ from django.conf import settings
 import time
 import logging
 
-from .models import Tool, ToolUsage, Document, Template, SavedResult, VideoChat, YouTubeTranscript
+from .models import Tool, ToolUsage, Document, Template, SavedResult
 from .serializers import (
     ToolSerializer, ToolUsageSerializer, DocumentSerializer,
     TemplateSerializer, SavedResultSerializer,
@@ -19,14 +19,11 @@ from .serializers import (
     OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
     ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
     QuizGeneratorSerializer, MetaDescriptionSerializer,
-    VideoUploadSerializer, VideoChatSerializer, VideoChatSessionSerializer,
-    YouTubeTranscriptSerializer, YouTubeTranscriptSessionSerializer, YouTubeChatSerializer
 )
 from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
 from research.tasks import conduct_research_task
 from .ai_service import AIService
-from .youtube_service import YouTubeService
 from .permissions import HasUsageQuota
 
 logger = logging.getLogger(__name__)
@@ -871,172 +868,8 @@ class MetaDescriptionGeneratorView(BaseToolView):
             )
 
 
-class VideoChatUploadView(BaseToolView):
-    """Upload and transcribe video for chat"""
-    tool_slug = 'video-chat'
-    
-    def post(self, request):
-        import os
-        import tempfile
-        from django.core.files.storage import default_storage
-        
-        serializer = VideoUploadSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        tool = self.get_tool()
-        ai_service = AIService()
-        
-        video_file = serializer.validated_data['video']
-        whisper_model = serializer.validated_data.get('whisper_model', 'whisper-large-v3-turbo')
-        
-        # Validate file extension
-        file_ext = os.path.splitext(video_file.name)[1].lower()
-        if file_ext not in settings.ALLOWED_VIDEO_EXTENSIONS:
-            return Response(
-                {'error': f'Invalid file format. Allowed formats: {", ".join(settings.ALLOWED_VIDEO_EXTENSIONS)}'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        # Validate file size
-        if video_file.size > settings.MAX_VIDEO_SIZE:
-            return Response(
-                {'error': f'File too large. Maximum size: {settings.MAX_VIDEO_SIZE // (1024*1024)}MB'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        start_time = time.time()
-        
-        try:
-            # Create a temporary file to store the uploaded video
-            with tempfile.NamedTemporaryFile(delete=False, suffix=file_ext) as tmp_file:
-                for chunk in video_file.chunks():
-                    tmp_file.write(chunk)
-                tmp_file_path = tmp_file.name
-            
-            # Transcribe the video
-            transcription_result = ai_service.transcribe_video(tmp_file_path, model=whisper_model)
-            
-            # Create video chat session
-            video_chat = VideoChat.objects.create(
-                user=request.user,
-                tool=tool,
-                video_filename=video_file.name,
-                video_file_path=tmp_file_path,  # In production, store in proper media storage
-                video_size=video_file.size,
-                video_duration=transcription_result.get('duration'),
-                transcript=transcription_result['transcript'],
-                language=transcription_result.get('language', 'en'),
-                transcription_model=whisper_model
-            )
-            
-            processing_time = time.time() - start_time
-            
-            # Create usage record
-            usage = self.create_usage_record(
-                user=request.user,
-                tool=tool,
-                input_data={'filename': video_file.name, 'size': video_file.size},
-                output_data={'session_id': str(video_chat.id), 'transcript_length': len(transcription_result['transcript'])},
-                processing_time=processing_time
-            )
-            
-            # Clean up temp file after successful processing
-            if os.path.exists(tmp_file_path):
-                os.unlink(tmp_file_path)
-            
-            serializer = VideoChatSessionSerializer(video_chat)
-            return Response({
-                'result': serializer.data,
-                'usage_id': usage.id if usage else None,
-                'processing_time': processing_time
-            }, status=status.HTTP_201_CREATED)
-            
-        except Exception as e:
-            # Clean up temp file on error
-            if 'tmp_file_path' in locals() and os.path.exists(tmp_file_path):
-                os.unlink(tmp_file_path)
-            
-            logger.error(f"Video upload/transcription error: {e}")
-            return Response(
-                {'error': str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
 
 
-class VideoChatView(BaseToolView):
-    """Chat with video content"""
-    tool_slug = 'video-chat'
-    
-    def post(self, request):
-        serializer = VideoChatSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        ai_service = AIService()
-        
-        try:
-            # Get video chat session
-            video_chat = VideoChat.objects.get(
-                id=serializer.validated_data['session_id'],
-                user=request.user
-            )
-        except VideoChat.DoesNotExist:
-            return Response(
-                {'error': 'Video chat session not found'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        start_time = time.time()
-        
-        try:
-            # Get the user's question
-            question = serializer.validated_data['question']
-            
-            # Generate response using AI
-            response = ai_service.chat_with_video(
-                transcript=video_chat.transcript,
-                user_question=question,
-                chat_history=video_chat.chat_history
-            )
-            
-            # Update chat history
-            video_chat.add_message('user', question)
-            video_chat.add_message('assistant', response)
-            
-            processing_time = time.time() - start_time
-            
-            return Response({
-                'result': {
-                    'response': response,
-                    'session_id': str(video_chat.id),
-                    'chat_history': video_chat.chat_history
-                },
-                'processing_time': processing_time
-            })
-            
-        except Exception as e:
-            logger.error(f"Video chat error: {e}")
-            return Response(
-                {'error': 'Failed to process chat message'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
-class VideoChatSessionView(generics.RetrieveAPIView):
-    """Get video chat session details"""
-    serializer_class = VideoChatSessionSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
-    def get_queryset(self):
-        return VideoChat.objects.filter(user=self.request.user)
-
-
-class VideoChatListView(generics.ListAPIView):
-    """List user's video chat sessions"""
-    serializer_class = VideoChatSessionSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
-    def get_queryset(self):
-        return VideoChat.objects.filter(user=self.request.user)
 
 
 class ContentCalendarView(BaseToolView):
@@ -1085,166 +918,6 @@ class ContentCalendarView(BaseToolView):
             
         except Exception as e:
             return self.handle_ai_error(e, "Content Calendar Generation")
-
-
-class YouTubeTranscriptView(BaseToolView):
-    """Process YouTube video URL and extract transcript with AI analysis"""
-    tool_slug = 'youtube-transcript'
-    
-    def post(self, request):
-        serializer = YouTubeTranscriptSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        tool = self.get_tool()
-        ai_service = AIService()
-        youtube_service = YouTubeService()
-        
-        youtube_url = serializer.validated_data['youtube_url']
-        languages = serializer.validated_data.get('languages', ['en'])
-        
-        start_time = time.time()
-        
-        try:
-            # Extract video information and transcript
-            video_info = youtube_service.get_video_info(youtube_url)
-            
-            if not video_info['success']:
-                return Response(
-                    {'error': video_info['error']},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-            
-            # Generate AI content
-            transcript = video_info['transcript']
-            summary = ai_service.generate_youtube_summary(transcript, video_info.get('title', ''))
-            key_points = ai_service.extract_youtube_key_points(transcript)
-            
-            # Create YouTube transcript session (handle anonymous users)
-            youtube_session = YouTubeTranscript.objects.create(
-                user=request.user if request.user.is_authenticated else None,
-                tool=tool,
-                youtube_url=youtube_url,
-                video_id=video_info['video_id'],
-                title=video_info.get('title', f"YouTube Video {video_info['video_id']}"),
-                channel=video_info.get('channel', ''),
-                duration=video_info.get('duration'),
-                transcript=transcript,
-                transcript_segments=video_info.get('segments', []),
-                language=video_info.get('language', 'en'),
-                is_generated=video_info.get('is_generated', False),
-                summary=summary,
-                key_points=key_points
-            )
-            
-            processing_time = time.time() - start_time
-            
-            # Create usage record
-            usage = self.create_usage_record(
-                user=request.user,
-                tool=tool,
-                input_data={'url': youtube_url},
-                output_data={
-                    'session_id': str(youtube_session.id),
-                    'transcript_length': len(transcript),
-                    'key_points_count': len(key_points)
-                },
-                processing_time=processing_time
-            )
-            
-            # Return the session data
-            session_serializer = YouTubeTranscriptSessionSerializer(youtube_session)
-            return Response({
-                'result': session_serializer.data,
-                'usage_id': usage.id if usage else None,
-                'processing_time': processing_time
-            }, status=status.HTTP_201_CREATED)
-            
-        except Exception as e:
-            logger.error(f"YouTube transcript error: {e}")
-            return Response(
-                {'error': str(e)},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
-class YouTubeChatView(BaseToolView):
-    """Chat with YouTube video content"""
-    tool_slug = 'youtube-transcript'
-    
-    def post(self, request):
-        serializer = YouTubeChatSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        
-        ai_service = AIService()
-        
-        try:
-            # Get YouTube transcript session
-            youtube_session = YouTubeTranscript.objects.get(
-                id=serializer.validated_data['session_id'],
-                user=request.user
-            )
-        except YouTubeTranscript.DoesNotExist:
-            return Response(
-                {'error': 'YouTube transcript session not found'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
-        start_time = time.time()
-        
-        try:
-            # Get the user's question
-            question = serializer.validated_data['question']
-            
-            # Generate response using AI
-            response = ai_service.chat_with_youtube(
-                transcript=youtube_session.transcript,
-                user_question=question,
-                chat_history=youtube_session.chat_history
-            )
-            
-            # Update chat history
-            youtube_session.add_chat_message('user', question)
-            youtube_session.add_chat_message('assistant', response)
-            
-            processing_time = time.time() - start_time
-            
-            return Response({
-                'result': {
-                    'response': response,
-                    'session_id': str(youtube_session.id),
-                    'chat_history': youtube_session.chat_history
-                },
-                'processing_time': processing_time
-            })
-            
-        except Exception as e:
-            logger.error(f"YouTube chat error: {e}")
-            return Response(
-                {'error': 'Failed to process chat message'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
-
-
-class YouTubeSessionView(generics.RetrieveAPIView):
-    """Get YouTube transcript session details"""
-    serializer_class = YouTubeTranscriptSessionSerializer
-    permission_classes = [permissions.IsAuthenticated]
-    
-    def get_queryset(self):
-        return YouTubeTranscript.objects.filter(user=self.request.user)
-
-
-class YouTubeSessionListView(generics.ListAPIView):
-    """List user's YouTube transcript sessions"""
-    serializer_class = YouTubeTranscriptSessionSerializer
-    permission_classes = [permissions.AllowAny]  # Allow anonymous for now
-    
-    def get_queryset(self):
-        if self.request.user.is_authenticated:
-            return YouTubeTranscript.objects.filter(user=self.request.user)
-        else:
-            # Return empty queryset for anonymous users
-            return YouTubeTranscript.objects.none()
 
 
 class CourseOutlineCreatorView(BaseToolView):
@@ -1327,3 +1000,161 @@ class CourseOutlineCreatorView(BaseToolView):
             
         except Exception as e:
             return self.handle_ai_error(e, "Course Outline Generation")
+
+
+class VisiSenseAnalyzeView(BaseToolView):
+    """Analyze screen content with OCR and AI"""
+    tool_slug = 'visisense-ai'
+    
+    def post(self, request):
+        from .serializers import VisiSenseUploadSerializer
+        
+        serializer = VisiSenseUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        tool = self.get_tool()
+        ai_service = AIService()
+        
+        start_time = time.time()
+        
+        try:
+            result = ai_service.analyze_screen_content(
+                image_data=serializer.validated_data['image'],
+                question=serializer.validated_data.get('question'),
+                context=serializer.validated_data.get('context')
+            )
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record if user is authenticated
+            if request.user.is_authenticated:
+                self.create_usage_record(
+                    user=request.user,
+                    tool=tool,
+                    input_data={'question': serializer.validated_data.get('question', 'General analysis')},
+                    output_data=result,
+                    processing_time=processing_time
+                )
+            
+            return Response({
+                'result': result,
+                'processing_time': processing_time
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "VisiSense Analysis")
+
+
+class VisiSenseQuestionView(BaseToolView):
+    """Answer questions about previously extracted screen content"""
+    tool_slug = 'visisense-ai'
+    
+    def post(self, request):
+        from .serializers import VisiSenseQuestionSerializer
+        
+        serializer = VisiSenseQuestionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            response = ai_service.answer_screen_question(
+                extracted_text=serializer.validated_data['extracted_text'],
+                question=serializer.validated_data['question'],
+                chat_history=serializer.validated_data.get('chat_history', [])
+            )
+            
+            return Response({
+                'result': {
+                    'answer': response,
+                    'question': serializer.validated_data['question']
+                }
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "VisiSense Q&A")
+
+
+class VisiSenseTranslateView(BaseToolView):
+    """Translate extracted screen text"""
+    tool_slug = 'visisense-ai'
+    
+    def post(self, request):
+        from .serializers import VisiSenseTranslateSerializer
+        
+        serializer = VisiSenseTranslateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            translation = ai_service.translate_screen_text(
+                text=serializer.validated_data['text'],
+                target_language=serializer.validated_data['target_language']
+            )
+            
+            return Response({
+                'result': {
+                    'original_text': serializer.validated_data['text'],
+                    'translation': translation,
+                    'target_language': serializer.validated_data['target_language']
+                }
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "VisiSense Translation")
+
+
+class VisiSenseExtractView(BaseToolView):
+    """Extract specific information from screen text"""
+    tool_slug = 'visisense-ai'
+    
+    def post(self, request):
+        from .serializers import VisiSenseExtractSerializer
+        
+        serializer = VisiSenseExtractSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            extracted_info = ai_service.extract_key_information(
+                text=serializer.validated_data['text'],
+                info_type=serializer.validated_data['info_type']
+            )
+            
+            return Response({
+                'result': extracted_info
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "VisiSense Extraction")
+
+
+class VisiSenseSummaryView(BaseToolView):
+    """Generate summaries of screen content"""
+    tool_slug = 'visisense-ai'
+    
+    def post(self, request):
+        from .serializers import VisiSenseSummarySerializer
+        
+        serializer = VisiSenseSummarySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        ai_service = AIService()
+        
+        try:
+            summary = ai_service.generate_screen_summary(
+                text=serializer.validated_data['text'],
+                summary_type=serializer.validated_data['summary_type']
+            )
+            
+            return Response({
+                'result': {
+                    'summary': summary,
+                    'summary_type': serializer.validated_data['summary_type']
+                }
+            })
+            
+        except Exception as e:
+            return self.handle_ai_error(e, "VisiSense Summary")
