@@ -6,9 +6,7 @@ import {
   PencilSquareIcon, 
   DocumentTextIcon, 
   AcademicCapIcon,
-  SparklesIcon,
   LanguageIcon,
-  ChartBarIcon,
   EyeIcon
 } from '@heroicons/react/24/outline';
 

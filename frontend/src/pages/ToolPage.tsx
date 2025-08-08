@@ -26,6 +26,7 @@ import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerat
 import ContentCalendarTool from '../components/tools/ContentCalendarTool';
 import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
 import VisiSenseAI from '../components/tools/VisiSenseAI';
+import VideoDownloader from '../components/tools/VideoDownloader';
 
 interface Tool {
   id: string;
@@ -58,6 +59,7 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'content-calendar': ContentCalendarTool,
   'course-outline-creator': CourseOutlineCreator,
   'visisense-ai': VisiSenseAI,
+  'video-downloader': VideoDownloader,
 };
 
 const ToolPage: React.FC = () => {
