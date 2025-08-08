@@ -28,7 +28,7 @@ def create_tools():
         'translator', 'title-generator', 'tone-analyzer',
         'citation-generator', 'flashcard-creator', 'quiz-generator',
         'meta-description-generator', 'content-calendar',
-        'course-outline-creator', 'visisense-ai',
+        'course-outline-creator', 'visisense-ai', 'video-downloader',
     ]
     
     tools = [
@@ -205,6 +205,15 @@ def create_tools():
             'description': 'Intelligent real-time screen companion that analyzes screenshots, extracts text in multiple languages, and provides instant AI-powered insights and answers about any content on your screen.',
             'category': 'utility',
             'icon': 'eye',
+            'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'Video Downloader',
+            'slug': 'video-downloader',
+            'description': 'Download videos from YouTube and Instagram with multiple quality options and format choices including MP4, WebM, and MP3 audio.',
+            'category': 'utility',
+            'icon': 'video-camera',
             'is_premium': True,
             'is_implemented': True,
         },

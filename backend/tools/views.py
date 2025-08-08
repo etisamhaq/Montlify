@@ -1158,3 +1158,189 @@ class VisiSenseSummaryView(BaseToolView):
             
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Summary")
+
+
+# Video Downloader Views
+class VideoInfoView(BaseToolView):
+    """Get video information without downloading"""
+    tool_slug = 'video-downloader'
+    
+    def post(self, request):
+        from .video_download_serializers import VideoInfoRequestSerializer, VideoInfoResponseSerializer
+        from .video_download_service import VideoDownloadService
+        
+        serializer = VideoInfoRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoDownloadService()
+            info = service.get_video_info(serializer.validated_data['url'])
+            
+            if 'error' in info:
+                return Response({
+                    'success': False,
+                    'error': info['error']
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            response_serializer = VideoInfoResponseSerializer(info)
+            return Response(response_serializer.data)
+            
+        except Exception as e:
+            logger.error(f"Video info error: {e}")
+            return Response({
+                'success': False,
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoDownloadView(BaseToolView):
+    """Download video from YouTube or Instagram"""
+    tool_slug = 'video-downloader'
+    
+    def post(self, request):
+        from .video_download_serializers import VideoDownloadRequestSerializer, VideoDownloadResponseSerializer
+        from .video_download_service import VideoDownloadService
+        from django.http import FileResponse
+        import mimetypes
+        import time
+        
+        serializer = VideoDownloadRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        tool = self.get_tool()
+        start_time = time.time()
+        
+        try:
+            service = VideoDownloadService()
+            
+            # Download the video
+            result = service.download_video(
+                url=serializer.validated_data['url'],
+                quality=serializer.validated_data.get('quality', 'best'),
+                format=serializer.validated_data.get('format', 'mp4')
+            )
+            
+            if not result.get('success'):
+                return Response({
+                    'success': False,
+                    'error': result.get('error', 'Download failed')
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            # Track usage
+            processing_time = time.time() - start_time
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+            
+            # Prepare download URL
+            file_id = result['file_id']
+            download_url = f"/api/tools/video-download/file/{file_id}/"
+            
+            response_data = {
+                'success': True,
+                'file_id': file_id,
+                'file_name': result['file_name'],
+                'file_size': result['file_size'],
+                'title': result['title'],
+                'duration': result['duration'],
+                'format': result['format'],
+                'quality': result['quality'],
+                'download_url': download_url
+            }
+            
+            response_serializer = VideoDownloadResponseSerializer(response_data)
+            return Response(response_serializer.data)
+            
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e)
+            )
+            logger.error(f"Video download error: {e}")
+            return Response({
+                'success': False,
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoEmbedView(BaseToolView):
+    """Get video embed code instead of downloading"""
+    tool_slug = 'video-downloader'
+    
+    def post(self, request):
+        from .video_download_serializers import VideoInfoRequestSerializer
+        from .video_embed_service import VideoEmbedService
+        
+        serializer = VideoInfoRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoEmbedService()
+            result = service.get_embed_info(serializer.validated_data['url'])
+            
+            if result.get('success'):
+                return Response(result)
+            else:
+                return Response(result, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            logger.error(f"Video embed error: {e}")
+            return Response({
+                'success': False,
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoFileDownloadView(APIView):
+    """Serve downloaded video file"""
+    permission_classes = [permissions.AllowAny]  # Allow download without auth for simplicity
+    
+    def get(self, request, file_id):
+        from .video_download_service import VideoDownloadService
+        from django.http import FileResponse, Http404
+        import mimetypes
+        
+        try:
+            service = VideoDownloadService()
+            file_path = service.get_download_path(file_id)
+            
+            if not file_path or not file_path.exists():
+                raise Http404("File not found")
+            
+            # Determine content type
+            content_type, _ = mimetypes.guess_type(str(file_path))
+            if not content_type:
+                content_type = 'application/octet-stream'
+            
+            # Create file response
+            response = FileResponse(
+                open(file_path, 'rb'),
+                content_type=content_type,
+                as_attachment=True,
+                filename=file_path.name
+            )
+            
+            # Clean up old files
+            service.clean_old_files(max_age_hours=1)
+            
+            return response
+            
+        except Http404:
+            raise
+        except Exception as e:
+            logger.error(f"File download error: {e}")
+            return Response({
+                'error': 'Failed to download file'
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

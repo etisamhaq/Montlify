@@ -40,6 +40,12 @@ urlpatterns = [
     path('visisense-ai/extract/', views.VisiSenseExtractView.as_view(), name='visisense_extract'),
     path('visisense-ai/summary/', views.VisiSenseSummaryView.as_view(), name='visisense_summary'),
     
+    # Video Downloader endpoints
+    path('video-download/info/', views.VideoInfoView.as_view(), name='video_info'),
+    path('video-download/download/', views.VideoDownloadView.as_view(), name='video_download'),
+    path('video-download/embed/', views.VideoEmbedView.as_view(), name='video_embed'),
+    path('video-download/file/<str:file_id>/', views.VideoFileDownloadView.as_view(), name='video_file'),
+    
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
     

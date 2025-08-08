@@ -38,3 +38,6 @@ pre-commit==3.7.1
 wikipedia
 pytesseract==0.3.10
 langdetect==1.0.9
+yt-dlp==2024.12.6
+instaloader==4.11
+moviepy==1.0.3
