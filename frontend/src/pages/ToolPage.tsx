@@ -27,6 +27,8 @@ import ContentCalendarTool from '../components/tools/ContentCalendarTool';
 import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
 import VisiSenseAI from '../components/tools/VisiSenseAI';
 import VideoDownloader from '../components/tools/VideoDownloader';
+import VideoChat from '../components/tools/VideoChat';
+import ImageComparison from '../components/tools/ImageComparison';
 
 interface Tool {
   id: string;
@@ -60,6 +62,8 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'course-outline-creator': CourseOutlineCreator,
   'visisense-ai': VisiSenseAI,
   'video-downloader': VideoDownloader,
+  'video-chat': VideoChat,
+  'image-comparison': ImageComparison,
 };
 
 const ToolPage: React.FC = () => {

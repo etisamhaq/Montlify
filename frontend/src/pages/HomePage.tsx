@@ -1,119 +1,386 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { 
-  CheckIcon, 
-  PencilSquareIcon, 
-  DocumentTextIcon, 
+import {
+  CheckIcon,
+  PencilSquareIcon,
   AcademicCapIcon,
   LanguageIcon,
-  EyeIcon
+  MagnifyingGlassCircleIcon,
+  PhotoIcon,
+  BeakerIcon,
+  ChartBarIcon,
+  SparklesIcon,
+  ArrowRightIcon,
+  BoltIcon,
+  GlobeAltIcon,
+  ShieldCheckIcon,
+  CurrencyDollarIcon,
+  ClockIcon
 } from '@heroicons/react/24/outline';
 
 const HomePage: React.FC = () => {
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
+  // Tool categories with their tools
+  const toolCategories = [
+    {
+      id: 'writing',
+      name: 'Writing & Content',
+      icon: PencilSquareIcon,
+      color: 'blue',
+      tools: [
+        'AI Paraphrasing Tool',
+        'Grammar & Style Checker',
+        'Essay Generator',
+        'Content Improver',
+        'Title Generator',
+        'Meta Description Generator'
+      ],
+      count: 25
+    },
+    {
+      id: 'education',
+      name: 'Education & Study',
+      icon: AcademicCapIcon,
+      color: 'purple',
+      tools: [
+        'Quiz Generator',
+        'Flashcard Creator',
+        'Course Outline Creator',
+        'Study Guide Maker',
+        'Citation Generator',
+        'Research Assistant'
+      ],
+      count: 20
+    },
+    {
+      id: 'media',
+      name: 'Media & Visual',
+      icon: PhotoIcon,
+      color: 'pink',
+      tools: [
+        'VisiSense AI Screen Analyzer',
+        'Video Downloader',
+        'Image Text Extractor',
+        'Screenshot Analyzer',
+        'Visual Content Analyzer'
+      ],
+      count: 15
+    },
+    {
+      id: 'productivity',
+      name: 'Productivity',
+      icon: ChartBarIcon,
+      color: 'green',
+      tools: [
+        'Text Summarizer',
+        'Document Analyzer',
+        'Content Calendar',
+        'Outline Generator',
+        'Task Organizer'
+      ],
+      count: 18
+    },
+    {
+      id: 'language',
+      name: 'Language & Translation',
+      icon: LanguageIcon,
+      color: 'indigo',
+      tools: [
+        'Multi-language Translator',
+        'Tone Analyzer',
+        'Language Detector',
+        'Text Simplifier',
+        'Language Learning Assistant'
+      ],
+      count: 12
+    },
+    {
+      id: 'seo',
+      name: 'SEO & Marketing',
+      icon: MagnifyingGlassCircleIcon,
+      color: 'orange',
+      tools: [
+        'SEO Content Optimizer',
+        'Keyword Generator',
+        'Meta Tag Creator',
+        'Content Analyzer',
+        'Hashtag Generator'
+      ],
+      count: 10
+    }
+  ];
+
   const features = [
     {
-      name: 'VisiSense AI Screen Analyzer',
-      description: 'Extract text from screenshots with OCR, analyze content in multiple languages, and get instant AI insights.',
-      icon: EyeIcon,
-    },
-    {
-      name: 'AI-Powered Paraphrasing',
-      description: 'Rewrite text instantly with multiple modes: formal, creative, simple, and more.',
-      icon: PencilSquareIcon,
-    },
-    {
-      name: 'Smart Essay Writer',
-      description: 'Generate well-structured essays with AI assistance and proper citations.',
-      icon: DocumentTextIcon,
-    },
-    {
-      name: 'Grammar & Style Checker',
-      description: 'Fix grammar errors and improve writing style with context-aware suggestions.',
-      icon: CheckIcon,
-    },
-    {
-      name: 'Study Tools',
-      description: 'Create summaries, flashcards, and quizzes from any text content.',
-      icon: AcademicCapIcon,
+      name: 'Instant AI Processing',
+      description: 'Get results in seconds with our advanced AI models',
+      icon: BoltIcon,
     },
     {
       name: 'Multi-language Support',
-      description: 'Translate and work with content in 20+ languages seamlessly.',
-      icon: LanguageIcon,
+      description: 'Work with content in 20+ languages seamlessly',
+      icon: GlobeAltIcon,
+    },
+    {
+      name: 'Privacy Focused',
+      description: 'Your data is secure and never used for training',
+      icon: ShieldCheckIcon,
+    },
+    {
+      name: 'Affordable Pricing',
+      description: 'All 100+ tools for just $5/month with unlimited usage',
+      icon: CurrencyDollarIcon,
     },
   ];
 
   const stats = [
-    { label: 'Time Saved Per Day', value: '2+ Hours' },
-    { label: 'Tools Available', value: '100+' },
-    { label: 'Productivity Increase', value: '75%' },
-    { label: 'Languages Supported', value: '20+' },
+    { label: 'AI Tools Available', value: '100+', icon: BeakerIcon },
+    { label: 'Time Saved Daily', value: '2+ hrs', icon: ClockIcon },
+    { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
+
+  const faqs = [
+    {
+      question: 'What is Montlify?',
+      answer: 'Montlify is an all-in-one AI platform offering 100+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
+    },
+    {
+      question: 'How much does it cost?',
+      answer: 'Just $5/month for unlimited access to all 100+ tools. No hidden fees, no usage limits. Cancel anytime.'
+    },
+    {
+      question: 'Do I need technical knowledge?',
+      answer: 'No! All our tools are designed to be user-friendly. Simply input your text or requirements, and let AI do the work.'
+    },
+    {
+      question: 'Is my data secure?',
+      answer: 'Yes, we take privacy seriously. Your data is encrypted, never shared with third parties, and not used for AI training.'
+    },
+    {
+      question: 'Can I try it for free?',
+      answer: 'Yes! You can try our tools with limited usage before subscribing. No credit card required for the free trial.'
+    }
+  ];
+
+  const filteredCategories = selectedCategory === 'all'
+    ? toolCategories
+    : toolCategories.filter(cat => cat.id === selectedCategory);
 
   return (
     <div className="relative">
-      {/* Hero Section */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-primary-50 to-primary-100 dark:from-gray-900 dark:to-gray-800">
-        <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
+      {/* Hero Section with Animated Background */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-primary-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-purple-900">
+        {/* Animated background elements */}
+        <div className="absolute inset-0 overflow-hidden">
+          <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob"></div>
+          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob animation-delay-2000"></div>
+          <div className="absolute top-40 left-1/2 w-80 h-80 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob animation-delay-4000"></div>
+        </div>
+
+        <div className="relative mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
             className="text-center"
           >
-            <h1 className="text-5xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-6xl">
-              Welcome to <span className="text-primary-600">Montlify</span>
+            {/* Badge */}
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 0.1 }}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary-100 dark:bg-primary-900/50 rounded-full mb-6"
+            >
+              <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+              <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
+                100+ AI Tools in One Platform
+              </span>
+            </motion.div>
+
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-gray-900 dark:text-white">
+              Your AI-Powered
               <br />
-              <span className="text-4xl">100+ AI Tools in One Platform</span>
+              <span className="bg-gradient-to-r from-primary-600 to-purple-600 bg-clip-text text-transparent">
+                Creative Assistant
+              </span>
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg text-gray-600 dark:text-gray-300">
-              Access 100+ advanced AI tools for just $5/month with unlimited usage. 
-              Writing, education, research, and productivity - all in one powerful platform.
+
+            <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
+              Transform your workflow with Montlify's comprehensive suite of AI tools.
+              From writing and education to productivity and content creation - all for just $5/month.
             </p>
-            <div className="mt-10 flex items-center justify-center gap-x-6">
+
+            <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
                 to="/register"
-                className="rounded-md bg-primary-600 px-6 py-3 text-lg font-semibold text-white shadow-sm hover:bg-primary-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
+                className="group relative px-8 py-4 bg-gradient-to-r from-primary-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
               >
-                Get Started Free
+                <span className="flex items-center gap-2">
+                  Start Free Trial
+                  <ArrowRightIcon className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </span>
               </Link>
               <Link
                 to="/tools"
-                className="text-lg font-semibold leading-6 text-gray-900 dark:text-white"
+                className="px-8 py-4 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-semibold rounded-xl shadow-md hover:shadow-lg border border-gray-200 dark:border-gray-700 transform hover:-translate-y-0.5 transition-all duration-200"
               >
-                Explore Tools <span aria-hidden="true">→</span>
+                Explore All Tools
               </Link>
+            </div>
+
+            {/* Trust badges */}
+            <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-sm text-gray-600 dark:text-gray-400">
+              <div className="flex items-center gap-2">
+                <CheckIcon className="w-5 h-5 text-green-500" />
+                <span>No Credit Card Required</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckIcon className="w-5 h-5 text-green-500" />
+                <span>Cancel Anytime</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckIcon className="w-5 h-5 text-green-500" />
+                <span>Unlimited Usage</span>
+              </div>
             </div>
           </motion.div>
         </div>
-        
-        {/* Decorative background elements */}
-        <div className="absolute inset-x-0 top-0 -z-10 h-[64rem] transform-gpu overflow-hidden blur-3xl">
-          <div
-            className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-gradient-to-tr from-primary-300 to-primary-600 opacity-30 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]"
-            style={{
-              clipPath:
-                'polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)',
-            }}
-          />
+      </div>
+
+      {/* Tool Categories Section */}
+      <div className="py-24 bg-gray-50 dark:bg-gray-900">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Comprehensive Toolkit</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              100+ Tools Organized for You
+            </p>
+            <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
+              Everything you need for content creation, education, and productivity
+            </p>
+
+            {/* New Tools Coming Soon Message */}
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="mt-6 inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-900/30 dark:to-pink-900/30 rounded-full"
+            >
+              <SparklesIcon className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+              <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
+                🚀 New AI tools added weekly! We're constantly expanding our toolkit to serve you better.
+              </span>
+            </motion.div>
+          </div>
+
+          {/* Category Filter */}
+          <div className="mt-10 flex flex-wrap justify-center gap-2">
+            <button
+              onClick={() => setSelectedCategory('all')}
+              className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                selectedCategory === 'all'
+                  ? 'bg-primary-600 text-white'
+                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+              }`}
+            >
+              All Categories
+            </button>
+            {toolCategories.map((category) => (
+              <button
+                key={category.id}
+                onClick={() => setSelectedCategory(category.id)}
+                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                  selectedCategory === category.id
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Tool Categories Grid */}
+          <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredCategories.map((category, index) => (
+              <motion.div
+                key={category.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                viewport={{ once: true }}
+                className="relative group"
+              >
+                <div className="relative p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
+                  {/* Icon */}
+                  <div className={`inline-flex p-3 rounded-xl bg-${category.color}-100 dark:bg-${category.color}-900/30 mb-4`}>
+                    <category.icon className={`w-8 h-8 text-${category.color}-600 dark:text-${category.color}-400`} />
+                  </div>
+
+                  {/* Category Info */}
+                  <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
+                    {category.name}
+                  </h3>
+                  <p className="text-sm text-primary-600 dark:text-primary-400 mb-4">
+                    {category.count} Tools Available
+                  </p>
+
+                  {/* Tool List */}
+                  <ul className="space-y-2 mb-6">
+                    {category.tools.slice(0, 4).map((tool) => (
+                      <li key={tool} className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
+                        <CheckIcon className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <span>{tool}</span>
+                      </li>
+                    ))}
+                    {category.tools.length > 4 && (
+                      <li className="text-sm text-primary-600 dark:text-primary-400 font-medium">
+                        +{category.tools.length - 4} more tools
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Features Section */}
-      <div className="py-24 sm:py-32">
+      {/* Interactive Stats Section */}
+      <div className="py-24 bg-gradient-to-r from-primary-600 to-purple-600">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="grid grid-cols-3 gap-8 md:grid-cols-3">
+            {stats.map((stat, index) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, scale: 0.5 }}
+                whileInView={{ opacity: 1, scale: 1 }}
+                transition={{ delay: index * 0.1, type: "spring" }}
+                viewport={{ once: true }}
+                className="text-center"
+              >
+                <stat.icon className="w-8 h-8 mx-auto mb-2 text-white/80" />
+                <div className="text-4xl font-bold text-white">{stat.value}</div>
+                <div className="mt-2 text-sm text-white/80">{stat.label}</div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Features Grid */}
+      <div className="py-24">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-base font-semibold leading-7 text-primary-600">Everything you need</h2>
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Why Choose Montlify</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Powerful AI Tools at Your Fingertips
-            </p>
-            <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              Our platform offers a comprehensive suite of AI-powered writing tools designed to enhance your productivity and improve your content quality.
+              Built for Modern Creators
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
-            <dl className="grid max-w-xl grid-cols-1 gap-x-8 gap-y-16 lg:max-w-none lg:grid-cols-3">
+            <dl className="grid max-w-xl grid-cols-1 gap-x-8 gap-y-16 lg:max-w-none lg:grid-cols-4">
               {features.map((feature) => (
                 <motion.div
                   key={feature.name}
@@ -124,7 +391,7 @@ const HomePage: React.FC = () => {
                   className="flex flex-col"
                 >
                   <dt className="text-base font-semibold leading-7 text-gray-900 dark:text-white">
-                    <div className="mb-6 flex h-10 w-10 items-center justify-center rounded-lg bg-primary-600">
+                    <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-purple-500">
                       <feature.icon className="h-6 w-6 text-white" aria-hidden="true" />
                     </div>
                     {feature.name}
@@ -139,31 +406,97 @@ const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Stats Section */}
-      <div className="bg-gray-900 py-24 sm:py-32">
+      {/* What's Coming Section */}
+      <div className="py-24 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl lg:max-w-none">
-            <div className="text-center">
-              <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Boost Your Productivity with AI
-              </h2>
-              <p className="mt-4 text-lg leading-8 text-gray-300">
-                Save time, enhance quality, and streamline your content creation workflow
+          <div className="mx-auto max-w-2xl text-center">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/50 rounded-full mb-4"
+            >
+              <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">COMING SOON</span>
+            </motion.div>
+            <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              We're Building the Future of AI Tools
+            </h2>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Our team is working around the clock to bring you cutting-edge AI tools.
+              Here's what's in our development pipeline:
+            </p>
+          </div>
+
+          <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
+            {[
+              { name: 'AI Code Assistant', description: 'Smart code generation and debugging', icon: '💻' },
+              { name: 'Voice Note Transcriber', description: 'Convert audio to formatted text', icon: '🎙️' },
+              { name: 'Social Media Manager', description: 'AI-powered content scheduling', icon: '📱' },
+              { name: 'Document Analyzer Pro', description: 'Extract insights from PDFs', icon: '📄' },
+              { name: 'Email Writer AI', description: 'Professional email composition', icon: '✉️' },
+              { name: 'Presentation Builder', description: 'Create slides with AI', icon: '📊' },
+              { name: 'Legal Document Helper', description: 'Simplify legal language', icon: '⚖️' },
+              { name: 'Math Problem Solver', description: 'Step-by-step solutions', icon: '🔢' },
+            ].map((tool, index) => (
+              <motion.div
+                key={tool.name}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05 }}
+                viewport={{ once: true }}
+                className="relative bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow"
+              >
+                <div className="text-3xl mb-3">{tool.icon}</div>
+                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                  {tool.name}
+                </h3>
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  {tool.description}
+                </p>
+                <div className="absolute top-3 right-3">
+                  <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900/50 rounded-full">
+                    Soon
+                  </span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          <div className="mt-12 text-center">
+            <div className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 rounded-lg shadow-md">
+              <BoltIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
               </p>
             </div>
-            <dl className="mt-16 grid grid-cols-1 gap-0.5 overflow-hidden rounded-2xl text-center sm:grid-cols-2 lg:grid-cols-4">
-              {stats.map((stat) => (
+          </div>
+        </div>
+      </div>
+
+      {/* FAQ Section */}
+      <div className="py-24">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">FAQs</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              Frequently Asked Questions
+            </p>
+          </div>
+          <div className="mx-auto mt-16 max-w-3xl">
+            <dl className="space-y-8">
+              {faqs.map((faq, index) => (
                 <motion.div
-                  key={stat.label}
-                  initial={{ scale: 0.9, opacity: 0 }}
-                  whileInView={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.5 }}
+                  key={faq.question}
+                  initial={{ opacity: 0, x: -20 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  transition={{ delay: index * 0.1 }}
                   viewport={{ once: true }}
-                  className="flex flex-col bg-white/5 p-8"
+                  className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md"
                 >
-                  <dt className="text-sm font-semibold leading-6 text-gray-300">{stat.label}</dt>
-                  <dd className="order-first text-3xl font-semibold tracking-tight text-white">
-                    {stat.value}
+                  <dt className="text-lg font-semibold text-gray-900 dark:text-white">
+                    {faq.question}
+                  </dt>
+                  <dd className="mt-2 text-gray-600 dark:text-gray-300">
+                    {faq.answer}
                   </dd>
                 </motion.div>
               ))}
@@ -172,22 +505,30 @@ const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* CTA Section */}
-      <div className="relative isolate overflow-hidden bg-primary-600 px-6 py-24 sm:px-24 xl:py-32">
+      {/* Final CTA Section */}
+      <div className="relative isolate overflow-hidden bg-gradient-to-br from-primary-600 via-purple-600 to-pink-600 px-6 py-24 sm:px-24 xl:py-32">
         <h2 className="mx-auto max-w-2xl text-center text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Start Writing Better Today
+          Ready to Transform Your Workflow?
         </h2>
-        <p className="mx-auto mt-2 max-w-xl text-center text-lg leading-8 text-primary-100">
-          Join thousands of writers who are already using our AI tools to create amazing content.
+        <p className="mx-auto mt-2 max-w-xl text-center text-lg leading-8 text-white/90">
+          Save hours every day with Montlify's comprehensive AI tools.
         </p>
-        <div className="mt-10 flex items-center justify-center">
+        <div className="mt-10 flex items-center justify-center gap-4">
           <Link
             to="/register"
-            className="rounded-md bg-white px-6 py-3 text-base font-semibold text-primary-600 shadow-sm hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="rounded-xl bg-white px-8 py-4 text-base font-semibold text-primary-600 shadow-lg hover:bg-gray-100 transform hover:-translate-y-0.5 transition-all duration-200"
           >
-            Get Started for Free
+            Start Your Free Trial
+          </Link>
+          <Link
+            to="/pricing"
+            className="rounded-xl bg-white/10 backdrop-blur-md px-8 py-4 text-base font-semibold text-white border border-white/20 hover:bg-white/20 transform hover:-translate-y-0.5 transition-all duration-200"
+          >
+            View Pricing
           </Link>
         </div>
+
+        {/* Background decoration */}
         <svg
           viewBox="0 0 1024 1024"
           className="absolute left-1/2 top-1/2 -z-10 h-[64rem] w-[64rem] -translate-x-1/2"
@@ -209,8 +550,8 @@ const HomePage: React.FC = () => {
               gradientUnits="userSpaceOnUse"
               gradientTransform="translate(512 512) rotate(90) scale(512)"
             >
-              <stop stopColor="#7C3AED" />
-              <stop offset={1} stopColor="#4F46E5" stopOpacity={0} />
+              <stop stopColor="#fff" />
+              <stop offset={1} stopColor="#fff" stopOpacity={0} />
             </radialGradient>
           </defs>
         </svg>
