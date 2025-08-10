@@ -1528,7 +1528,11 @@ class ImageComparisonView(BaseToolView):
     
     def post(self, request):
         from .image_comparison_serializers import ImageUploadSerializer, ImageComparisonResponseSerializer
-        from .image_comparison_service import ImageComparisonService
+        # Try to import full version, fallback to lite version
+        try:
+            from .image_comparison_service import ImageComparisonService
+        except ImportError:
+            from .image_comparison_service_lite import ImageComparisonServiceLite as ImageComparisonService
         import tempfile
         import os
         
