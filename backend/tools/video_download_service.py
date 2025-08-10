@@ -7,6 +7,7 @@ import uuid
 import logging
 import tempfile
 import time
+import shutil
 from typing import Dict, Optional, Tuple
 from urllib.parse import urlparse
 import yt_dlp
@@ -44,8 +45,6 @@ class VideoDownloadService:
         self.yt_dlp_opts = {
             'quiet': True,
             'no_warnings': True,
-            'extract_flat': False,
-            'nocheckcertificate': True,
             'outtmpl': str(self.temp_dir / '%(title)s.%(ext)s'),
             'max_filesize': self.MAX_FILE_SIZE,
             'socket_timeout': 30,
@@ -59,12 +58,9 @@ class VideoDownloadService:
             'age_limit': None,
             'geo_bypass': True,
             'geo_bypass_country': 'US',
-            # Format selection options
-            'format': 'best[ext=mp4]/best',
+            # Don't set format here - we'll set it per request
             'merge_output_format': 'mp4',
-            # Additional options to avoid detection
-            'quiet': True,
-            'no_warnings': True,
+            # Additional options
             'extract_flat': False,
             'simulate': False,
             'skip_download': False,
@@ -72,18 +68,16 @@ class VideoDownloadService:
             'writeautomaticsub': False,
             'allsubtitles': False,
             'listsubtitles': False,
-            'subtitlesformat': 'best',
-            'subtitleslangs': [],
             'matchtitle': None,
             'rejecttitle': None,
             'max_downloads': None,
             'min_filesize': None,
-            'max_filesize': self.MAX_FILE_SIZE,
             'noplaylist': True,
             'logtostderr': False,
             'consoletitle': False,
             'noprogress': True,
             'verbose': False,
+            'nocheckcertificate': True,
         }
         
         # Configure Instaloader
@@ -133,7 +127,13 @@ class VideoDownloadService:
     
     def _get_youtube_info(self, url: str) -> Dict:
         """Get YouTube video information"""
-        opts = {**self.yt_dlp_opts, 'skip_download': True}
+        opts = {
+            'quiet': True,
+            'no_warnings': True,
+            'skip_download': True,
+            'extract_flat': False,
+            # Don't specify format for info extraction - let yt-dlp choose
+        }
         
         with yt_dlp.YoutubeDL(opts) as ydl:
             try:
@@ -160,10 +160,7 @@ class VideoDownloadService:
                 # If no formats found, provide default options
                 if not formats:
                     formats = [
-                        {'format_id': 'best', 'quality': 'Best', 'ext': 'mp4'},
-                        {'format_id': '720', 'quality': '720p', 'ext': 'mp4'},
-                        {'format_id': '480', 'quality': '480p', 'ext': 'mp4'},
-                        {'format_id': '360', 'quality': '360p', 'ext': 'mp4'},
+                        {'format_id': 'auto', 'quality': 'Auto (Best Available)', 'ext': 'mp4'},
                     ]
                 else:
                     # Sort formats by quality
@@ -250,31 +247,26 @@ class VideoDownloadService:
             if 'format' in opts:
                 del opts['format']
             
-            # Set quality with fallback options
-            if quality != 'best' and quality != 'Best':
-                height = quality.replace('p', '')
-                # Use more robust format selection with fallbacks
-                opts['format'] = f'best[height<={height}]/bestvideo[height<={height}]+bestaudio/best'
-            else:
-                # Use simpler format for better compatibility
-                opts['format'] = 'best[ext=mp4]/best'
-            
-            # Handle audio-only
+            # Handle audio-only first
             if format == 'mp3':
-                opts['format'] = 'bestaudio/best'
+                # For audio, use simple format
+                opts['format'] = 'bestaudio'
                 opts['postprocessors'] = [{
                     'key': 'FFmpegExtractAudio',
                     'preferredcodec': 'mp3',
                     'preferredquality': '192',
                 }]
-            elif format == 'mp4':
-                # Ensure mp4 output
-                if 'postprocessors' not in opts:
-                    opts['postprocessors'] = []
-                opts['postprocessors'].append({
-                    'key': 'FFmpegVideoConvertor',
-                    'preferedformat': 'mp4',
-                })
+            else:
+                # For video, don't specify format at all - let yt-dlp choose
+                # This avoids the "format not available" error
+                pass  # Don't set format, use yt-dlp's default selection
+            
+            # Add ffmpeg location if available
+            # Check if ffmpeg is available before setting location
+            import shutil
+            if shutil.which('ffmpeg'):
+                ffmpeg_path = shutil.which('ffmpeg')
+                opts['ffmpeg_location'] = os.path.dirname(ffmpeg_path)
             
             # Add additional options for better success rate
             opts.update({
@@ -290,6 +282,13 @@ class VideoDownloadService:
                 },
                 'extract_flat': False,
                 'force_generic_extractor': False,
+                # Add these options to handle format issues better
+                'ignoreerrors': False,
+                'abort_on_error': False,
+                'keepvideo': False,
+                'no_color': True,
+                'no_call_home': True,
+                'no_check_certificate': True,
             })
             
             # Download with retry logic
