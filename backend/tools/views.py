@@ -1523,7 +1523,7 @@ class VideoKeyMomentsView(BaseToolView):
 
 
 class ImageComparisonView(BaseToolView):
-    """Compare JPEG images for identical and similar matches"""
+    """Compare JPEG/PNG images for identical and similar matches"""
     tool_slug = 'image-comparison'
     
     def post(self, request):

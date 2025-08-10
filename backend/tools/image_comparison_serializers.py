@@ -6,38 +6,38 @@ class ImageUploadSerializer(serializers.Serializer):
     """Serializer for uploading images to folders"""
     folder_a = serializers.ListField(
         child=serializers.ImageField(
-            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg'])],
+            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png'])],
             max_length=None,
             allow_empty_file=False,
             use_url=False
         ),
         required=True,
         allow_empty=False,
-        help_text="JPEG images for Folder A (source images)"
+        help_text="JPEG/PNG images for Folder A (source images)"
     )
     
     folder_b = serializers.ListField(
         child=serializers.ImageField(
-            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg'])],
+            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png'])],
             max_length=None,
             allow_empty_file=False,
             use_url=False
         ),
         required=True,
         allow_empty=False,
-        help_text="JPEG images for Folder B (for identical matching)"
+        help_text="JPEG/PNG images for Folder B (for identical matching)"
     )
     
     folder_c = serializers.ListField(
         child=serializers.ImageField(
-            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg'])],
+            validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png'])],
             max_length=None,
             allow_empty_file=False,
             use_url=False
         ),
         required=True,
         allow_empty=False,
-        help_text="JPEG images for Folder C (for similarity matching)"
+        help_text="JPEG/PNG images for Folder C (for similarity matching)"
     )
     
     similarity_threshold = serializers.FloatField(

@@ -29,7 +29,7 @@ class ComparisonResult:
 
 
 class ImageComparisonServiceLite:
-    """Lightweight service for comparing JPEG images without heavy ML dependencies"""
+    """Lightweight service for comparing JPEG/PNG images without heavy ML dependencies"""
     
     def compute_file_hash(self, image_path: str) -> str:
         """Compute SHA256 hash of image file for identical matching"""

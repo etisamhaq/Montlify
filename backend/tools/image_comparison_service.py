@@ -31,7 +31,7 @@ class ComparisonResult:
 
 
 class ImageComparisonService:
-    """Service for comparing JPEG images using various algorithms"""
+    """Service for comparing JPEG/PNG images using various algorithms"""
     
     def __init__(self):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

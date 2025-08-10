@@ -228,9 +228,9 @@ def create_tools():
             'is_implemented': True,
         },
         {
-            'name': 'JPEG Image Comparison Tool',
+            'name': 'Image Comparison Tool',
             'slug': 'image-comparison',
-            'description': 'Compare JPEG images across folders to identify identical and similar matches using advanced ML algorithms for shape, design, and geometric characteristics.',
+            'description': 'Compare JPEG and PNG images across folders to identify identical and similar matches using advanced ML algorithms for shape, design, and geometric characteristics.',
             'category': 'utility',
             'icon': 'photograph',
             'is_premium': False,
