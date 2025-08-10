@@ -4,6 +4,7 @@ Django settings for core project.
 
 from pathlib import Path
 import os
+import sys
 from datetime import timedelta
 from dotenv import load_dotenv
 
@@ -61,6 +62,9 @@ MIDDLEWARE = [
     'core.middleware.RateLimitMiddleware',
     'core.middleware.UsageTrackingMiddleware',
     'core.middleware.APILoggingMiddleware',
+    # Custom middleware for scaling
+    'tools.middleware.RequestOptimizationMiddleware',
+    'tools.middleware.HealthCheckMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'
@@ -178,8 +182,8 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle'
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '100/hour',
-        'user': '1000/hour',
+        'anon': '200/hour',  # Increased from 100
+        'user': '2000/hour',  # Increased from 1000
     }
 }
 
@@ -233,14 +237,27 @@ POLAR_ACCESS_TOKEN = os.getenv('POLAR_ACCESS_TOKEN', '')
 POLAR_WEBHOOK_SECRET = os.getenv('POLAR_WEBHOOK_SECRET', '')
 POLAR_CUSTOMER_PORTAL_URL = os.getenv('POLAR_CUSTOMER_PORTAL_URL', 'https://polar.sh/portal')
 
-# Groq API Configuration
+# Groq API Configuration with multiple keys support
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 GROQ_MODEL = os.getenv('GROQ_MODEL', 'mixtral-8x7b-32768')
 
+# Additional API keys for load balancing
+for i in range(1, 11):  # Support up to 10 additional keys
+    key_name = f'GROQ_API_KEY_{i}'
+    key_value = os.getenv(key_name, '')
+    if key_value:
+        setattr(sys.modules[__name__], key_name, key_value)
+
+# AI Service Configuration
+USE_ASYNC_AI = os.getenv('USE_ASYNC_AI', 'True').lower() == 'true'
+AI_CACHE_TTL = int(os.getenv('AI_CACHE_TTL', 86400))  # 24 hours default
+AI_MAX_RETRIES = int(os.getenv('AI_MAX_RETRIES', 3))
+AI_TIMEOUT = int(os.getenv('AI_TIMEOUT', 30))  # 30 seconds default
+
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {
-    'requests': 80,
-    'window': 60  # 10 requests per minute for anonymous users
+    'requests': 100,
+    'window': 60  # 100 requests per minute for anonymous users
 }
 
 RATE_LIMIT_FREE = {

@@ -29,6 +29,7 @@ def create_tools():
         'citation-generator', 'flashcard-creator', 'quiz-generator',
         'meta-description-generator', 'content-calendar',
         'course-outline-creator', 'visisense-ai', 'video-downloader',
+        'image-comparison',
     ]
     
     tools = [
@@ -215,6 +216,24 @@ def create_tools():
             'category': 'utility',
             'icon': 'video-camera',
             'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'Video Chat AI',
+            'slug': 'video-chat',
+            'description': 'Have intelligent conversations about any video content. Ask questions, get transcripts, generate summaries, and extract key insights from YouTube, Vimeo, and other video platforms.',
+            'category': 'utility',
+            'icon': 'chat-bubble-left-right',
+            'is_premium': True,
+            'is_implemented': True,
+        },
+        {
+            'name': 'JPEG Image Comparison Tool',
+            'slug': 'image-comparison',
+            'description': 'Compare JPEG images across folders to identify identical and similar matches using advanced ML algorithms for shape, design, and geometric characteristics.',
+            'category': 'utility',
+            'icon': 'photograph',
+            'is_premium': False,
             'is_implemented': True,
         },
     ]

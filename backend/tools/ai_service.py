@@ -10,12 +10,23 @@ from PIL import Image
 import pytesseract
 from langdetect import detect, LangDetectException
 import io
+from celery import current_task
+from .api_key_manager import get_client_pool
+from .cache_service import get_cache_service, ResponseCache
+from .tasks import process_ai_request
 
 logger = logging.getLogger(__name__)
 
 
 class AIService:
     def __init__(self):
+        # Use client pool for load balancing
+        self.client_pool = get_client_pool()
+        self.cache_service = get_cache_service()
+        self.model = settings.GROQ_MODEL
+        self.use_async = getattr(settings, 'USE_ASYNC_AI', True)
+        
+        # Fallback for single API key (backward compatibility)
         api_key = settings.GROQ_API_KEY
         if not api_key or api_key == 'your_groq_api_key_here':
             logger.warning("GROQ API key not configured, using mock responses")
@@ -24,23 +35,54 @@ class AIService:
         else:
             self.client = Groq(api_key=api_key)
             self.use_mock = False
-        self.model = settings.GROQ_MODEL
     
-    def _generate_completion(self, messages: List[Dict], temperature: float = 0.7, max_tokens: int = 2000) -> str:
-        """Generate a completion using Groq API"""
+    def _generate_completion(self, messages: List[Dict], temperature: float = 0.7, max_tokens: int = 2000, 
+                            use_cache: bool = True, cache_key: Optional[str] = None) -> str:
+        """Generate a completion using Groq API with caching and load balancing"""
         if self.use_mock:
             raise Exception("GROQ API key is not configured. Please add your GROQ_API_KEY to the .env file.")
         
+        # Check cache first if enabled
+        if use_cache and cache_key:
+            cached_response = self.cache_service.get('ai_completion', {'key': cache_key})
+            if cached_response:
+                logger.info("Returning cached AI response")
+                return cached_response
+        
         try:
-            completion = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
-            return completion.choices[0].message.content
+            # Use client pool for load balancing
+            def execute(client):
+                completion = client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                )
+                return completion.choices[0].message.content
+            
+            result = self.client_pool.execute_with_retry(execute)
+            
+            # Cache the result if enabled
+            if use_cache and cache_key:
+                self.cache_service.set('ai_completion', {'key': cache_key}, result, ttl=3600*24)
+            
+            return result
+            
         except Exception as e:
             logger.error(f"Groq API error: {e}")
+            # Fallback to single client if pool fails
+            if self.client:
+                try:
+                    completion = self.client.chat.completions.create(
+                        model=self.model,
+                        messages=messages,
+                        temperature=temperature,
+                        max_tokens=max_tokens,
+                    )
+                    return completion.choices[0].message.content
+                except Exception as fallback_error:
+                    logger.error(f"Fallback client also failed: {fallback_error}")
+            
             if "invalid_api_key" in str(e).lower() or "401" in str(e):
                 raise Exception("Invalid GROQ API key. Please check your API key configuration.")
             elif "rate_limit" in str(e).lower():

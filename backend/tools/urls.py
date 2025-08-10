@@ -46,6 +46,15 @@ urlpatterns = [
     path('video-download/embed/', views.VideoEmbedView.as_view(), name='video_embed'),
     path('video-download/file/<str:file_id>/', views.VideoFileDownloadView.as_view(), name='video_file'),
     
+    # Video Chat endpoints
+    path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
+    path('video-chat/transcript/', views.VideoTranscriptView.as_view(), name='video_transcript'),
+    path('video-chat/summary/', views.VideoSummaryView.as_view(), name='video_summary'),
+    path('video-chat/key-moments/', views.VideoKeyMomentsView.as_view(), name='video_key_moments'),
+    
+    # Image Comparison endpoints
+    path('image-comparison/compare/', views.ImageComparisonView.as_view(), name='image_comparison'),
+    
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
     

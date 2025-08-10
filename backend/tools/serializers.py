@@ -226,6 +226,48 @@ class MetaDescriptionSerializer(serializers.Serializer):
     )
 
 
+# Video Chat Serializers
+class VideoChatSerializer(serializers.Serializer):
+    """Serializer for video chat interactions"""
+    url = serializers.URLField(required=True)
+    question = serializers.CharField(required=True, max_length=1000)
+    context = serializers.CharField(required=False, max_length=5000)
+    
+    def validate_url(self, value):
+        valid_domains = ['youtube.com', 'youtu.be', 'vimeo.com', 'dailymotion.com']
+        if not any(domain in value for domain in valid_domains):
+            raise serializers.ValidationError(
+                "Please provide a valid video URL from YouTube, Vimeo, or Dailymotion"
+            )
+        return value
+
+
+class VideoTranscriptSerializer(serializers.Serializer):
+    """Serializer for video transcript generation"""
+    url = serializers.URLField(required=True)
+    format = serializers.ChoiceField(
+        choices=['text', 'segments', 'vtt'],
+        default='text',
+        required=False
+    )
+
+
+class VideoSummarySerializer(serializers.Serializer):
+    """Serializer for video summary generation"""
+    url = serializers.URLField(required=True)
+    summary_type = serializers.ChoiceField(
+        choices=['brief', 'detailed', 'bullet', 'academic'],
+        default='brief',
+        required=False
+    )
+
+
+class VideoKeyMomentsSerializer(serializers.Serializer):
+    """Serializer for extracting key moments"""
+    url = serializers.URLField(required=True)
+    max_moments = serializers.IntegerField(default=5, min_value=1, max_value=10, required=False)
+
+
 
 
 

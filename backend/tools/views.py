@@ -1344,3 +1344,278 @@ class VideoFileDownloadView(APIView):
             return Response({
                 'error': 'Failed to download file'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+# Video Chat Views
+class VideoChatView(BaseToolView):
+    """Chat with video content using AI"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        from .serializers import VideoChatSerializer
+        from .video_chat_service import VideoChatService
+        
+        serializer = VideoChatSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoChatService()
+            result = service.chat_about_video(
+                video_url=serializer.validated_data['url'],
+                question=serializer.validated_data['question'],
+                context=serializer.validated_data.get('context')
+            )
+            
+            if result.get('success'):
+                # Track usage
+                self.create_usage_record(request.user if request.user.is_authenticated else None)
+                
+                return Response({
+                    'success': True,
+                    'answer': result['answer'],
+                    'video_info': result.get('video_info', {}),
+                    'has_transcript': result.get('has_transcript', False)
+                })
+            else:
+                return Response({
+                    'error': result.get('error', 'Failed to process video chat')
+                }, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            logger.error(f"Video chat error: {e}")
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoTranscriptView(BaseToolView):
+    """Generate transcript from video"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        from .serializers import VideoTranscriptSerializer
+        from .video_chat_service import VideoChatService
+        
+        serializer = VideoTranscriptSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoChatService()
+            result = service.generate_transcript(
+                video_url=serializer.validated_data['url']
+            )
+            
+            if result.get('success'):
+                # Track usage
+                self.create_usage_record(request.user if request.user.is_authenticated else None)
+                
+                # Format based on requested format
+                format_type = serializer.validated_data.get('format', 'text')
+                
+                if format_type == 'segments':
+                    response_data = {
+                        'success': True,
+                        'segments': result.get('segments', []),
+                        'word_count': result.get('word_count', 0),
+                        'language': result.get('language', 'en')
+                    }
+                else:
+                    response_data = {
+                        'success': True,
+                        'transcript': result.get('transcript', ''),
+                        'word_count': result.get('word_count', 0),
+                        'language': result.get('language', 'en')
+                    }
+                
+                return Response(response_data)
+            else:
+                return Response({
+                    'error': result.get('error', 'Failed to generate transcript')
+                }, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            logger.error(f"Video transcript error: {e}")
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoSummaryView(BaseToolView):
+    """Generate summary of video content"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        from .serializers import VideoSummarySerializer
+        from .video_chat_service import VideoChatService
+        
+        serializer = VideoSummarySerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoChatService()
+            result = service.generate_summary(
+                video_url=serializer.validated_data['url'],
+                summary_type=serializer.validated_data.get('summary_type', 'brief')
+            )
+            
+            if result.get('success'):
+                # Track usage
+                self.create_usage_record(request.user if request.user.is_authenticated else None)
+                
+                return Response({
+                    'success': True,
+                    'summary': result['summary'],
+                    'summary_type': result['summary_type'],
+                    'word_count': result.get('word_count', 0)
+                })
+            else:
+                return Response({
+                    'error': result.get('error', 'Failed to generate summary')
+                }, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            logger.error(f"Video summary error: {e}")
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class VideoKeyMomentsView(BaseToolView):
+    """Extract key moments from video"""
+    tool_slug = 'video-chat'
+    
+    def post(self, request):
+        from .serializers import VideoKeyMomentsSerializer
+        from .video_chat_service import VideoChatService
+        
+        serializer = VideoKeyMomentsSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        try:
+            service = VideoChatService()
+            result = service.extract_key_moments(
+                video_url=serializer.validated_data['url']
+            )
+            
+            if result.get('success'):
+                # Track usage
+                self.create_usage_record(request.user if request.user.is_authenticated else None)
+                
+                return Response({
+                    'success': True,
+                    'key_moments': result.get('key_moments', result.get('segments', [])),
+                    'total_segments': result.get('total_segments', 0)
+                })
+            else:
+                return Response({
+                    'error': result.get('error', 'Failed to extract key moments')
+                }, status=status.HTTP_400_BAD_REQUEST)
+                
+        except Exception as e:
+            logger.error(f"Video key moments error: {e}")
+            return Response({
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class ImageComparisonView(BaseToolView):
+    """Compare JPEG images for identical and similar matches"""
+    tool_slug = 'image-comparison'
+    
+    def post(self, request):
+        from .image_comparison_serializers import ImageUploadSerializer, ImageComparisonResponseSerializer
+        from .image_comparison_service import ImageComparisonService
+        import tempfile
+        import os
+        
+        serializer = ImageUploadSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        tool = self.get_tool()
+        start_time = time.time()
+        
+        # Create temporary directories for storing uploaded images
+        temp_dir = tempfile.mkdtemp()
+        folder_a_dir = os.path.join(temp_dir, 'folder_a')
+        folder_b_dir = os.path.join(temp_dir, 'folder_b')
+        folder_c_dir = os.path.join(temp_dir, 'folder_c')
+        
+        os.makedirs(folder_a_dir)
+        os.makedirs(folder_b_dir)
+        os.makedirs(folder_c_dir)
+        
+        try:
+            # Save uploaded images to temporary directories
+            folder_a_paths = []
+            folder_b_paths = []
+            folder_c_paths = []
+            
+            for idx, img in enumerate(serializer.validated_data['folder_a']):
+                path = os.path.join(folder_a_dir, f'a_{idx}_{img.name}')
+                with open(path, 'wb') as f:
+                    for chunk in img.chunks():
+                        f.write(chunk)
+                folder_a_paths.append(path)
+            
+            for idx, img in enumerate(serializer.validated_data['folder_b']):
+                path = os.path.join(folder_b_dir, f'b_{idx}_{img.name}')
+                with open(path, 'wb') as f:
+                    for chunk in img.chunks():
+                        f.write(chunk)
+                folder_b_paths.append(path)
+            
+            for idx, img in enumerate(serializer.validated_data['folder_c']):
+                path = os.path.join(folder_c_dir, f'c_{idx}_{img.name}')
+                with open(path, 'wb') as f:
+                    for chunk in img.chunks():
+                        f.write(chunk)
+                folder_c_paths.append(path)
+            
+            # Perform image comparison
+            service = ImageComparisonService()
+            result = service.compare_images(
+                folder_a_paths=folder_a_paths,
+                folder_b_paths=folder_b_paths,
+                folder_c_paths=folder_c_paths
+            )
+            
+            processing_time = time.time() - start_time
+            
+            # Create usage record if user is authenticated
+            if request.user.is_authenticated:
+                self.create_usage_record(
+                    user=request.user,
+                    tool=tool,
+                    input_data={
+                        'folder_a_count': len(folder_a_paths),
+                        'folder_b_count': len(folder_b_paths),
+                        'folder_c_count': len(folder_c_paths),
+                        'threshold': serializer.validated_data['similarity_threshold']
+                    },
+                    output_data=result,
+                    processing_time=processing_time
+                )
+            
+            # Clean up temporary files
+            import shutil
+            shutil.rmtree(temp_dir)
+            
+            response_serializer = ImageComparisonResponseSerializer(result)
+            return Response(response_serializer.data)
+            
+        except Exception as e:
+            # Clean up on error
+            import shutil
+            if os.path.exists(temp_dir):
+                shutil.rmtree(temp_dir)
+            
+            logger.error(f"Image comparison error: {e}")
+            return Response({
+                'success': False,
+                'error': str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
