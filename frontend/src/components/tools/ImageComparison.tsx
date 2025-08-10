@@ -60,33 +60,33 @@ const ImageComparison: React.FC<ImageComparisonProps> = ({ tool, isProcessing, s
   const folderCRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = (files: FileList, folder: 'a' | 'b' | 'c') => {
-    const jpegFiles = Array.from(files).filter(file => 
-      file.type === 'image/jpeg' || file.type === 'image/jpg'
+    const imageFiles = Array.from(files).filter(file => 
+      file.type === 'image/jpeg' || file.type === 'image/jpg' || file.type === 'image/png'
     );
     
-    if (jpegFiles.length === 0) {
-      toast.error('Please upload only JPEG/JPG images');
+    if (imageFiles.length === 0) {
+      toast.error('Please upload only JPEG/PNG images');
       return;
     }
     
-    if (jpegFiles.length > 50) {
+    if (imageFiles.length > 50) {
       toast.error('Maximum 50 images per folder allowed');
       return;
     }
     
     switch (folder) {
       case 'a':
-        setFolderA(jpegFiles);
+        setFolderA(imageFiles);
         break;
       case 'b':
-        setFolderB(jpegFiles);
+        setFolderB(imageFiles);
         break;
       case 'c':
-        setFolderC(jpegFiles);
+        setFolderC(imageFiles);
         break;
     }
     
-    toast.success(`${jpegFiles.length} images uploaded to Folder ${folder.toUpperCase()}`);
+    toast.success(`${imageFiles.length} images uploaded to Folder ${folder.toUpperCase()}`);
   };
 
   const handleDrop = useCallback((e: React.DragEvent, folder: 'a' | 'b' | 'c') => {
@@ -136,18 +136,18 @@ const ImageComparison: React.FC<ImageComparisonProps> = ({ tool, isProcessing, s
     formData.append('similarity_threshold', similarityThreshold.toString());
     
     try {
-      const response = await apiClient.post('/tools/image-comparison/compare/', formData, {
+      const result = await apiClient.post<ComparisonResult>('/tools/image-comparison/compare/', formData, {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
       });
       
-      if (response.data.success) {
-        setComparisonResult(response.data);
+      if (result.success) {
+        setComparisonResult(result);
         setActiveTab('results');
         toast.success('Image comparison completed successfully!');
       } else {
-        toast.error(response.data.error || 'Comparison failed');
+        toast.error(result.error || 'Comparison failed');
       }
     } catch (error: any) {
       console.error('Comparison error:', error);
@@ -191,7 +191,7 @@ const ImageComparison: React.FC<ImageComparisonProps> = ({ tool, isProcessing, s
   }: { 
     folder: 'a' | 'b' | 'c';
     files: File[];
-    inputRef: React.RefObject<HTMLInputElement>;
+    inputRef: React.RefObject<HTMLInputElement | null>;
     label: string;
     description: string;
   }) => (
@@ -220,7 +220,7 @@ const ImageComparison: React.FC<ImageComparisonProps> = ({ tool, isProcessing, s
             ref={inputRef}
             type="file"
             multiple
-            accept="image/jpeg,image/jpg"
+            accept="image/jpeg,image/jpg,image/png"
             className="hidden"
             onChange={(e) => e.target.files && handleFileUpload(e.target.files, folder)}
           />
@@ -298,6 +298,7 @@ const ImageComparison: React.FC<ImageComparisonProps> = ({ tool, isProcessing, s
                     <div className="text-sm text-blue-700">
                       <p className="font-semibold mb-1">How it works:</p>
                       <ul className="list-disc list-inside space-y-1">
+                        <li>Supports JPEG and PNG image formats</li>
                         <li>Folder A: Source images to compare</li>
                         <li>Folder B: Images to find identical matches</li>
                         <li>Folder C: Images to find similar matches based on shape, design, and geometry</li>
