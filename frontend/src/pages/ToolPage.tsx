@@ -29,6 +29,7 @@ import VisiSenseAI from '../components/tools/VisiSenseAI';
 import VideoDownloader from '../components/tools/VideoDownloader';
 import VideoChat from '../components/tools/VideoChat';
 import ImageComparison from '../components/tools/ImageComparison';
+import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
   id: string;
@@ -64,6 +65,8 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'video-downloader': VideoDownloader,
   'video-chat': VideoChat,
   'image-comparison': ImageComparison,
+  'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
+  'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };
 
 const ToolPage: React.FC = () => {

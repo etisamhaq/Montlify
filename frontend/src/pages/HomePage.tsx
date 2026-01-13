@@ -48,6 +48,7 @@ const HomePage: React.FC = () => {
         'Quiz Generator',
         'Flashcard Creator',
         'Course Outline Creator',
+        'Logiforge - DSA & Discrete Math',
         'Study Guide Maker',
         'Citation Generator',
         'Research Assistant'
@@ -77,6 +78,7 @@ const HomePage: React.FC = () => {
         'Text Summarizer',
         'Document Analyzer',
         'Content Calendar',
+        'Prepza - Data Preprocessing',
         'Outline Generator',
         'Task Organizer'
       ],
@@ -127,6 +129,11 @@ const HomePage: React.FC = () => {
       name: 'Privacy Focused',
       description: 'Your data is secure and never used for training',
       icon: ShieldCheckIcon,
+    },
+    {
+      name: 'Data Preprocessing with Prepza',
+      description: 'Clean, prepare, and analyze data with powerful ML capabilities',
+      icon: ChartBarIcon,
     },
     {
       name: 'Affordable Pricing',

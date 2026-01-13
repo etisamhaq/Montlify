@@ -150,7 +150,7 @@ const ToolsPage: React.FC = () => {
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
           Most Popular Tools
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
           <div className="card bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900 dark:to-purple-800 border-purple-200 dark:border-purple-700">
             <h3 className="text-xl font-semibold text-purple-900 dark:text-purple-100 mb-2">
               VisiSense AI - Screen Analyzer
@@ -195,6 +195,38 @@ const ToolsPage: React.FC = () => {
               <span className="text-sm text-green-600 dark:text-green-300">
               </span>
               <Link to="/tools/grammar-check" className="btn bg-green-600 text-white hover:bg-green-700">
+                Try Now
+              </Link>
+            </div>
+          </div>
+
+          <div className="card bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900 dark:to-blue-800 border-blue-200 dark:border-blue-700">
+            <h3 className="text-xl font-semibold text-blue-900 dark:text-blue-100 mb-2">
+              Prepza - Data Preprocessing & ML
+            </h3>
+            <p className="text-blue-700 dark:text-blue-200 mb-4">
+              Prepare, clean, and analyze your data with powerful machine learning capabilities.
+            </p>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-blue-600 dark:text-blue-300">
+              </span>
+              <Link to="/tools/prepza" className="btn bg-blue-600 text-white hover:bg-blue-700">
+                Try Now
+              </Link>
+            </div>
+          </div>
+
+          <div className="card bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900 dark:to-indigo-800 border-indigo-200 dark:border-indigo-700">
+            <h3 className="text-xl font-semibold text-indigo-900 dark:text-indigo-100 mb-2">
+              Logiforge - DSA & Discrete Math
+            </h3>
+            <p className="text-indigo-700 dark:text-indigo-200 mb-4">
+              Master Data Structures, Algorithms, and Discrete Math with interactive visualizations and quizzes.
+            </p>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-indigo-600 dark:text-indigo-300">
+              </span>
+              <Link to="/tools/logiforge" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
                 Try Now
               </Link>
             </div>

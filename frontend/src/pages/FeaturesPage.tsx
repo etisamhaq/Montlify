@@ -69,7 +69,8 @@ const FeaturesPage: React.FC = () => {
         'Abstract Writer',
         'Study Guide Maker',
         'Flashcard Creator',
-        'Quiz Generator'
+        'Quiz Generator',
+        'Logiforge - DSA & Discrete Math'
       ]
     },
     {
@@ -98,6 +99,20 @@ const FeaturesPage: React.FC = () => {
         'Landing Page Copy',
         'Email Subject Lines',
         'Call-to-Action Generator'
+      ]
+    },
+    {
+      title: 'Data & Analytics',
+      icon: ChartBarIcon,
+      tools: [
+        'Prepza - Data Preprocessing',
+        'Data Analysis',
+        'ML Model Building',
+        'Data Cleaning',
+        'Feature Engineering',
+        'Statistical Analysis',
+        'Data Visualization',
+        'Predictive Analytics'
       ]
     }
   ];
