@@ -7,7 +7,8 @@ class ToolSerializer(serializers.ModelSerializer):
         model = Tool
         fields = [
             'id', 'name', 'slug', 'description', 'category',
-            'icon', 'is_active', 'is_premium', 'is_implemented', 'usage_count'
+            'icon', 'is_active', 'is_premium', 'is_implemented', 'usage_count',
+            'external_url'
         ]
         read_only_fields = ['id', 'usage_count']
 

@@ -25,6 +25,7 @@ class Tool(models.Model):
     is_active = models.BooleanField(default=True)
     is_premium = models.BooleanField(default=False)
     is_implemented = models.BooleanField(default=True, help_text="Whether the tool has been implemented")
+    external_url = models.URLField(max_length=500, blank=True, null=True, help_text="External URL for third-party tools")
     
     # Configuration
     config = models.JSONField(default=dict, blank=True)

@@ -11,7 +11,19 @@ import {
   MagnifyingGlassIcon,
   LockClosedIcon,
   VideoCameraIcon,
-  CalendarIcon
+  CalendarIcon,
+  BookOpenIcon,
+  DocumentIcon,
+  RectangleStackIcon,
+  CubeIcon,
+  ListBulletIcon,
+  ShieldCheckIcon,
+  ClipboardDocumentListIcon,
+  KeyIcon,
+  HashtagIcon,
+  DocumentDuplicateIcon,
+  CheckCircleIcon,
+  FaceSmileIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 
@@ -25,6 +37,7 @@ interface Tool {
   is_premium: boolean;
   is_implemented: boolean;
   usage_count: number;
+  external_url?: string;
 }
 
 interface ToolCardProps {
@@ -42,6 +55,24 @@ const iconMap: { [key: string]: React.ComponentType<any> } = {
   'magnifying-glass': MagnifyingGlassIcon,
   'video-camera': VideoCameraIcon,
   'calendar': CalendarIcon,
+  // Map icon names from backend (CamelCase)
+  'BookOpenIcon': BookOpenIcon,
+  'DocumentIcon': DocumentIcon,
+  'RectangleStackIcon': RectangleStackIcon,
+  'CubeIcon': CubeIcon,
+  'ListBulletIcon': ListBulletIcon,
+  'ShieldCheckIcon': ShieldCheckIcon,
+  'ClipboardDocumentListIcon': ClipboardDocumentListIcon,
+  'KeyIcon': KeyIcon,
+  'HashtagIcon': HashtagIcon,
+  'DocumentDuplicateIcon': DocumentDuplicateIcon,
+  'CheckCircleIcon': CheckCircleIcon,
+  'FaceSmileIcon': FaceSmileIcon,
+  'DocumentTextIcon': DocumentTextIcon,
+  'AcademicCapIcon': AcademicCapIcon,
+  'SparklesIcon': SparklesIcon,
+  'LanguageIcon': LanguageIcon,
+  'MagnifyingGlassIcon': MagnifyingGlassIcon,
 };
 
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
@@ -93,12 +124,23 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
             Coming Soon
           </button>
         ) : canUseTool ? (
-          <Link
-            to={`/tools/${tool.slug}`}
-            className="btn btn-primary w-full text-center"
-          >
-            Use Tool
-          </Link>
+          tool.external_url ? (
+            <a
+              href={tool.external_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-primary w-full text-center"
+            >
+              Use Tool
+            </a>
+          ) : (
+            <Link
+              to={`/tools/${tool.slug}`}
+              className="btn btn-primary w-full text-center"
+            >
+              Use Tool
+            </Link>
+          )
         ) : (
           <div className="relative">
             <button

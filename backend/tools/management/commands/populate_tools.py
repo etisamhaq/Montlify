@@ -154,6 +154,35 @@ class Command(BaseCommand):
                     'depth_levels': ['quick', 'standard', 'deep'],
                     'export_formats': ['pdf', 'docx', 'md', 'html']
                 }
+            },
+            {
+                'name': 'Prepza',
+                'slug': 'prepza',
+                'description': 'Data preprocessing tool for ML models. Prepare and transform your data for machine learning applications with ease.',
+                'category': 'utility',
+                'icon': 'CubeTransparentIcon',
+                'is_premium': True,
+                'is_implemented': True,
+                'external_url': 'https://prepza.onrender.com/',
+                'config': {
+                    'external_tool': True,
+                    'features': ['data_cleaning', 'transformation', 'normalization']
+                }
+            },
+            {
+                'name': 'Logiforge',
+                'slug': 'logiforge',
+                'description': 'Educational tool for learning Data Structures and Algorithms (DSA) visually. Master Linked Lists, Trees, Heaps, Hashing, and Discrete Math concepts with interactive visualizations and quizzes.',
+                'category': 'education',
+                'icon': 'CubeIcon',
+                'is_premium': True,
+                'is_implemented': True,
+                'external_url': 'https://logiforge-frontend.onrender.com/',
+                'config': {
+                    'external_tool': False,
+                    'topics': ['linked_list', 'trees', 'heap', 'hashing', 'discrete_math'],
+                    'features': ['visualization', 'quiz', 'step_by_step']
+                }
             }
         ]
 
