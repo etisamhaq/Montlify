@@ -1,0 +1,135 @@
+services:
+  # PostgreSQL Database
+  - type: pserv
+    name: montlify-postgres
+    plan: standard
+    ipAddress: 10.0.0.2
+    env: postgresql
+
+  # Redis Cache
+  - type: redis
+    name: montlify-redis
+    plan: standard
+    ipAddress: 10.0.0.3
+    maxmemoryPolicy: allkeys-lru
+
+  # Backend API Service
+  - type: web
+    name: montlify-backend
+    plan: standard
+    runtime: python-3.11
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && python manage.py migrate && python manage.py collectstatic --noinput && gunicorn core.wsgi:application --bind 0.0.0.0:$PORT
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        sync: false
+      - key: ALLOWED_HOSTS
+        value: yourdomain.com,www.yourdomain.com,montlify-backend.onrender.com
+      - key: DATABASE_URL
+        fromService:
+          name: montlify-postgres
+          type: pserv
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: GROQ_API_KEY
+        sync: false
+      - key: POLAR_ACCESS_TOKEN
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://yourdomain.com,https://www.yourdomain.com,https://montlify-frontend.onrender.com
+    healthCheckPath: /api/health/
+    disk:
+      name: montlify-backend-disk
+      mountPath: /app/storage
+      sizeGB: 1
+
+  # Frontend Web Service
+  - type: web
+    name: montlify-frontend
+    plan: standard
+    runtime: node
+    buildCommand: cd frontend && npm install && npm run build
+    startCommand: cd frontend && npm run preview -- --host
+    publishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://yourdomain.com/api
+      - key: NODE_ENV
+        value: production
+    healthCheckPath: /
+
+  # Celery Worker Service
+  - type: web
+    name: montlify-celery
+    plan: standard
+    runtime: python-3.11
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && celery -A core worker -l info
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromService:
+          name: montlify-postgres
+          type: pserv
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: GROQ_API_KEY
+        sync: false
+      - key: SENDGRID_API_KEY
+        sync: false
+
+  # Celery Beat Service (Scheduler)
+  - type: web
+    name: montlify-celery-beat
+    plan: standard
+    runtime: python-3.11
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && celery -A core beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    envVars:
+      - key: DEBUG
+        value: "false"
+      - key: DATABASE_URL
+        fromService:
+          name: montlify-postgres
+          type: pserv
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: montlify-redis
+          type: redis
+          property: connectionString
