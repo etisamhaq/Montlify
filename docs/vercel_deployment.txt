@@ -1,0 +1,119 @@
+📋 STEP-BY-STEP DEPLOYMENT GUIDE
+
+  Step 1: Deploy Backend First (Railway Recommended)
+
+  1. Create Railway Account at https://railway.app
+  2. Deploy Backend:
+  # Install Railway CLI
+  npm install -g @railway/cli
+
+  # Login
+  railway login
+
+  # In backend directory
+  cd backend
+  railway init
+  railway up
+  3. Add Services in Railway Dashboard:
+    - Click "+ New" → PostgreSQL
+    - Click "+ New" → Redis
+  4. Set Environment Variables in Railway:
+  SECRET_KEY=your-secret-key-here
+  DEBUG=False
+  ALLOWED_HOSTS=your-backend.railway.app
+
+  # Database (auto-configured by Railway)
+  DATABASE_URL=postgresql://...
+
+  # Redis (auto-configured by Railway)
+  REDIS_URL=redis://...
+
+  # Email
+  SENDGRID_API_KEY=your-sendgrid-key
+  EMAIL_HOST=smtp.sendgrid.net
+  EMAIL_HOST_USER=apikey
+  DEFAULT_FROM_EMAIL=noreply@montlify.com
+
+  # API Keys
+  GROQ_API_KEY=your-groq-key
+  POLAR_ACCESS_TOKEN=your-polar-token
+
+  # Django
+  DJANGO_SETTINGS_MODULE=core.settings_production
+  5. Get your backend URL (e.g., https://montlify-backend.railway.app)
+
+  ---
+  Step 2: Deploy Frontend to Vercel
+
+  1. Update Frontend Environment:
+  # Update .env.production with your backend URL
+  REACT_APP_API_URL=https://montlify-backend.railway.app/api
+  2. Deploy to Vercel:
+  # In frontend directory
+  cd frontend
+  npx vercel --prod
+  3. Or via GitHub:
+    - Push to GitHub
+    - Import in Vercel Dashboard
+    - Set root directory to frontend
+    - Add environment variable: REACT_APP_API_URL
+
+  ---
+  Step 3: Post-Deployment Configuration
+
+  1. Update CORS in Backend:
+    - Add your Vercel frontend URL to CORS_ALLOWED_ORIGINS
+    - Redeploy backend
+  2. Create Django Superuser:
+  railway run python manage.py createsuperuser
+  3. Run Migrations:
+  railway run python manage.py migrate
+
+  ---
+  Step 4: Verify Deployment
+
+  1. Check frontend: https://your-app.vercel.app
+  2. Check backend API: https://your-backend.railway.app/api/
+  3. Test registration/login
+  4. Monitor logs in both platforms
+
+● Update Todos
+  ⎿  ☒ Prepare frontend for Vercel deployment
+     ☒ Prepare backend for deployment (Vercel or alternative)
+     ☒ Set up environment variables in Vercel
+     ☒ Configure build settings and deploy
+
+● 🚀 Quick Deployment Commands
+
+  Backend (Railway):
+
+  cd backend
+  railway login
+  railway init
+  railway up
+  # Add PostgreSQL and Redis in dashboard
+  # Set environment variables
+
+  Frontend (Vercel):
+
+  cd frontend
+  # Update .env.production with backend URL
+  npx vercel --prod
+  # Follow prompts
+
+  📝 Important Notes:
+
+  1. Backend URL: After deploying backend, update REACT_APP_API_URL in Vercel
+  2. CORS: Update CORS_ALLOWED_ORIGINS in backend with your Vercel URL
+  3. SSL: Both platforms provide free SSL certificates
+  4. Monitoring: Use Railway and Vercel dashboards for logs
+  5. Scaling: Both platforms auto-scale based on usage
+
+  Your application is now ready for deployment! The configurations support:
+  - ✅ Production-ready settings
+  - ✅ PostgreSQL database
+  - ✅ Redis for caching/Celery
+  - ✅ Static file serving
+  - ✅ CORS configuration
+  - ✅ Security headers
+  - ✅ Error tracking with Sentry

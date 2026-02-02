@@ -1,0 +1,63 @@
+[Unit]
+Description=AI Writing Platform Backend Service
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/ai-writing-platform/backend
+Environment="PATH=/home/ubuntu/ai-writing-platform/backend/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="DJANGO_SETTINGS_MODULE=core.settings"
+EnvironmentFile=/home/ubuntu/ai-writing-platform/.env
+
+# Create virtual environment if it doesn't exist
+ExecStartPre=/bin/bash -c 'if [ ! -d "/home/ubuntu/ai-writing-platform/backend/venv" ]; then python3.11 -m venv /home/ubuntu/ai-writing-platform/backend/venv; fi'
+
+# Install/update dependencies
+ExecStartPre=/home/ubuntu/ai-writing-platform/backend/venv/bin/pip install -r /home/ubuntu/ai-writing-platform/backend/requirements.txt
+
+# Run migrations
+ExecStartPre=/home/ubuntu/ai-writing-platform/backend/venv/bin/python manage.py migrate --noinput
+
+# Collect static files
+ExecStartPre=/home/ubuntu/ai-writing-platform/backend/venv/bin/python manage.py collectstatic --noinput
+
+# Start Gunicorn
+ExecStart=/home/ubuntu/ai-writing-platform/backend/venv/bin/gunicorn \
+    --workers 3 \
+    --worker-class sync \
+    --worker-connections 1000 \
+    --max-requests 1000 \
+    --max-requests-jitter 50 \
+    --timeout 30 \
+    --bind 0.0.0.0:8000 \
+    --error-logfile /var/log/ai-writing/gunicorn-error.log \
+    --access-logfile /var/log/ai-writing/gunicorn-access.log \
+    --log-level info \
+    --capture-output \
+    core.wsgi:application
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Process management
+KillMode=mixed
+KillSignal=SIGTERM
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Security settings
+PrivateTmp=true
+NoNewPrivileges=true
+
+# Logging
+StandardOutput=append:/var/log/ai-writing/backend.log
+StandardError=append:/var/log/ai-writing/backend-error.log
+
+[Install]
+WantedBy=multi-user.target

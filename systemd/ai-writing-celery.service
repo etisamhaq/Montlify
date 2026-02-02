@@ -1,0 +1,47 @@
+[Unit]
+Description=AI Writing Platform Celery Worker Service
+After=network.target redis.service ai-writing-backend.service
+Wants=redis.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/ai-writing-platform/backend
+Environment="PATH=/home/ubuntu/ai-writing-platform/backend/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="DJANGO_SETTINGS_MODULE=core.settings"
+EnvironmentFile=/home/ubuntu/ai-writing-platform/.env
+
+# Start Celery Worker
+ExecStart=/home/ubuntu/ai-writing-platform/backend/venv/bin/celery \
+    -A core worker \
+    --loglevel=info \
+    --concurrency=4 \
+    --max-tasks-per-child=1000 \
+    --time-limit=300 \
+    --soft-time-limit=240 \
+    --logfile=/var/log/ai-writing/celery-worker.log
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Process management
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Security settings
+PrivateTmp=true
+NoNewPrivileges=true
+
+# Logging
+StandardOutput=append:/var/log/ai-writing/celery.log
+StandardError=append:/var/log/ai-writing/celery-error.log
+
+[Install]
+WantedBy=multi-user.target

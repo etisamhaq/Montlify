@@ -1,0 +1,44 @@
+[Unit]
+Description=AI Writing Platform Celery Beat Scheduler Service
+After=network.target redis.service ai-writing-backend.service
+Wants=redis.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/ai-writing-platform/backend
+Environment="PATH=/home/ubuntu/ai-writing-platform/backend/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="DJANGO_SETTINGS_MODULE=core.settings"
+EnvironmentFile=/home/ubuntu/ai-writing-platform/.env
+
+# Start Celery Beat Scheduler
+ExecStart=/home/ubuntu/ai-writing-platform/backend/venv/bin/celery \
+    -A core beat \
+    --loglevel=info \
+    --scheduler django_celery_beat.schedulers:DatabaseScheduler \
+    --logfile=/var/log/ai-writing/celery-beat.log
+
+# Restart policy
+Restart=always
+RestartSec=10
+
+# Process management
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Security settings
+PrivateTmp=true
+NoNewPrivileges=true
+
+# Logging
+StandardOutput=append:/var/log/ai-writing/celery-beat.log
+StandardError=append:/var/log/ai-writing/celery-beat-error.log
+
+[Install]
+WantedBy=multi-user.target
