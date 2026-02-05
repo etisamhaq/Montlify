@@ -33,7 +33,7 @@ class ToolListView(generics.ListAPIView):
     """List all available tools"""
     serializer_class = ToolSerializer
     permission_classes = [permissions.AllowAny]
-    
+
     def get_queryset(self):
         queryset = Tool.objects.filter(is_active=True)
         category = self.request.query_params.get('category')
@@ -47,7 +47,7 @@ class ToolDetailView(generics.RetrieveAPIView):
     serializer_class = ToolSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = 'slug'
-    
+
     def get_queryset(self):
         return Tool.objects.filter(is_active=True)
 
@@ -56,15 +56,15 @@ class BaseToolView(APIView):
     """Base view for AI tool endpoints"""
     permission_classes = [permissions.AllowAny]  # Temporarily allow anonymous for testing
     tool_slug = None
-    
+
     def get_tool(self):
         return get_object_or_404(Tool, slug=self.tool_slug, is_active=True)
-    
+
     def handle_ai_error(self, error, tool_name):
         """Standardized error handling for AI service errors"""
         error_message = str(error)
         logger.error(f"{tool_name} error: {error}")
-        
+
         # Provide specific error messages for common issues
         if "GROQ API key is not configured" in error_message:
             return Response(
@@ -86,16 +86,16 @@ class BaseToolView(APIView):
                 {'error': error_message},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE
             )
-        
+
         return Response(
             {'error': f'Failed to process {tool_name}. Please try again later.'},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
-    
+
     def check_permissions(self, request):
         super().check_permissions(request)
         tool = self.get_tool()
-        
+
         # Check if tool is premium and user has access
         # Temporarily disabled - all tools are free for now
         # if tool.is_premium and (not request.user.is_authenticated or not request.user.is_pro):
@@ -103,13 +103,13 @@ class BaseToolView(APIView):
         #         request,
         #         message="This tool requires a Pro subscription"
         #     )
-    
+
     def create_usage_record(self, user, tool, input_data, output_data, processing_time, error_message=""):
         """Create a usage record and update user quota"""
         if not user.is_authenticated:
             # For anonymous users, skip usage tracking
             return None
-            
+
         usage = ToolUsage.objects.create(
             user=user,
             tool=tool,
@@ -119,25 +119,25 @@ class BaseToolView(APIView):
             error_message=error_message,
             tokens_used=len(str(input_data)) + len(str(output_data or ""))  # Simple estimation
         )
-        
+
         # Update user usage
         user.increment_usage()
         tool.increment_usage()
-        
+
         return usage
 
 
 class ParaphraseView(BaseToolView):
     """Paraphrase text with different modes"""
     tool_slug = 'paraphrase'
-    
+
     def post(self, request):
         serializer = ParaphraseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.paraphrase(
@@ -145,7 +145,7 @@ class ParaphraseView(BaseToolView):
                 mode=serializer.validated_data['mode']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -153,13 +153,13 @@ class ParaphraseView(BaseToolView):
                 output_data={'paraphrased_text': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             processing_time = time.time() - start_time
             self.create_usage_record(
@@ -176,21 +176,21 @@ class ParaphraseView(BaseToolView):
 class GrammarCheckView(BaseToolView):
     """Check grammar and provide corrections"""
     tool_slug = 'grammar-check'
-    
+
     def post(self, request):
         serializer = GrammarCheckSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.check_grammar(
                 text=serializer.validated_data['text']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -198,13 +198,13 @@ class GrammarCheckView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "grammar check")
 
@@ -212,14 +212,14 @@ class GrammarCheckView(BaseToolView):
 class EssayGeneratorView(BaseToolView):
     """Generate essays on given topics"""
     tool_slug = 'essay-writer'
-    
+
     def post(self, request):
         serializer = EssayGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_essay(
@@ -228,7 +228,7 @@ class EssayGeneratorView(BaseToolView):
                 essay_type=serializer.validated_data['essay_type']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -236,13 +236,13 @@ class EssayGeneratorView(BaseToolView):
                 output_data={'essay': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Essay generation error: {e}")
             return Response(
@@ -254,14 +254,14 @@ class EssayGeneratorView(BaseToolView):
 class SummarizerView(BaseToolView):
     """Summarize text content"""
     tool_slug = 'summarizer'
-    
+
     def post(self, request):
         serializer = SummarizerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.summarize(
@@ -269,7 +269,7 @@ class SummarizerView(BaseToolView):
                 length=serializer.validated_data['length']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -277,13 +277,13 @@ class SummarizerView(BaseToolView):
                 output_data={'summary': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Summarization error: {e}")
             return Response(
@@ -296,13 +296,13 @@ class DocumentViewSet(ModelViewSet):
     """CRUD operations for user documents"""
     serializer_class = DocumentSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         return Document.objects.filter(user=self.request.user)
-    
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
-    
+
     @action(detail=True, methods=['post'])
     def create_version(self, request, pk=None):
         """Create a new version of a document"""
@@ -310,7 +310,7 @@ class DocumentViewSet(ModelViewSet):
         new_version = document.create_version()
         serializer = self.get_serializer(new_version)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-    
+
     @action(detail=False, methods=['get'])
     def public(self, request):
         """Get public documents"""
@@ -323,18 +323,18 @@ class TemplateViewSet(ModelViewSet):
     """CRUD operations for templates"""
     serializer_class = TemplateSerializer
     permission_classes = [permissions.IsAuthenticatedOrReadOnly]
-    
+
     def get_queryset(self):
         queryset = Template.objects.all()
         category = self.request.query_params.get('category')
         if category:
             queryset = queryset.filter(category=category)
         return queryset
-    
+
     def perform_create(self, serializer):
         if self.request.user.is_authenticated:
             serializer.save(created_by=self.request.user)
-    
+
     @action(detail=True, methods=['post'])
     def use(self, request, pk=None):
         """Use a template"""
@@ -347,14 +347,14 @@ class SavedResultViewSet(ModelViewSet):
     """CRUD operations for saved results"""
     serializer_class = SavedResultSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         queryset = SavedResult.objects.filter(user=self.request.user)
         is_favorite = self.request.query_params.get('is_favorite')
         if is_favorite:
             queryset = queryset.filter(is_favorite=True)
         return queryset
-    
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
@@ -363,7 +363,7 @@ class ToolUsageHistoryView(generics.ListAPIView):
     """Get user's tool usage history"""
     serializer_class = ToolUsageSerializer
     permission_classes = [permissions.IsAuthenticated]
-    
+
     def get_queryset(self):
         queryset = ToolUsage.objects.filter(user=self.request.user)
         tool_id = self.request.query_params.get('tool_id')
@@ -375,21 +375,21 @@ class ToolUsageHistoryView(generics.ListAPIView):
 # Additional tool views
 class PlagiarismCheckView(BaseToolView):
     tool_slug = 'plagiarism-check'
-    
+
     def post(self, request):
         serializer = PlagiarismCheckSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.check_plagiarism(
                 text=serializer.validated_data['text']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -397,13 +397,13 @@ class PlagiarismCheckView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Plagiarism check error: {e}")
             return Response(
@@ -414,14 +414,14 @@ class PlagiarismCheckView(BaseToolView):
 
 class WritingImproverView(BaseToolView):
     tool_slug = 'writing-improver'
-    
+
     def post(self, request):
         serializer = WritingImproverSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.improve_writing(
@@ -429,7 +429,7 @@ class WritingImproverView(BaseToolView):
                 focus=serializer.validated_data['focus']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -437,13 +437,13 @@ class WritingImproverView(BaseToolView):
                 output_data={'improved_text': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Writing improvement error: {e}")
             return Response(
@@ -454,14 +454,14 @@ class WritingImproverView(BaseToolView):
 
 class OutlineGeneratorView(BaseToolView):
     tool_slug = 'outline-generator'
-    
+
     def post(self, request):
         serializer = OutlineGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_outline(
@@ -469,7 +469,7 @@ class OutlineGeneratorView(BaseToolView):
                 outline_type=serializer.validated_data['outline_type']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -477,13 +477,13 @@ class OutlineGeneratorView(BaseToolView):
                 output_data={'outline': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Outline generation error: {e}")
             return Response(
@@ -494,14 +494,14 @@ class OutlineGeneratorView(BaseToolView):
 
 class TranslationView(BaseToolView):
     tool_slug = 'translator'
-    
+
     def post(self, request):
         serializer = TranslationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.translate(
@@ -509,7 +509,7 @@ class TranslationView(BaseToolView):
                 target_language=serializer.validated_data['target_language']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -517,13 +517,13 @@ class TranslationView(BaseToolView):
                 output_data={'translated_text': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Translation error: {e}")
             return Response(
@@ -534,14 +534,14 @@ class TranslationView(BaseToolView):
 
 class TitleGeneratorView(BaseToolView):
     tool_slug = 'title-generator'
-    
+
     def post(self, request):
         serializer = TitleGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_title(
@@ -549,7 +549,7 @@ class TitleGeneratorView(BaseToolView):
                 style=serializer.validated_data['style']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -557,13 +557,13 @@ class TitleGeneratorView(BaseToolView):
                 output_data={'titles': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Title generation error: {e}")
             return Response(
@@ -574,21 +574,21 @@ class TitleGeneratorView(BaseToolView):
 
 class ToneAnalyzerView(BaseToolView):
     tool_slug = 'tone-analyzer'
-    
+
     def post(self, request):
         serializer = ToneAnalyzerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.analyze_tone(
                 text=serializer.validated_data['text']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -596,13 +596,13 @@ class ToneAnalyzerView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Tone analysis error: {e}")
             return Response(
@@ -613,14 +613,14 @@ class ToneAnalyzerView(BaseToolView):
 
 class CitationGeneratorView(BaseToolView):
     tool_slug = 'citation-generator'
-    
+
     def post(self, request):
         serializer = CitationGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_citation(
@@ -628,7 +628,7 @@ class CitationGeneratorView(BaseToolView):
                 style=serializer.validated_data['style']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -636,13 +636,13 @@ class CitationGeneratorView(BaseToolView):
                 output_data={'citation': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Citation generation error: {e}")
             return Response(
@@ -653,14 +653,14 @@ class CitationGeneratorView(BaseToolView):
 
 class FlashcardGeneratorView(BaseToolView):
     tool_slug = 'flashcard-creator'
-    
+
     def post(self, request):
         serializer = FlashcardGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.create_flashcards(
@@ -668,7 +668,7 @@ class FlashcardGeneratorView(BaseToolView):
                 num_cards=serializer.validated_data.get('num_cards', 10)
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -676,13 +676,13 @@ class FlashcardGeneratorView(BaseToolView):
                 output_data={'flashcards': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Flashcard generation error: {e}")
             return Response(
@@ -693,14 +693,14 @@ class FlashcardGeneratorView(BaseToolView):
 
 class QuizGeneratorView(BaseToolView):
     tool_slug = 'quiz-generator'
-    
+
     def post(self, request):
         serializer = QuizGeneratorSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_quiz(
@@ -708,7 +708,7 @@ class QuizGeneratorView(BaseToolView):
                 num_questions=serializer.validated_data.get('num_questions', 5)
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -716,13 +716,13 @@ class QuizGeneratorView(BaseToolView):
                 output_data={'quiz': result},
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Quiz generation error: {e}")
             return Response(
@@ -734,32 +734,32 @@ class QuizGeneratorView(BaseToolView):
 class QuizEvaluationView(BaseToolView):
     """Evaluate quiz answers"""
     tool_slug = 'quiz-generator'
-    
+
     def post(self, request):
         # Validate input
         questions = request.data.get('questions', [])
         user_answers = request.data.get('user_answers', [])
-        
+
         if not questions or not isinstance(questions, list):
             return Response(
                 {'error': 'Invalid questions format'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         if not isinstance(user_answers, list):
             return Response(
                 {'error': 'Invalid answers format'},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.evaluate_quiz(questions, user_answers)
             processing_time = time.time() - start_time
-            
+
             # Record usage
             usage = self.create_usage_record(
                 user=request.user,
@@ -768,13 +768,13 @@ class QuizEvaluationView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Quiz evaluation error: {e}")
             return Response(
@@ -786,13 +786,13 @@ class QuizEvaluationView(BaseToolView):
 class ResearchAssistantView(BaseToolView):
     """Smart Research Assistant tool"""
     tool_slug = 'research-assistant'
-    
+
     def post(self, request):
         serializer = StartResearchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
-        
+
         # Create research project
         project = ResearchProject.objects.create(
             user=request.user,
@@ -804,10 +804,10 @@ class ResearchAssistantView(BaseToolView):
             include_news=serializer.validated_data.get('include_news', True),
             include_web=serializer.validated_data.get('include_web', True),
         )
-        
+
         # Start research asynchronously
         conduct_research_task.delay(project.id)
-        
+
         # Track usage
         usage = self.create_usage_record(
             user=request.user,
@@ -816,7 +816,7 @@ class ResearchAssistantView(BaseToolView):
             output_data={'project_id': str(project.id)},
             processing_time=0  # Async processing
         )
-        
+
         return Response({
             'project_id': str(project.id),
             'status': 'processing',
@@ -828,14 +828,14 @@ class ResearchAssistantView(BaseToolView):
 class MetaDescriptionGeneratorView(BaseToolView):
     """Generate SEO-optimized meta descriptions"""
     tool_slug = 'meta-description-generator'
-    
+
     def post(self, request):
         serializer = MetaDescriptionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
         try:
             result = ai_service.generate_meta_description(
@@ -845,7 +845,7 @@ class MetaDescriptionGeneratorView(BaseToolView):
                 target_length=serializer.validated_data['target_length']
             )
             processing_time = time.time() - start_time
-            
+
             usage = self.create_usage_record(
                 user=request.user,
                 tool=tool,
@@ -853,13 +853,13 @@ class MetaDescriptionGeneratorView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             return Response({
                 'result': result,
                 'usage_id': usage.id if usage else None,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             logger.error(f"Meta description generation error: {e}")
             return Response(
@@ -875,32 +875,32 @@ class MetaDescriptionGeneratorView(BaseToolView):
 class ContentCalendarView(BaseToolView):
     """Generate 30-day social media content calendar"""
     tool_slug = 'content-calendar'
-    
+
     def post(self, request):
         from rest_framework import serializers
-        
+
         # Define serializer inline for simplicity
         class ContentCalendarSerializer(serializers.Serializer):
             business_description = serializers.CharField(
                 required=True,
                 help_text="One-line description of your business"
             )
-        
+
         serializer = ContentCalendarSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
         start_time = time.time()
-        
+
         try:
             business_description = serializer.validated_data['business_description']
-            
+
             # Generate content calendar using AI
             result = ai_service.generate_content_calendar(business_description)
-            
+
             processing_time = time.time() - start_time
-            
+
             # Create usage record if user is authenticated
             if request.user.is_authenticated:
                 self.create_usage_record(
@@ -910,12 +910,12 @@ class ContentCalendarView(BaseToolView):
                     output_data=result,
                     processing_time=processing_time
                 )
-            
+
             return Response({
                 'result': result,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "Content Calendar Generation")
 
@@ -923,10 +923,10 @@ class ContentCalendarView(BaseToolView):
 class CourseOutlineCreatorView(BaseToolView):
     """Generate comprehensive course outlines"""
     tool_slug = 'course-outline-creator'
-    
+
     def post(self, request):
         from rest_framework import serializers
-        
+
         # Define serializer for course outline input
         class CourseOutlineSerializer(serializers.Serializer):
             topic = serializers.CharField(
@@ -961,14 +961,14 @@ class CourseOutlineCreatorView(BaseToolView):
                 allow_blank=True,
                 help_text="Course prerequisites (optional)"
             )
-        
+
         serializer = CourseOutlineSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
         start_time = time.time()
-        
+
         try:
             # Generate course outline using AI
             result = ai_service.generate_course_outline(
@@ -980,9 +980,9 @@ class CourseOutlineCreatorView(BaseToolView):
                 learning_goals=serializer.validated_data.get('learning_goals', ''),
                 prerequisites=serializer.validated_data.get('prerequisites', '')
             )
-            
+
             processing_time = time.time() - start_time
-            
+
             # Create usage record if user is authenticated
             if request.user.is_authenticated:
                 self.create_usage_record(
@@ -992,12 +992,12 @@ class CourseOutlineCreatorView(BaseToolView):
                     output_data=result,
                     processing_time=processing_time
                 )
-            
+
             return Response({
                 'result': result,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "Course Outline Generation")
 
@@ -1005,27 +1005,27 @@ class CourseOutlineCreatorView(BaseToolView):
 class VisiSenseAnalyzeView(BaseToolView):
     """Analyze screen content with OCR and AI"""
     tool_slug = 'visisense-ai'
-    
+
     def post(self, request):
         from .serializers import VisiSenseUploadSerializer
-        
+
         serializer = VisiSenseUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         tool = self.get_tool()
         ai_service = AIService()
-        
+
         start_time = time.time()
-        
+
         try:
             result = ai_service.analyze_screen_content(
                 image_data=serializer.validated_data['image'],
                 question=serializer.validated_data.get('question'),
                 context=serializer.validated_data.get('context')
             )
-            
+
             processing_time = time.time() - start_time
-            
+
             # Create usage record if user is authenticated
             if request.user.is_authenticated:
                 self.create_usage_record(
@@ -1035,12 +1035,12 @@ class VisiSenseAnalyzeView(BaseToolView):
                     output_data=result,
                     processing_time=processing_time
                 )
-            
+
             return Response({
                 'result': result,
                 'processing_time': processing_time
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Analysis")
 
@@ -1048,29 +1048,29 @@ class VisiSenseAnalyzeView(BaseToolView):
 class VisiSenseQuestionView(BaseToolView):
     """Answer questions about previously extracted screen content"""
     tool_slug = 'visisense-ai'
-    
+
     def post(self, request):
         from .serializers import VisiSenseQuestionSerializer
-        
+
         serializer = VisiSenseQuestionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         ai_service = AIService()
-        
+
         try:
             response = ai_service.answer_screen_question(
                 extracted_text=serializer.validated_data['extracted_text'],
                 question=serializer.validated_data['question'],
                 chat_history=serializer.validated_data.get('chat_history', [])
             )
-            
+
             return Response({
                 'result': {
                     'answer': response,
                     'question': serializer.validated_data['question']
                 }
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Q&A")
 
@@ -1078,21 +1078,21 @@ class VisiSenseQuestionView(BaseToolView):
 class VisiSenseTranslateView(BaseToolView):
     """Translate extracted screen text"""
     tool_slug = 'visisense-ai'
-    
+
     def post(self, request):
         from .serializers import VisiSenseTranslateSerializer
-        
+
         serializer = VisiSenseTranslateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         ai_service = AIService()
-        
+
         try:
             translation = ai_service.translate_screen_text(
                 text=serializer.validated_data['text'],
                 target_language=serializer.validated_data['target_language']
             )
-            
+
             return Response({
                 'result': {
                     'original_text': serializer.validated_data['text'],
@@ -1100,7 +1100,7 @@ class VisiSenseTranslateView(BaseToolView):
                     'target_language': serializer.validated_data['target_language']
                 }
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Translation")
 
@@ -1108,25 +1108,25 @@ class VisiSenseTranslateView(BaseToolView):
 class VisiSenseExtractView(BaseToolView):
     """Extract specific information from screen text"""
     tool_slug = 'visisense-ai'
-    
+
     def post(self, request):
         from .serializers import VisiSenseExtractSerializer
-        
+
         serializer = VisiSenseExtractSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         ai_service = AIService()
-        
+
         try:
             extracted_info = ai_service.extract_key_information(
                 text=serializer.validated_data['text'],
                 info_type=serializer.validated_data['info_type']
             )
-            
+
             return Response({
                 'result': extracted_info
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Extraction")
 
@@ -1134,28 +1134,28 @@ class VisiSenseExtractView(BaseToolView):
 class VisiSenseSummaryView(BaseToolView):
     """Generate summaries of screen content"""
     tool_slug = 'visisense-ai'
-    
+
     def post(self, request):
         from .serializers import VisiSenseSummarySerializer
-        
+
         serializer = VisiSenseSummarySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         ai_service = AIService()
-        
+
         try:
             summary = ai_service.generate_screen_summary(
                 text=serializer.validated_data['text'],
                 summary_type=serializer.validated_data['summary_type']
             )
-            
+
             return Response({
                 'result': {
                     'summary': summary,
                     'summary_type': serializer.validated_data['summary_type']
                 }
             })
-            
+
         except Exception as e:
             return self.handle_ai_error(e, "VisiSense Summary")
 
@@ -1164,28 +1164,28 @@ class VisiSenseSummaryView(BaseToolView):
 class VideoInfoView(BaseToolView):
     """Get video information without downloading"""
     tool_slug = 'video-downloader'
-    
+
     def post(self, request):
         from .video_download_serializers import VideoInfoRequestSerializer, VideoInfoResponseSerializer
         from .video_download_service import VideoDownloadService
-        
+
         serializer = VideoInfoRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
         try:
             service = VideoDownloadService()
             info = service.get_video_info(serializer.validated_data['url'])
-            
+
             if 'error' in info:
                 return Response({
                     'success': False,
                     'error': info['error']
                 }, status=status.HTTP_400_BAD_REQUEST)
-            
+
             response_serializer = VideoInfoResponseSerializer(info)
             return Response(response_serializer.data)
-            
+
         except Exception as e:
             logger.error(f"Video info error: {e}")
             return Response({
@@ -1197,37 +1197,37 @@ class VideoInfoView(BaseToolView):
 class VideoDownloadView(BaseToolView):
     """Download video from YouTube or Instagram"""
     tool_slug = 'video-downloader'
-    
+
     def post(self, request):
         from .video_download_serializers import VideoDownloadRequestSerializer, VideoDownloadResponseSerializer
         from .video_download_service import VideoDownloadService
         from django.http import FileResponse
         import mimetypes
         import time
-        
+
         serializer = VideoDownloadRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
         tool = self.get_tool()
         start_time = time.time()
-        
+
         try:
             service = VideoDownloadService()
-            
+
             # Download the video
             result = service.download_video(
                 url=serializer.validated_data['url'],
                 quality=serializer.validated_data.get('quality', 'best'),
                 format=serializer.validated_data.get('format', 'mp4')
             )
-            
+
             if not result.get('success'):
                 return Response({
                     'success': False,
                     'error': result.get('error', 'Download failed')
                 }, status=status.HTTP_400_BAD_REQUEST)
-            
+
             # Track usage
             processing_time = time.time() - start_time
             usage = self.create_usage_record(
@@ -1237,11 +1237,11 @@ class VideoDownloadView(BaseToolView):
                 output_data=result,
                 processing_time=processing_time
             )
-            
+
             # Prepare download URL
             file_id = result['file_id']
             download_url = f"/api/tools/video-download/file/{file_id}/"
-            
+
             response_data = {
                 'success': True,
                 'file_id': file_id,
@@ -1253,10 +1253,10 @@ class VideoDownloadView(BaseToolView):
                 'quality': result['quality'],
                 'download_url': download_url
             }
-            
+
             response_serializer = VideoDownloadResponseSerializer(response_data)
             return Response(response_serializer.data)
-            
+
         except Exception as e:
             processing_time = time.time() - start_time
             self.create_usage_record(
@@ -1277,24 +1277,24 @@ class VideoDownloadView(BaseToolView):
 class VideoEmbedView(BaseToolView):
     """Get video embed code instead of downloading"""
     tool_slug = 'video-downloader'
-    
+
     def post(self, request):
         from .video_download_serializers import VideoInfoRequestSerializer
         from .video_embed_service import VideoEmbedService
-        
+
         serializer = VideoInfoRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
         try:
             service = VideoEmbedService()
             result = service.get_embed_info(serializer.validated_data['url'])
-            
+
             if result.get('success'):
                 return Response(result)
             else:
                 return Response(result, status=status.HTTP_400_BAD_REQUEST)
-                
+
         except Exception as e:
             logger.error(f"Video embed error: {e}")
             return Response({
@@ -1306,24 +1306,24 @@ class VideoEmbedView(BaseToolView):
 class VideoFileDownloadView(APIView):
     """Serve downloaded video file"""
     permission_classes = [permissions.AllowAny]  # Allow download without auth for simplicity
-    
+
     def get(self, request, file_id):
         from .video_download_service import VideoDownloadService
         from django.http import FileResponse, Http404
         import mimetypes
-        
+
         try:
             service = VideoDownloadService()
             file_path = service.get_download_path(file_id)
-            
+
             if not file_path or not file_path.exists():
                 raise Http404("File not found")
-            
+
             # Determine content type
             content_type, _ = mimetypes.guess_type(str(file_path))
             if not content_type:
                 content_type = 'application/octet-stream'
-            
+
             # Create file response
             response = FileResponse(
                 open(file_path, 'rb'),
@@ -1331,12 +1331,12 @@ class VideoFileDownloadView(APIView):
                 as_attachment=True,
                 filename=file_path.name
             )
-            
+
             # Clean up old files
             service.clean_old_files(max_age_hours=1)
-            
+
             return response
-            
+
         except Http404:
             raise
         except Exception as e:
@@ -1350,15 +1350,19 @@ class VideoFileDownloadView(APIView):
 class VideoChatView(BaseToolView):
     """Chat with video content using AI"""
     tool_slug = 'video-chat'
-    
+
     def post(self, request):
         from .serializers import VideoChatSerializer
         from .video_chat_service import VideoChatService
-        
+        import time
+
         serializer = VideoChatSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        tool = self.get_tool()
+        start_time = time.time()
+
         try:
             service = VideoChatService()
             result = service.chat_about_video(
@@ -1366,22 +1370,33 @@ class VideoChatView(BaseToolView):
                 question=serializer.validated_data['question'],
                 context=serializer.validated_data.get('context')
             )
-            
+
+            processing_time = time.time() - start_time
+
             if result.get('success'):
-                # Track usage
-                self.create_usage_record(request.user if request.user.is_authenticated else None)
-                
-                return Response({
+                response_data = {
                     'success': True,
                     'answer': result['answer'],
                     'video_info': result.get('video_info', {}),
                     'has_transcript': result.get('has_transcript', False)
-                })
+                }
+
+                # Track usage (only for authenticated users)
+                if request.user.is_authenticated:
+                    self.create_usage_record(
+                        user=request.user,
+                        tool=tool,
+                        input_data=serializer.validated_data,
+                        output_data=response_data,
+                        processing_time=processing_time
+                    )
+
+                return Response(response_data)
             else:
                 return Response({
                     'error': result.get('error', 'Failed to process video chat')
                 }, status=status.HTTP_400_BAD_REQUEST)
-                
+
         except Exception as e:
             logger.error(f"Video chat error: {e}")
             return Response({
@@ -1392,28 +1407,31 @@ class VideoChatView(BaseToolView):
 class VideoTranscriptView(BaseToolView):
     """Generate transcript from video"""
     tool_slug = 'video-chat'
-    
+
     def post(self, request):
         from .serializers import VideoTranscriptSerializer
         from .video_chat_service import VideoChatService
-        
+        import time
+
         serializer = VideoTranscriptSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        tool = self.get_tool()
+        start_time = time.time()
+
         try:
             service = VideoChatService()
             result = service.generate_transcript(
                 video_url=serializer.validated_data['url']
             )
-            
+
+            processing_time = time.time() - start_time
+
             if result.get('success'):
-                # Track usage
-                self.create_usage_record(request.user if request.user.is_authenticated else None)
-                
                 # Format based on requested format
                 format_type = serializer.validated_data.get('format', 'text')
-                
+
                 if format_type == 'segments':
                     response_data = {
                         'success': True,
@@ -1428,13 +1446,23 @@ class VideoTranscriptView(BaseToolView):
                         'word_count': result.get('word_count', 0),
                         'language': result.get('language', 'en')
                     }
-                
+
+                # Track usage (only for authenticated users)
+                if request.user.is_authenticated:
+                    self.create_usage_record(
+                        user=request.user,
+                        tool=tool,
+                        input_data=serializer.validated_data,
+                        output_data=response_data,
+                        processing_time=processing_time
+                    )
+
                 return Response(response_data)
             else:
                 return Response({
                     'error': result.get('error', 'Failed to generate transcript')
                 }, status=status.HTTP_400_BAD_REQUEST)
-                
+
         except Exception as e:
             logger.error(f"Video transcript error: {e}")
             return Response({
@@ -1445,37 +1473,52 @@ class VideoTranscriptView(BaseToolView):
 class VideoSummaryView(BaseToolView):
     """Generate summary of video content"""
     tool_slug = 'video-chat'
-    
+
     def post(self, request):
         from .serializers import VideoSummarySerializer
         from .video_chat_service import VideoChatService
-        
+        import time
+
         serializer = VideoSummarySerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        tool = self.get_tool()
+        start_time = time.time()
+
         try:
             service = VideoChatService()
             result = service.generate_summary(
                 video_url=serializer.validated_data['url'],
                 summary_type=serializer.validated_data.get('summary_type', 'brief')
             )
-            
+
+            processing_time = time.time() - start_time
+
             if result.get('success'):
-                # Track usage
-                self.create_usage_record(request.user if request.user.is_authenticated else None)
-                
-                return Response({
+                response_data = {
                     'success': True,
                     'summary': result['summary'],
                     'summary_type': result['summary_type'],
                     'word_count': result.get('word_count', 0)
-                })
+                }
+
+                # Track usage (only for authenticated users)
+                if request.user.is_authenticated:
+                    self.create_usage_record(
+                        user=request.user,
+                        tool=tool,
+                        input_data=serializer.validated_data,
+                        output_data=response_data,
+                        processing_time=processing_time
+                    )
+
+                return Response(response_data)
             else:
                 return Response({
                     'error': result.get('error', 'Failed to generate summary')
                 }, status=status.HTTP_400_BAD_REQUEST)
-                
+
         except Exception as e:
             logger.error(f"Video summary error: {e}")
             return Response({
@@ -1486,35 +1529,50 @@ class VideoSummaryView(BaseToolView):
 class VideoKeyMomentsView(BaseToolView):
     """Extract key moments from video"""
     tool_slug = 'video-chat'
-    
+
     def post(self, request):
         from .serializers import VideoKeyMomentsSerializer
         from .video_chat_service import VideoChatService
-        
+        import time
+
         serializer = VideoKeyMomentsSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
+        tool = self.get_tool()
+        start_time = time.time()
+
         try:
             service = VideoChatService()
             result = service.extract_key_moments(
                 video_url=serializer.validated_data['url']
             )
-            
+
+            processing_time = time.time() - start_time
+
             if result.get('success'):
-                # Track usage
-                self.create_usage_record(request.user if request.user.is_authenticated else None)
-                
-                return Response({
+                response_data = {
                     'success': True,
                     'key_moments': result.get('key_moments', result.get('segments', [])),
                     'total_segments': result.get('total_segments', 0)
-                })
+                }
+
+                # Track usage (only for authenticated users)
+                if request.user.is_authenticated:
+                    self.create_usage_record(
+                        user=request.user,
+                        tool=tool,
+                        input_data=serializer.validated_data,
+                        output_data=response_data,
+                        processing_time=processing_time
+                    )
+
+                return Response(response_data)
             else:
                 return Response({
                     'error': result.get('error', 'Failed to extract key moments')
                 }, status=status.HTTP_400_BAD_REQUEST)
-                
+
         except Exception as e:
             logger.error(f"Video key moments error: {e}")
             return Response({
@@ -1525,7 +1583,7 @@ class VideoKeyMomentsView(BaseToolView):
 class ImageComparisonView(BaseToolView):
     """Compare JPEG/PNG images for identical and similar matches"""
     tool_slug = 'image-comparison'
-    
+
     def post(self, request):
         from .image_comparison_serializers import ImageUploadSerializer, ImageComparisonResponseSerializer
         # Try to import full version, fallback to lite version
@@ -1535,51 +1593,51 @@ class ImageComparisonView(BaseToolView):
             from .image_comparison_service_lite import ImageComparisonServiceLite as ImageComparisonService
         import tempfile
         import os
-        
+
         serializer = ImageUploadSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
         tool = self.get_tool()
         start_time = time.time()
-        
+
         # Create temporary directories for storing uploaded images
         temp_dir = tempfile.mkdtemp()
         folder_a_dir = os.path.join(temp_dir, 'folder_a')
         folder_b_dir = os.path.join(temp_dir, 'folder_b')
         folder_c_dir = os.path.join(temp_dir, 'folder_c')
-        
+
         os.makedirs(folder_a_dir)
         os.makedirs(folder_b_dir)
         os.makedirs(folder_c_dir)
-        
+
         try:
             # Save uploaded images to temporary directories
             folder_a_paths = []
             folder_b_paths = []
             folder_c_paths = []
-            
+
             for idx, img in enumerate(serializer.validated_data['folder_a']):
                 path = os.path.join(folder_a_dir, f'a_{idx}_{img.name}')
                 with open(path, 'wb') as f:
                     for chunk in img.chunks():
                         f.write(chunk)
                 folder_a_paths.append(path)
-            
+
             for idx, img in enumerate(serializer.validated_data['folder_b']):
                 path = os.path.join(folder_b_dir, f'b_{idx}_{img.name}')
                 with open(path, 'wb') as f:
                     for chunk in img.chunks():
                         f.write(chunk)
                 folder_b_paths.append(path)
-            
+
             for idx, img in enumerate(serializer.validated_data['folder_c']):
                 path = os.path.join(folder_c_dir, f'c_{idx}_{img.name}')
                 with open(path, 'wb') as f:
                     for chunk in img.chunks():
                         f.write(chunk)
                 folder_c_paths.append(path)
-            
+
             # Perform image comparison
             service = ImageComparisonService()
             result = service.compare_images(
@@ -1587,9 +1645,9 @@ class ImageComparisonView(BaseToolView):
                 folder_b_paths=folder_b_paths,
                 folder_c_paths=folder_c_paths
             )
-            
+
             processing_time = time.time() - start_time
-            
+
             # Create usage record if user is authenticated
             if request.user.is_authenticated:
                 self.create_usage_record(
@@ -1604,20 +1662,20 @@ class ImageComparisonView(BaseToolView):
                     output_data=result,
                     processing_time=processing_time
                 )
-            
+
             # Clean up temporary files
             import shutil
             shutil.rmtree(temp_dir)
-            
+
             response_serializer = ImageComparisonResponseSerializer(result)
             return Response(response_serializer.data)
-            
+
         except Exception as e:
             # Clean up on error
             import shutil
             if os.path.exists(temp_dir):
                 shutil.rmtree(temp_dir)
-            
+
             logger.error(f"Image comparison error: {e}")
             return Response({
                 'success': False,
