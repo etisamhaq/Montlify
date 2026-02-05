@@ -1,72 +1,13 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
+import { blogPostsData } from './BlogPostPage';
 
 const BlogPage: React.FC = () => {
-  const blogPosts = [
-    {
-      id: 1,
-      title: '10 AI Writing Tips to Boost Your Productivity',
-      excerpt: 'Discover how to leverage AI tools effectively to write better content in less time. From prompt engineering to editing workflows.',
-      author: 'Sarah Johnson',
-      date: '2024-03-15',
-      readTime: '5 min read',
-      category: 'Productivity',
-      image: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800'
-    },
-    {
-      id: 2,
-      title: 'The Future of Content Creation with AI',
-      excerpt: 'Explore how artificial intelligence is reshaping the content creation landscape and what it means for writers and creators.',
-      author: 'Michael Chen',
-      date: '2024-03-12',
-      readTime: '8 min read',
-      category: 'AI Technology',
-      image: 'https://images.unsplash.com/photo-1488590528505-98d2b5aba04b?w=800'
-    },
-    {
-      id: 3,
-      title: 'From Student to Published Author: A Montlify Success Story',
-      excerpt: 'How one student used our AI tools to overcome writer\'s block and publish their first novel in just 6 months.',
-      author: 'Emily Rodriguez',
-      date: '2024-03-10',
-      readTime: '6 min read',
-      category: 'Success Stories',
-      image: 'https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?w=800'
-    },
-    {
-      id: 4,
-      title: 'SEO Writing in 2024: Best Practices',
-      excerpt: 'Learn the latest SEO writing techniques and how to use AI to optimize your content for search engines.',
-      author: 'David Kim',
-      date: '2024-03-08',
-      readTime: '7 min read',
-      category: 'SEO',
-      image: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800'
-    },
-    {
-      id: 5,
-      title: 'Academic Writing Made Easy with AI',
-      excerpt: 'Tips and tricks for using AI tools to improve your academic writing while maintaining integrity and originality.',
-      author: 'Sarah Johnson',
-      date: '2024-03-05',
-      readTime: '10 min read',
-      category: 'Education',
-      image: 'https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?w=800'
-    },
-    {
-      id: 6,
-      title: 'Building Your Content Strategy with Montlify',
-      excerpt: 'A comprehensive guide to developing a content strategy that leverages AI tools for maximum impact.',
-      author: 'Emily Rodriguez',
-      date: '2024-03-01',
-      readTime: '12 min read',
-      category: 'Strategy',
-      image: 'https://images.unsplash.com/photo-1552664730-d307ca884978?w=800'
-    }
-  ];
+  const blogPosts = blogPostsData;
 
-  const categories = ['All', 'Productivity', 'AI Technology', 'Success Stories', 'SEO', 'Education', 'Strategy'];
+  const categories = ['All', 'Features', 'New Feature', 'Platform'];
 
   return (
     <div className="bg-white dark:bg-gray-900">
@@ -136,10 +77,10 @@ const BlogPage: React.FC = () => {
                 </div>
                 <div className="group relative">
                   <h3 className="mt-3 text-lg font-semibold leading-6 text-gray-900 dark:text-white group-hover:text-primary-600">
-                    <a href="#">
+                    <Link to={`/blog/${post.slug}`}>
                       <span className="absolute inset-0" />
                       {post.title}
-                    </a>
+                    </Link>
                   </h3>
                   <p className="mt-5 line-clamp-3 text-sm leading-6 text-gray-600 dark:text-gray-300">
                     {post.excerpt}

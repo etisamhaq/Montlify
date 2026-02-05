@@ -28,28 +28,10 @@ const AboutPage: React.FC = () => {
 
   const team = [
     {
-      name: 'Sarah Johnson',
-      role: 'Founder & CEO',
-      image: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400',
-      bio: 'Passionate about democratizing AI for content creation.'
-    },
-    {
-      name: 'Michael Chen',
-      role: 'CTO',
-      image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400',
-      bio: 'Building scalable AI solutions for the future of writing.'
-    },
-    {
-      name: 'Emily Rodriguez',
-      role: 'Head of Product',
-      image: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400',
-      bio: 'Creating user experiences that delight and inspire.'
-    },
-    {
-      name: 'David Kim',
-      role: 'Head of AI Research',
-      image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400',
-      bio: 'Pushing the boundaries of what\'s possible with AI.'
+      name: 'Etisam Ul Haq',
+      role: 'Founder & Software Developer',
+      image: null,
+      bio: 'Passionate about building AI-powered tools that make content creation accessible to everyone.'
     }
   ];
 
@@ -58,7 +40,7 @@ const AboutPage: React.FC = () => {
       {/* Hero Section */}
       <div className="relative isolate px-6 pt-14 lg:px-8">
         <div className="mx-auto max-w-2xl py-16 sm:py-24 lg:py-32">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
@@ -68,8 +50,8 @@ const AboutPage: React.FC = () => {
               About Montlify
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              We're on a mission to make AI-powered content creation accessible to everyone. 
-              From students to professionals, bloggers to businesses, Montlify provides the tools 
+              We're on a mission to make AI-powered content creation accessible to everyone.
+              From students to professionals, bloggers to businesses, Montlify provides the tools
               you need to create amazing content in minutes, not hours.
             </p>
           </motion.div>
@@ -77,7 +59,7 @@ const AboutPage: React.FC = () => {
       </div>
 
       {/* Mission Section */}
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.2 }}
@@ -89,8 +71,8 @@ const AboutPage: React.FC = () => {
             Empowering Content Creators Worldwide
           </p>
           <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-            We believe that everyone has a story to tell and ideas worth sharing. Our platform 
-            removes the barriers to content creation by providing powerful AI tools that help 
+            We believe that everyone has a story to tell and ideas worth sharing. Our platform
+            removes the barriers to content creation by providing powerful AI tools that help
             you write better, faster, and more efficiently.
           </p>
         </div>
@@ -98,7 +80,7 @@ const AboutPage: React.FC = () => {
 
       {/* Values Section */}
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.3 }}
@@ -111,11 +93,11 @@ const AboutPage: React.FC = () => {
             The principles that guide everything we do
           </p>
         </motion.div>
-        
+
         <div className="mx-auto max-w-2xl lg:max-w-none">
           <dl className="grid max-w-xl grid-cols-1 gap-x-8 gap-y-16 lg:max-w-none lg:grid-cols-4">
             {values.map((value, index) => (
-              <motion.div 
+              <motion.div
                 key={value.title}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -137,7 +119,7 @@ const AboutPage: React.FC = () => {
 
       {/* Team Section */}
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
@@ -150,16 +132,21 @@ const AboutPage: React.FC = () => {
             The talented people behind Montlify
           </p>
         </motion.div>
-        
-        <ul role="list" className="mx-auto grid max-w-2xl grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
+
+        <ul role="list" className="mx-auto grid max-w-2xl grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-1 lg:mx-0 lg:max-w-none lg:grid-cols-1 justify-items-center">
           {team.map((person, index) => (
-            <motion.li 
+            <motion.li
               key={person.name}
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.6 + index * 0.1 }}
+              className="text-center max-w-sm"
             >
-              <img className="aspect-[3/2] w-full rounded-2xl object-cover" src={person.image} alt={person.name} />
+              <div className="aspect-square w-32 mx-auto rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+                <span className="text-4xl font-bold text-white">
+                  {person.name.split(' ').map(n => n[0]).join('')}
+                </span>
+              </div>
               <h3 className="mt-6 text-lg font-semibold leading-8 text-gray-900 dark:text-white">{person.name}</h3>
               <p className="text-base leading-7 text-primary-600">{person.role}</p>
               <p className="mt-4 text-base leading-7 text-gray-600 dark:text-gray-300">{person.bio}</p>
@@ -169,7 +156,7 @@ const AboutPage: React.FC = () => {
       </div>
 
       {/* CTA Section */}
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.8 }}

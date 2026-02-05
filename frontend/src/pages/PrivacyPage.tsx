@@ -56,7 +56,7 @@ const PrivacyPage: React.FC = () => {
             Privacy Policy
           </h1>
           <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-            Last updated: March 15, 2024
+            Last updated: 6 February 2026
           </p>
         </motion.div>
 
@@ -67,9 +67,9 @@ const PrivacyPage: React.FC = () => {
           className="prose prose-lg dark:prose-invert max-w-none"
         >
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            At Montlify, we take your privacy seriously. This Privacy Policy explains how we collect, 
-            use, disclose, and safeguard your information when you use our platform. Please read this 
-            privacy policy carefully. If you do not agree with the terms of this privacy policy, 
+            At Montlify, we take your privacy seriously. This Privacy Policy explains how we collect,
+            use, disclose, and safeguard your information when you use our platform. Please read this
+            privacy policy carefully. If you do not agree with the terms of this privacy policy,
             please do not access the site.
           </p>
 
@@ -105,7 +105,7 @@ const PrivacyPage: React.FC = () => {
               Content Ownership
             </h2>
             <p className="text-gray-600 dark:text-gray-300 mb-4">
-              You retain all rights to the content you create using Montlify. We do not claim ownership 
+              You retain all rights to the content you create using Montlify. We do not claim ownership
               of any content generated through our platform. Your content is yours, and we will never:
             </p>
             <ul className="space-y-2 mb-4">
@@ -140,8 +140,8 @@ const PrivacyPage: React.FC = () => {
               Cookies and Tracking
             </h2>
             <p className="text-gray-600 dark:text-gray-300 mb-4">
-              We use cookies and similar tracking technologies to track activity on our platform and 
-              hold certain information. You can instruct your browser to refuse all cookies or to 
+              We use cookies and similar tracking technologies to track activity on our platform and
+              hold certain information. You can instruct your browser to refuse all cookies or to
               indicate when a cookie is being sent.
             </p>
           </motion.section>
@@ -194,10 +194,10 @@ const PrivacyPage: React.FC = () => {
             </p>
             <ul className="mt-4 space-y-2">
               <li className="text-gray-600 dark:text-gray-300">
-                Email: privacy@montlify.com
+                Email: montlify.tech@gmail.com
               </li>
               <li className="text-gray-600 dark:text-gray-300">
-                Address: 123 Innovation Street, Tech Valley, CA 94025
+                Address: Lahore, Pakistan
               </li>
             </ul>
           </motion.section>
@@ -209,8 +209,8 @@ const PrivacyPage: React.FC = () => {
             className="mt-12 p-6 bg-primary-50 dark:bg-primary-900/20 rounded-lg"
           >
             <p className="text-sm text-gray-600 dark:text-gray-300">
-              <strong>Note:</strong> We reserve the right to update this privacy policy at any time. 
-              We will notify you of any changes by posting the new privacy policy on this page and 
+              <strong>Note:</strong> We reserve the right to update this privacy policy at any time.
+              We will notify you of any changes by posting the new privacy policy on this page and
               updating the "Last updated" date.
             </p>
           </motion.div>

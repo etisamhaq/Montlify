@@ -17,7 +17,7 @@ const ContactPage: React.FC = () => {
 
   const onSubmit = async (data: ContactFormData) => {
     setIsSubmitting(true);
-    
+
     // Simulate API call
     setTimeout(() => {
       toast.success('Message sent successfully! We\'ll get back to you soon.');
@@ -30,19 +30,19 @@ const ContactPage: React.FC = () => {
     {
       icon: EnvelopeIcon,
       title: 'Email',
-      details: 'support@montlify.com',
-      link: 'mailto:support@montlify.com'
+      details: 'montlify.tech@gmail.com',
+      link: 'mailto:montlify.tech@gmail.com'
     },
     {
       icon: PhoneIcon,
       title: 'Phone',
-      details: '+1 (555) 123-4567',
-      link: 'tel:+15551234567'
+      details: '+92 300 1234567',
+      link: 'tel:+923001234567'
     },
     {
       icon: MapPinIcon,
       title: 'Office',
-      details: '123 Innovation Street, Tech Valley, CA 94025',
+      details: 'Lahore, Pakistan',
       link: null
     }
   ];

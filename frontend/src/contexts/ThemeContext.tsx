@@ -19,14 +19,30 @@ export const useTheme = () => {
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuthStore();
-  const [darkMode, setDarkModeState] = useState(false);
 
-  // Initialize theme from user preference or local storage
+  // Initialize from localStorage immediately to prevent flash
+  const [darkMode, setDarkModeState] = useState(() => {
+    const savedTheme = localStorage.getItem('theme');
+    return savedTheme === 'dark';
+  });
+
+  // Apply theme on initial mount (before first paint)
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme');
-    const prefersDark = user?.dark_mode ?? savedTheme === 'dark';
-    setDarkModeState(prefersDark);
-    applyTheme(prefersDark);
+    const initialDark = savedTheme === 'dark';
+    if (initialDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+  }, []);
+
+  // Sync with user preference when user logs in
+  useEffect(() => {
+    if (user?.dark_mode !== undefined) {
+      setDarkModeState(user.dark_mode);
+      applyTheme(user.dark_mode);
+    }
   }, [user?.dark_mode]);
 
   const applyTheme = (isDark: boolean) => {

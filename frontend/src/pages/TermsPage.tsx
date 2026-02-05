@@ -118,7 +118,7 @@ const TermsPage: React.FC = () => {
             Terms of Service
           </h1>
           <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-            Last updated: March 15, 2024
+            Last updated: 6 February 2026
           </p>
         </motion.div>
 
@@ -129,7 +129,7 @@ const TermsPage: React.FC = () => {
           className="prose prose-lg dark:prose-invert max-w-none"
         >
           <p className="text-lg text-gray-600 dark:text-gray-300 mb-8">
-            Welcome to Montlify! These Terms of Service ("Terms") govern your use of our website 
+            Welcome to Montlify! These Terms of Service ("Terms") govern your use of our website
             and services. By using Montlify, you agree to these Terms. Please read them carefully.
           </p>
 
@@ -144,13 +144,13 @@ const TermsPage: React.FC = () => {
               <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
                 {section.title}
               </h2>
-              
+
               {section.content && (
                 <p className="text-gray-600 dark:text-gray-300 mb-4">
                   {section.content}
                 </p>
               )}
-              
+
               {section.subsections && section.subsections.map((subsection, subIdx) => (
                 <div key={subIdx} className="mb-4">
                   {subsection.subtitle && (
@@ -192,10 +192,10 @@ const TermsPage: React.FC = () => {
             </p>
             <ul className="mt-4 space-y-2">
               <li className="text-gray-600 dark:text-gray-300">
-                Email: legal@montlify.com
+                Email: montlify.tech@gmail.com
               </li>
               <li className="text-gray-600 dark:text-gray-300">
-                Address: 123 Innovation Street, Tech Valley, CA 94025
+                Address: Lahore, Pakistan
               </li>
             </ul>
           </motion.section>
@@ -207,8 +207,8 @@ const TermsPage: React.FC = () => {
             className="mt-12 p-6 bg-gray-50 dark:bg-gray-800 rounded-lg"
           >
             <p className="text-sm text-gray-600 dark:text-gray-300">
-              <strong>Important:</strong> By using Montlify, you acknowledge that you have read, 
-              understood, and agree to be bound by these Terms of Service. If you do not agree 
+              <strong>Important:</strong> By using Montlify, you acknowledge that you have read,
+              understood, and agree to be bound by these Terms of Service. If you do not agree
               with any part of these terms, you must not use our service.
             </p>
           </motion.div>
