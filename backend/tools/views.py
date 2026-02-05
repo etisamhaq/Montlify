@@ -1681,3 +1681,55 @@ class ImageComparisonView(BaseToolView):
                 'success': False,
                 'error': str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class LinkedInPostOptimizerView(BaseToolView):
+    """Optimize content for LinkedIn posts"""
+    tool_slug = 'linkedin-post-optimizer'
+
+    def post(self, request):
+        from .serializers import LinkedInPostOptimizerSerializer
+
+        serializer = LinkedInPostOptimizerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.optimize_linkedin_post(
+                content=serializer.validated_data['content'],
+                goal=serializer.validated_data.get('goal', 'engagement'),
+                tone=serializer.validated_data.get('tone', 'professional'),
+                include_hashtags=serializer.validated_data.get('include_hashtags', True),
+                include_cta=serializer.validated_data.get('include_cta', True),
+                include_emoji=serializer.validated_data.get('include_emoji', True)
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e)
+            )
+            return self.handle_ai_error(e, "LinkedIn Post Optimizer")

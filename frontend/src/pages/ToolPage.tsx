@@ -29,6 +29,7 @@ import VisiSenseAI from '../components/tools/VisiSenseAI';
 import VideoDownloader from '../components/tools/VideoDownloader';
 import VideoChat from '../components/tools/VideoChat';
 import ImageComparison from '../components/tools/ImageComparison';
+import LinkedInPostOptimizer from '../components/tools/LinkedInPostOptimizer';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
@@ -65,6 +66,7 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'video-downloader': VideoDownloader,
   'video-chat': VideoChat,
   'image-comparison': ImageComparison,
+  'linkedin-post-optimizer': LinkedInPostOptimizer,
   'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
   'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };
@@ -116,7 +118,7 @@ const ToolPage: React.FC = () => {
           <p className="text-gray-600 dark:text-gray-400 mb-8">
             {tool.description}
           </p>
-          
+
           <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
             <p className="text-yellow-800 dark:text-yellow-200">
               This tool is currently being implemented. Please check back soon!

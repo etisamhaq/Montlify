@@ -15,7 +15,7 @@ class ToolSerializer(serializers.ModelSerializer):
 
 class ToolUsageSerializer(serializers.ModelSerializer):
     tool_name = serializers.CharField(source='tool.name', read_only=True)
-    
+
     class Meta:
         model = ToolUsage
         fields = [
@@ -33,7 +33,7 @@ class DocumentSerializer(serializers.ModelSerializer):
             'language', 'is_public', 'version', 'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'word_count', 'version', 'created_at', 'updated_at']
-    
+
     def create(self, validated_data):
         document = super().create(validated_data)
         document.calculate_word_count()
@@ -52,7 +52,7 @@ class TemplateSerializer(serializers.ModelSerializer):
 
 class SavedResultSerializer(serializers.ModelSerializer):
     tool_usage = ToolUsageSerializer(read_only=True)
-    
+
     class Meta:
         model = SavedResult
         fields = [
@@ -233,7 +233,7 @@ class VideoChatSerializer(serializers.Serializer):
     url = serializers.URLField(required=True)
     question = serializers.CharField(required=True, max_length=1000)
     context = serializers.CharField(required=False, max_length=5000)
-    
+
     def validate_url(self, value):
         valid_domains = ['youtube.com', 'youtu.be', 'vimeo.com', 'dailymotion.com']
         if not any(domain in value for domain in valid_domains):
@@ -269,7 +269,20 @@ class VideoKeyMomentsSerializer(serializers.Serializer):
     max_moments = serializers.IntegerField(default=5, min_value=1, max_value=10, required=False)
 
 
-
-
-
+class LinkedInPostOptimizerSerializer(serializers.Serializer):
+    """Serializer for LinkedIn post optimization"""
+    content = serializers.CharField(max_length=10000)
+    goal = serializers.ChoiceField(
+        choices=['engagement', 'brand_awareness', 'lead_generation', 'thought_leadership', 'networking'],
+        default='engagement',
+        required=False
+    )
+    tone = serializers.ChoiceField(
+        choices=['professional', 'conversational', 'inspirational', 'educational', 'storytelling'],
+        default='professional',
+        required=False
+    )
+    include_hashtags = serializers.BooleanField(default=True, required=False)
+    include_cta = serializers.BooleanField(default=True, required=False)
+    include_emoji = serializers.BooleanField(default=True, required=False)
 

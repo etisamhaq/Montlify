@@ -25,7 +25,7 @@ class AIService:
         self.cache_service = get_cache_service()
         self.model = settings.GROQ_MODEL
         self.use_async = getattr(settings, 'USE_ASYNC_AI', True)
-        
+
         # Fallback for single API key (backward compatibility)
         api_key = settings.GROQ_API_KEY
         if not api_key or api_key == 'your_groq_api_key_here':
@@ -35,20 +35,20 @@ class AIService:
         else:
             self.client = Groq(api_key=api_key)
             self.use_mock = False
-    
-    def _generate_completion(self, messages: List[Dict], temperature: float = 0.7, max_tokens: int = 2000, 
+
+    def _generate_completion(self, messages: List[Dict], temperature: float = 0.7, max_tokens: int = 2000,
                             use_cache: bool = True, cache_key: Optional[str] = None) -> str:
         """Generate a completion using Groq API with caching and load balancing"""
         if self.use_mock:
             raise Exception("GROQ API key is not configured. Please add your GROQ_API_KEY to the .env file.")
-        
+
         # Check cache first if enabled
         if use_cache and cache_key:
             cached_response = self.cache_service.get('ai_completion', {'key': cache_key})
             if cached_response:
                 logger.info("Returning cached AI response")
                 return cached_response
-        
+
         try:
             # Use client pool for load balancing
             def execute(client):
@@ -59,15 +59,15 @@ class AIService:
                     max_tokens=max_tokens,
                 )
                 return completion.choices[0].message.content
-            
+
             result = self.client_pool.execute_with_retry(execute)
-            
+
             # Cache the result if enabled
             if use_cache and cache_key:
                 self.cache_service.set('ai_completion', {'key': cache_key}, result, ttl=3600*24)
-            
+
             return result
-            
+
         except Exception as e:
             logger.error(f"Groq API error: {e}")
             # Fallback to single client if pool fails
@@ -82,23 +82,23 @@ class AIService:
                     return completion.choices[0].message.content
                 except Exception as fallback_error:
                     logger.error(f"Fallback client also failed: {fallback_error}")
-            
+
             if "invalid_api_key" in str(e).lower() or "401" in str(e):
                 raise Exception("Invalid GROQ API key. Please check your API key configuration.")
             elif "rate_limit" in str(e).lower():
                 raise Exception("API rate limit exceeded. Please try again in a few moments.")
             else:
                 raise Exception(f"AI service error: {str(e)}")
-    
+
     def _get_mock_response(self, messages: List[Dict]) -> str:
         """Return mock responses for development/testing"""
         user_message = messages[-1]['content'] if messages else ""
         system_message = messages[0]['content'] if messages else ""
-        
+
         # Extract the actual text from the message
         text_start = user_message.find('\n\n')
         original_text = user_message[text_start+2:] if text_start > -1 else user_message[-100:]
-        
+
         # Mock responses based on tool function
         if "paraphras" in system_message.lower() or "paraphras" in user_message.lower():
             # Different responses based on mode
@@ -123,12 +123,12 @@ class AIService:
                 sample_errors.append("Capitalization: 'i' should be 'I'")
             if not original_text.strip().endswith('.'):
                 sample_errors.append("Missing period at end of sentence")
-                
+
             corrected = original_text.strip()
             if not corrected.endswith('.'):
                 corrected += '.'
             corrected = corrected.replace(' i ', ' I ')
-            
+
             return json.dumps({
                 "corrected_text": corrected,
                 "errors": sample_errors if sample_errors else [],
@@ -140,7 +140,7 @@ class AIService:
             })
         else:
             return "[MOCK] This is a development response. Configure GROQ_API_KEY in .env for real AI responses."
-    
+
     def paraphrase(self, text: str, mode: str = "standard") -> str:
         """Paraphrase text in different modes"""
         mode_prompts = {
@@ -151,31 +151,31 @@ class AIService:
             "expand": "Expand and elaborate on the following text with more details:",
             "shorten": "Shorten and condense the following text while keeping key points:",
         }
-        
+
         prompt = mode_prompts.get(mode, mode_prompts["standard"])
-        
+
         messages = [
             {"role": "system", "content": "You are a professional writing assistant specializing in paraphrasing and rewriting text."},
             {"role": "user", "content": f"{prompt}\n\n{text}"}
         ]
-        
+
         return self._generate_completion(messages)
-    
+
     def check_grammar(self, text: str) -> Dict:
         """Check grammar and provide corrections"""
         messages = [
             {"role": "system", "content": "You are a grammar and style checker. Analyze the text and provide corrections in JSON format."},
-            {"role": "user", "content": f"""Check the following text for grammar, spelling, and style issues. 
+            {"role": "user", "content": f"""Check the following text for grammar, spelling, and style issues.
             Return ONLY a valid JSON object with exactly these fields:
             {{
                 "corrected_text": "the corrected version of the text",
                 "errors": ["list of specific errors found"],
                 "suggestions": ["list of style improvements"]
             }}
-            
+
             Text: {text}"""}
         ]
-        
+
         response = self._generate_completion(messages)
         try:
             # Clean the response in case it has markdown code blocks
@@ -184,7 +184,7 @@ class AIService:
                 if response.startswith('json'):
                     response = response[4:]
             response = response.strip()
-            
+
             result = json.loads(response)
             # Ensure all required fields exist
             return {
@@ -200,7 +200,7 @@ class AIService:
                 "errors": ["Unable to parse grammar check results"],
                 "suggestions": []
             }
-    
+
     def generate_essay(self, topic: str, length: int = 500, essay_type: str = "argumentative") -> str:
         """Generate an essay on a given topic"""
         essay_types = {
@@ -210,14 +210,14 @@ class AIService:
             "expository": "expository essay explaining the topic clearly and objectively",
             "persuasive": "persuasive essay convincing the reader of a particular viewpoint",
         }
-        
+
         messages = [
             {"role": "system", "content": f"You are an expert essay writer. Write a {essay_types.get(essay_type, essay_types['argumentative'])}."},
             {"role": "user", "content": f"Write a {length}-word {essay_type} essay on: {topic}"}
         ]
-        
+
         return self._generate_completion(messages, max_tokens=length * 2)
-    
+
     def summarize(self, text: str, length: str = "medium") -> str:
         """Summarize text to different lengths"""
         length_instructions = {
@@ -226,14 +226,14 @@ class AIService:
             "long": "Provide a detailed summary with key points",
             "bullets": "Summarize as bullet points",
         }
-        
+
         messages = [
             {"role": "system", "content": "You are an expert at summarizing text clearly and concisely."},
             {"role": "user", "content": f"{length_instructions.get(length, length_instructions['medium'])}:\n\n{text}"}
         ]
-        
+
         return self._generate_completion(messages)
-    
+
     def check_plagiarism(self, text: str) -> Dict:
         """Analyze text for potential plagiarism indicators"""
         messages = [
@@ -242,15 +242,15 @@ class AIService:
             1. Writing consistency
             2. Unusual phrases that might be copied
             3. Academic integrity suggestions
-            
+
             Text: {text}
-            
+
             Return a JSON object with:
             - originality_score: estimated percentage (0-100)
             - concerns: list of potential issues
             - suggestions: list of improvements"""}
         ]
-        
+
         response = self._generate_completion(messages)
         try:
             return json.loads(response)
@@ -260,7 +260,7 @@ class AIService:
                 "concerns": [],
                 "suggestions": ["Analysis complete - no issues detected"]
             }
-    
+
     def improve_writing(self, text: str, focus: str = "clarity") -> str:
         """Improve writing based on specific focus areas"""
         focus_prompts = {
@@ -270,14 +270,14 @@ class AIService:
             "academic": "Improve academic tone and structure",
             "business": "Adapt for professional business communication",
         }
-        
+
         messages = [
             {"role": "system", "content": "You are a professional writing coach."},
             {"role": "user", "content": f"{focus_prompts.get(focus, focus_prompts['clarity'])} of this text:\n\n{text}"}
         ]
-        
+
         return self._generate_completion(messages)
-    
+
     def generate_outline(self, topic: str, outline_type: str = "essay") -> str:
         """Generate an outline for writing"""
         outline_types = {
@@ -287,23 +287,23 @@ class AIService:
             "story": "creative story",
             "presentation": "presentation",
         }
-        
+
         messages = [
             {"role": "system", "content": "You are an expert at creating detailed outlines for writing projects."},
             {"role": "user", "content": f"Create a detailed outline for a {outline_types.get(outline_type, 'essay')} on: {topic}"}
         ]
-        
+
         return self._generate_completion(messages)
-    
+
     def translate(self, text: str, target_language: str) -> str:
         """Translate text to target language"""
         messages = [
             {"role": "system", "content": "You are a professional translator. Provide accurate translations while preserving meaning and tone."},
             {"role": "user", "content": f"Translate the following text to {target_language}:\n\n{text}"}
         ]
-        
+
         return self._generate_completion(messages)
-    
+
     def generate_title(self, content: str, style: str = "engaging") -> List[str]:
         """Generate title suggestions for content"""
         style_prompts = {
@@ -313,7 +313,7 @@ class AIService:
             "creative": "creative and unique that stand out from the crowd",
             "professional": "professional and clear for business contexts",
         }
-        
+
         style_instructions = {
             "engaging": "Use power words, numbers, and emotional triggers. Create curiosity gaps.",
             "academic": "Be precise and descriptive. Include the main topic and methodology if applicable.",
@@ -321,12 +321,12 @@ class AIService:
             "creative": "Use metaphors, wordplay, or unexpected angles. Be memorable and distinctive.",
             "professional": "Be direct and value-focused. Emphasize benefits and outcomes.",
         }
-        
+
         messages = [
-            {"role": "system", "content": f"""You are an expert at creating compelling titles. 
+            {"role": "system", "content": f"""You are an expert at creating compelling titles.
             Generate exactly 5 {style_prompts.get(style, 'engaging')} title suggestions.
             {style_instructions.get(style, '')}
-            
+
             Guidelines:
             - Keep titles between 50-60 characters when possible
             - Make each title unique and different in approach
@@ -336,9 +336,9 @@ class AIService:
             - Return only the titles, one per line, without numbers or bullets"""},
             {"role": "user", "content": f"Create 5 title suggestions for this content:\n\n{content[:1000]}"}
         ]
-        
+
         response = self._generate_completion(messages, temperature=0.8)
-        
+
         # Clean and process titles
         titles = []
         for line in response.split('\n'):
@@ -348,17 +348,17 @@ class AIService:
             cleaned = cleaned.lstrip('0123456789.-•*) ')
             # Remove quotes if present
             cleaned = cleaned.strip('"\'')
-            
+
             if cleaned and len(cleaned) > 10:  # Minimum length check
                 titles.append(cleaned)
-        
+
         # Ensure we have at least some titles
         if not titles and response.strip():
             # Fallback: just split by newlines and take non-empty lines
             titles = [line.strip() for line in response.split('\n') if line.strip()][:5]
-        
+
         return titles[:5]  # Return maximum 5 titles
-    
+
     def analyze_tone(self, text: str) -> Dict:
         """Analyze the tone and style of text"""
         messages = [
@@ -368,10 +368,10 @@ class AIService:
             - emotions: list of detected emotions
             - reading_level: estimated reading level
             - suggestions: list of tone improvements
-            
+
             Text: {text}"""}
         ]
-        
+
         response = self._generate_completion(messages)
         try:
             return json.loads(response)
@@ -382,36 +382,36 @@ class AIService:
                 "reading_level": "general",
                 "suggestions": []
             }
-    
+
     def generate_citation(self, source_info: Dict, style: str = "apa") -> str:
         """Generate citations in various styles"""
         messages = [
             {"role": "system", "content": f"You are an expert at creating {style.upper()} citations."},
             {"role": "user", "content": f"Create a {style.upper()} citation for: {json.dumps(source_info)}"}
         ]
-        
+
         return self._generate_completion(messages, temperature=0.3)
-    
+
     def create_flashcards(self, text: str, num_cards: int = 10) -> List[Dict]:
         """Create flashcards from text content"""
         messages = [
-            {"role": "system", "content": """You are an expert at creating educational flashcards. 
+            {"role": "system", "content": """You are an expert at creating educational flashcards.
             You must return ONLY a valid JSON array, no other text or explanation.
             Each flashcard should test understanding of key concepts from the material."""},
-            {"role": "user", "content": f"""Create exactly {num_cards} flashcards from this text. 
+            {"role": "user", "content": f"""Create exactly {num_cards} flashcards from this text.
             Return ONLY a JSON array where each flashcard object has exactly these fields:
             - "question": A clear, specific question about the content
             - "answer": A concise, accurate answer
-            
+
             Example format:
             [
                 {{"question": "What is photosynthesis?", "answer": "The process by which plants convert light energy into chemical energy"}},
                 {{"question": "Where does photosynthesis occur?", "answer": "In the chloroplasts of plant cells"}}
             ]
-            
+
             Text to create flashcards from: {text}"""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.7)
             # Clean the response - remove any markdown formatting
@@ -423,15 +423,15 @@ class AIService:
             if response.endswith('```'):
                 response = response[:-3]
             response = response.strip()
-            
+
             # Parse JSON
             flashcards = json.loads(response)
-            
+
             # Validate structure
             if not isinstance(flashcards, list):
                 logger.error(f"Flashcards response is not a list: {type(flashcards)}")
                 return []
-            
+
             # Ensure all flashcards have required fields
             valid_flashcards = []
             for card in flashcards:
@@ -440,10 +440,10 @@ class AIService:
                         'question': str(card['question']),
                         'answer': str(card['answer'])
                     })
-            
+
             logger.info(f"Generated {len(valid_flashcards)} valid flashcards from {num_cards} requested")
             return valid_flashcards[:num_cards]  # Limit to requested number
-            
+
         except json.JSONDecodeError as e:
             logger.error(f"Failed to parse flashcards JSON: {e}. Response: {response[:200]}...")
             # Try to extract flashcards manually if JSON parsing fails
@@ -467,7 +467,7 @@ class AIService:
         except Exception as e:
             logger.error(f"Error creating flashcards: {e}")
             return []
-    
+
     def generate_quiz(self, text: str, num_questions: int = 5) -> List[Dict]:
         """Generate quiz questions from text"""
         messages = [
@@ -481,20 +481,20 @@ class AIService:
             - "options": Array of exactly 4 answer options (strings)
             - "correct_answer": Index of the correct option (0, 1, 2, or 3)
             - "explanation": Brief explanation of why the answer is correct
-            
+
             Guidelines:
             - Questions should test comprehension, not just memorization
             - Options should be similar in length and structure
             - Avoid "all of the above" or "none of the above" options
             - Make questions progressively cover different aspects of the content
-            
+
             Content to create questions from:
             {text}"""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.5)
-            
+
             # Clean the response
             response = response.strip()
             if response.startswith('```json'):
@@ -504,50 +504,50 @@ class AIService:
             if response.endswith('```'):
                 response = response[:-3]
             response = response.strip()
-            
+
             # Parse JSON
             questions = json.loads(response)
-            
+
             # Validate structure
             if not isinstance(questions, list):
                 logger.error(f"Quiz response is not a list: {type(questions)}")
                 return []
-            
+
             # Validate each question
             valid_questions = []
             for q in questions[:num_questions]:
-                if (isinstance(q, dict) and 
-                    'question' in q and 
-                    'options' in q and 
-                    'correct_answer' in q and 
+                if (isinstance(q, dict) and
+                    'question' in q and
+                    'options' in q and
+                    'correct_answer' in q and
                     'explanation' in q and
-                    isinstance(q['options'], list) and 
+                    isinstance(q['options'], list) and
                     len(q['options']) == 4 and
                     isinstance(q['correct_answer'], int) and
                     0 <= q['correct_answer'] <= 3):
                     valid_questions.append(q)
-            
+
             return valid_questions
-            
+
         except json.JSONDecodeError as e:
             logger.error(f"Failed to parse quiz JSON: {e}")
             return []
         except Exception as e:
             logger.error(f"Error generating quiz: {e}")
             return []
-    
+
     def evaluate_quiz(self, questions: List[Dict], user_answers: List[int]) -> Dict:
         """Evaluate quiz answers and provide feedback"""
         correct_count = 0
         total_questions = len(questions)
-        
+
         # Calculate score
         for i, question in enumerate(questions):
             if i < len(user_answers) and user_answers[i] == question['correct_answer']:
                 correct_count += 1
-        
+
         score_percentage = (correct_count / total_questions * 100) if total_questions > 0 else 0
-        
+
         # Generate personalized feedback using LLM
         messages = [
             {"role": "system", "content": """You are an encouraging educational assistant.
@@ -557,21 +557,21 @@ class AIService:
             - Total questions: {total_questions}
             - Correct answers: {correct_count}
             - Score: {score_percentage:.1f}%
-            
+
             Provide brief, encouraging feedback (2-3 sentences) that:
             1. Acknowledges their performance
             2. Offers encouragement
             3. Suggests next steps for learning
-            
+
             Keep the tone positive and constructive."""}
         ]
-        
+
         try:
             feedback = self._generate_completion(messages, temperature=0.7, max_tokens=200)
         except Exception as e:
             logger.error(f"Error generating feedback: {e}")
             feedback = "Good effort! Keep practicing to improve your understanding."
-        
+
         # Compile results
         results = {
             'score': score_percentage,
@@ -580,12 +580,12 @@ class AIService:
             'feedback': feedback,
             'question_results': []
         }
-        
+
         # Add detailed results for each question
         for i, question in enumerate(questions):
             user_answer = user_answers[i] if i < len(user_answers) else -1
             is_correct = user_answer == question['correct_answer']
-            
+
             results['question_results'].append({
                 'question_index': i,
                 'is_correct': is_correct,
@@ -593,16 +593,16 @@ class AIService:
                 'correct_answer': question['correct_answer'],
                 'explanation': question['explanation']
             })
-        
+
         return results
-    
-    def generate_meta_description(self, content: str, keywords: Optional[List[str]] = None, 
+
+    def generate_meta_description(self, content: str, keywords: Optional[List[str]] = None,
                                  tone: str = "professional", target_length: int = 155) -> Dict:
         """Generate SEO-optimized meta descriptions"""
         keyword_instruction = ""
         if keywords:
             keyword_instruction = f"Include these keywords naturally: {', '.join(keywords)}. "
-        
+
         tone_instructions = {
             "professional": "Use a professional, authoritative tone",
             "casual": "Use a friendly, conversational tone",
@@ -610,7 +610,7 @@ class AIService:
             "informative": "Focus on providing valuable information",
             "promotional": "Emphasize benefits and value propositions"
         }
-        
+
         messages = [
             {"role": "system", "content": """You are an SEO expert specializing in creating compelling meta descriptions.
             Your meta descriptions must:
@@ -624,9 +624,9 @@ class AIService:
             {keyword_instruction}
             {tone_instructions.get(tone, tone_instructions['professional'])}.
             Target length: {target_length} characters.
-            
+
             Content: {content[:1000]}
-            
+
             Return ONLY a JSON object with this exact structure:
             {{
                 "descriptions": [
@@ -640,7 +640,7 @@ class AIService:
                 "seo_tips": ["tip1", "tip2"]
             }}"""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.7)
             # Clean the response
@@ -652,9 +652,9 @@ class AIService:
             if response.endswith('```'):
                 response = response[:-3]
             response = response.strip()
-            
+
             result = json.loads(response)
-            
+
             # Validate and enhance the result
             validated_descriptions = []
             for desc in result.get('descriptions', []):
@@ -663,24 +663,24 @@ class AIService:
                     # Ensure length compliance
                     if len(text) > 160:
                         text = text[:157] + '...'
-                    
+
                     validated_descriptions.append({
                         'text': text,
                         'length': len(text),
                         'keywords_included': desc.get('keywords_included', [])
                     })
-            
+
             # Calculate SEO score based on best practices
             if validated_descriptions:
                 primary_desc = validated_descriptions[0]
                 score = 100
-                
+
                 # Length check
                 if primary_desc['length'] < 120:
                     score -= 15
                 elif primary_desc['length'] > 160:
                     score -= 20
-                
+
                 # Keyword check
                 if keywords:
                     keywords_found = sum(1 for kw in keywords if kw.lower() in primary_desc['text'].lower())
@@ -688,15 +688,15 @@ class AIService:
                         score -= 20
                     elif keywords_found < len(keywords) // 2:
                         score -= 10
-                
+
                 # Character checks
                 if not any(c in primary_desc['text'] for c in '.!?'):
                     score -= 5  # No sentence ending
                 if primary_desc['text'].count('"') % 2 != 0:
                     score -= 5  # Unmatched quotes
-                
+
                 result['best_practices_score'] = max(0, score)
-            
+
             return {
                 'descriptions': validated_descriptions,
                 'best_practices_score': result.get('best_practices_score', 85),
@@ -707,14 +707,14 @@ class AIService:
                     'Make each description unique'
                 ])
             }
-            
+
         except (json.JSONDecodeError, Exception) as e:
             logger.error(f"Meta description generation error: {e}")
             # Return a fallback response
             fallback_text = content[:150].strip()
             if len(fallback_text) == 150:
                 fallback_text = fallback_text[:147] + '...'
-            
+
             return {
                 'descriptions': [{
                     'text': fallback_text,
@@ -728,26 +728,26 @@ class AIService:
                     'Customize for better engagement'
                 ]
             }
-    
-    
-    
+
+
+
     def process_image_with_ocr(self, image_data: str, language: str = 'eng') -> Dict:
         """Process image and extract text using OCR"""
         try:
             # Decode base64 image
             if ',' in image_data:
                 image_data = image_data.split(',')[1]
-            
+
             image_bytes = base64.b64decode(image_data)
             image = Image.open(io.BytesIO(image_bytes))
-            
+
             # Convert to RGB if necessary
             if image.mode != 'RGB':
                 image = image.convert('RGB')
-            
+
             # Perform OCR
             extracted_text = pytesseract.image_to_string(image, lang=language)
-            
+
             # Try to detect language
             detected_language = 'en'
             try:
@@ -755,10 +755,10 @@ class AIService:
                     detected_language = detect(extracted_text)
             except LangDetectException:
                 pass
-            
+
             # Get image dimensions
             width, height = image.size
-            
+
             return {
                 'extracted_text': extracted_text,
                 'detected_language': detected_language,
@@ -766,7 +766,7 @@ class AIService:
                 'word_count': len(extracted_text.split()),
                 'success': True
             }
-            
+
         except Exception as e:
             logger.error(f"OCR processing error: {e}")
             return {
@@ -774,47 +774,47 @@ class AIService:
                 'error': str(e),
                 'success': False
             }
-    
+
     def analyze_screen_content(self, image_data: str, question: str = None, context: str = None) -> Dict:
         """Analyze screen content and answer questions about it"""
         # First extract text from image
         ocr_result = self.process_image_with_ocr(image_data)
-        
+
         if not ocr_result['success']:
             return {
                 'error': 'Failed to process image',
                 'details': ocr_result.get('error', 'Unknown error')
             }
-        
+
         extracted_text = ocr_result['extracted_text']
         detected_language = ocr_result['detected_language']
-        
+
         # If no specific question, provide a summary
         if not question:
             question = "Provide a detailed summary of the content in this image."
-        
+
         # Build context for AI
         messages = [
-            {"role": "system", "content": """You are VisiSense AI, an intelligent screen analysis assistant. 
+            {"role": "system", "content": """You are VisiSense AI, an intelligent screen analysis assistant.
             You analyze screen content and provide helpful, context-aware responses.
             You can understand multiple languages and provide translations when needed.
             Be concise but comprehensive in your responses."""},
             {"role": "user", "content": f"""Analyze this screen content and answer the question.
-            
+
             Extracted Text from Image:
             {extracted_text}
-            
+
             Detected Language: {detected_language}
             {f'Additional Context: {context}' if context else ''}
-            
+
             Question: {question}
-            
+
             Provide a helpful and detailed response. If translation is needed, include it."""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.7, max_tokens=1500)
-            
+
             return {
                 'analysis': response,
                 'extracted_text': extracted_text,
@@ -822,7 +822,7 @@ class AIService:
                 'word_count': ocr_result['word_count'],
                 'success': True
             }
-            
+
         except Exception as e:
             logger.error(f"Screen analysis error: {e}")
             return {
@@ -830,48 +830,48 @@ class AIService:
                 'extracted_text': extracted_text,
                 'success': False
             }
-    
+
     def translate_screen_text(self, text: str, target_language: str = 'English') -> str:
         """Translate extracted screen text to target language"""
         messages = [
             {"role": "system", "content": "You are a professional translator. Translate accurately while preserving meaning and context."},
             {"role": "user", "content": f"""Translate the following text to {target_language}.
             Preserve formatting and structure where possible.
-            
+
             Text:
             {text}
-            
+
             Translation:"""}
         ]
-        
+
         return self._generate_completion(messages, temperature=0.3, max_tokens=2000)
-    
+
     def answer_screen_question(self, extracted_text: str, question: str, chat_history: List[Dict] = None) -> str:
         """Answer questions about screen content with chat history support"""
         if chat_history is None:
             chat_history = []
-        
+
         messages = [
             {"role": "system", "content": f"""You are VisiSense AI, helping users understand screen content.
             You have access to text extracted from their screen. Answer questions based on this content.
             Be specific and helpful. If something isn't clear in the extracted text, say so.
-            
+
             Screen Content:
             {extracted_text}"""},
         ]
-        
+
         # Add chat history
         for msg in chat_history[-5:]:  # Keep last 5 messages for context
             messages.append({"role": msg['role'], "content": msg['content']})
-        
+
         # Add current question
         messages.append({"role": "user", "content": question})
-        
+
         return self._generate_completion(messages, temperature=0.7, max_tokens=1000)
-    
+
     def extract_key_information(self, text: str, info_type: str = 'general') -> Dict:
         """Extract specific types of information from screen text"""
-        
+
         info_prompts = {
             'general': "Extract all key information, facts, and important points",
             'definitions': "Extract all definitions, terms, and their explanations",
@@ -881,30 +881,30 @@ class AIService:
             'questions': "Extract all questions or queries present in the text",
             'code': "Extract and explain any code snippets or technical commands"
         }
-        
+
         messages = [
             {"role": "system", "content": "You are an expert at extracting and organizing information from text."},
             {"role": "user", "content": f"""{info_prompts.get(info_type, info_prompts['general'])} from this text.
-            
+
             Return a JSON object with:
             - extracted_items: list of extracted information
             - summary: brief summary of findings
             - count: number of items found
-            
+
             Text:
             {text}"""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.3, max_tokens=1500)
-            
+
             # Try to parse as JSON
             cleaned = response.strip()
             if cleaned.startswith('```'):
                 cleaned = cleaned[cleaned.find('{'):cleaned.rfind('}')+1]
-            
+
             return json.loads(cleaned)
-            
+
         except (json.JSONDecodeError, Exception) as e:
             logger.error(f"Information extraction error: {e}")
             return {
@@ -913,10 +913,10 @@ class AIService:
                 'count': 0,
                 'error': str(e)
             }
-    
+
     def generate_screen_summary(self, text: str, summary_type: str = 'concise') -> str:
         """Generate different types of summaries for screen content"""
-        
+
         summary_prompts = {
             'concise': "Provide a concise 2-3 sentence summary",
             'detailed': "Provide a detailed summary with main points and sub-points",
@@ -924,16 +924,16 @@ class AIService:
             'academic': "Provide an academic-style abstract of the content",
             'simplified': "Provide a simplified summary that a child could understand"
         }
-        
+
         messages = [
             {"role": "system", "content": "You are an expert at summarizing screen content clearly and effectively."},
             {"role": "user", "content": f"""{summary_prompts.get(summary_type, summary_prompts['concise'])} of this content:
-            
+
             {text}"""}
         ]
-        
+
         return self._generate_completion(messages, temperature=0.5, max_tokens=800)
-    
+
     def generate_content_calendar(self, business_description: str) -> Dict:
         """Generate a 30-day social media content calendar"""
         messages = [
@@ -973,10 +973,10 @@ JSON structure (generate all 30 days):
 }"""},
             {"role": "user", "content": f"Generate a 30-day content calendar for: {business_description}. Return ONLY valid JSON."}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.7, max_tokens=8000)
-            
+
             # Try to extract JSON from the response
             try:
                 # Remove markdown code blocks if present
@@ -985,20 +985,20 @@ JSON structure (generate all 30 days):
                     cleaned_response = cleaned_response[7:]  # Remove ```json
                 elif cleaned_response.startswith('```'):
                     cleaned_response = cleaned_response[3:]  # Remove ```
-                
+
                 if cleaned_response.endswith('```'):
                     cleaned_response = cleaned_response[:-3]  # Remove ending ```
-                
+
                 cleaned_response = cleaned_response.strip()
-                
+
                 # Try to find JSON in the response
                 json_start = cleaned_response.find('{')
                 json_end = cleaned_response.rfind('}') + 1
-                
+
                 if json_start != -1 and json_end > json_start:
                     json_str = cleaned_response[json_start:json_end]
                     calendar_data = json.loads(json_str)
-                    
+
                     # Validate the structure
                     if 'calendar' in calendar_data and isinstance(calendar_data['calendar'], list):
                         # Ensure we have at least some days
@@ -1010,18 +1010,18 @@ JSON structure (generate all 30 days):
                         raise ValueError("Invalid calendar structure")
                 else:
                     raise ValueError("No JSON found in response")
-                    
+
             except (json.JSONDecodeError, ValueError) as e:
                 logger.error(f"Failed to parse calendar JSON: {e}")
                 logger.error(f"Raw response: {response[:500]}...")
-                
+
                 # Return a structured error that the frontend can handle
                 return {
                     "error": "Failed to generate calendar. The AI response was not in the expected format.",
                     "business_description": business_description,
                     "calendar": []  # Empty calendar to prevent frontend errors
                 }
-                
+
         except Exception as e:
             logger.error(f"Content calendar generation error: {e}")
             # Return a user-friendly error
@@ -1030,9 +1030,9 @@ JSON structure (generate all 30 days):
                 "business_description": business_description,
                 "calendar": []
             }
-    
-    def generate_course_outline(self, topic: str, target_audience: str, duration: str, 
-                               level: str, format: str, learning_goals: str = "", 
+
+    def generate_course_outline(self, topic: str, target_audience: str, duration: str,
+                               level: str, format: str, learning_goals: str = "",
                                prerequisites: str = "") -> Dict:
         """Generate a comprehensive course outline"""
         messages = [
@@ -1104,10 +1104,10 @@ Format: {format}
 
 Return ONLY valid JSON."""}
         ]
-        
+
         try:
             response = self._generate_completion(messages, temperature=0.7, max_tokens=6000)
-            
+
             # Parse JSON response
             try:
                 # Remove any markdown formatting if present
@@ -1116,31 +1116,156 @@ Return ONLY valid JSON."""}
                     cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
                 if cleaned_response.endswith('```'):
                     cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
-                
+
                 cleaned_response = cleaned_response.strip()
                 course_data = json.loads(cleaned_response)
-                
+
                 # Validate the structure
                 if 'modules' in course_data and isinstance(course_data['modules'], list):
                     logger.info(f"Successfully generated course outline with {len(course_data['modules'])} modules")
                     return course_data
                 else:
                     raise ValueError("Invalid course outline structure")
-                    
+
             except (json.JSONDecodeError, ValueError) as e:
                 logger.error(f"Failed to parse course outline JSON: {e}")
                 logger.error(f"Raw response: {response[:500]}...")
-                
+
                 return {
                     "error": "Failed to generate course outline. Please try again.",
                     "topic": topic,
                     "modules": []
                 }
-                
+
         except Exception as e:
             logger.error(f"Course outline generation error: {e}")
             return {
                 "error": f"Failed to generate course outline: {str(e)}",
                 "topic": topic,
                 "modules": []
+            }
+
+    def optimize_linkedin_post(self, content: str, goal: str = "engagement", tone: str = "professional",
+                               include_hashtags: bool = True, include_cta: bool = True,
+                               include_emoji: bool = True) -> Dict:
+        """Optimize content for LinkedIn posts"""
+
+        goal_instructions = {
+            "engagement": "Maximize likes, comments, and shares through thought-provoking content and questions",
+            "brand_awareness": "Focus on establishing authority and increasing visibility in your industry",
+            "lead_generation": "Drive traffic and encourage readers to take action or reach out",
+            "thought_leadership": "Position the author as an industry expert with unique insights",
+            "networking": "Encourage meaningful connections and professional discussions"
+        }
+
+        tone_instructions = {
+            "professional": "formal yet approachable business tone",
+            "conversational": "friendly, casual, and relatable tone",
+            "inspirational": "motivational and uplifting tone",
+            "educational": "informative and teaching-focused tone",
+            "storytelling": "narrative-driven, personal story format"
+        }
+
+        messages = [
+            {"role": "system", "content": f"""You are a LinkedIn content optimization expert. Your job is to transform content into high-performing LinkedIn posts.
+
+Key LinkedIn best practices:
+- Hook in the first 2-3 lines (before "see more")
+- Use line breaks for readability
+- Keep paragraphs short (1-2 sentences)
+- Use "I" statements and personal experiences
+- Include a clear call-to-action
+- Use relevant hashtags (3-5 max)
+- Optimal length: 1200-1500 characters
+
+Goal: {goal_instructions.get(goal, goal_instructions['engagement'])}
+Tone: {tone_instructions.get(tone, tone_instructions['professional'])}"""},
+            {"role": "user", "content": f"""Transform this content into an optimized LinkedIn post:
+
+Original Content:
+{content}
+
+Requirements:
+- {"Include 3-5 relevant hashtags" if include_hashtags else "No hashtags"}
+- {"Include a call-to-action" if include_cta else "No call-to-action needed"}
+- {"Use emojis sparingly for emphasis" if include_emoji else "No emojis"}
+
+Return ONLY valid JSON with this structure:
+{{
+    "optimized_post": "The full optimized LinkedIn post ready to copy-paste",
+    "hook": "The attention-grabbing first line",
+    "hashtags": ["list", "of", "hashtags"],
+    "cta": "The call-to-action phrase",
+    "character_count": number,
+    "improvements": ["list of improvements made"],
+    "tips": ["additional tips for this specific post"]
+}}
+
+IMPORTANT: Use \\n for line breaks in the optimized_post, not actual newlines."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=2000)
+
+            # Parse JSON response
+            cleaned_response = response.strip()
+            if cleaned_response.startswith('```'):
+                cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
+            if cleaned_response.endswith('```'):
+                cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
+            if cleaned_response.startswith('json'):
+                cleaned_response = cleaned_response[4:]
+
+            cleaned_response = cleaned_response.strip()
+
+            # Fix common JSON issues: replace actual newlines in string values with \n
+            # This handles cases where the AI uses real line breaks instead of escape sequences
+            import re
+            # Replace newlines that are inside JSON string values
+            def fix_newlines_in_json(text):
+                # Split by quotes to identify string content
+                result = []
+                in_string = False
+                i = 0
+                while i < len(text):
+                    char = text[i]
+                    if char == '"' and (i == 0 or text[i-1] != '\\'):
+                        in_string = not in_string
+                        result.append(char)
+                    elif char == '\n' and in_string:
+                        result.append('\\n')
+                    elif char == '\r' and in_string:
+                        result.append('')  # Skip carriage returns
+                    else:
+                        result.append(char)
+                    i += 1
+                return ''.join(result)
+
+            cleaned_response = fix_newlines_in_json(cleaned_response)
+            result = json.loads(cleaned_response)
+
+            # Ensure all required fields exist
+            optimized_post = result.get("optimized_post", content)
+            return {
+                "optimized_post": optimized_post,
+                "hook": result.get("hook", ""),
+                "hashtags": result.get("hashtags", []),
+                "cta": result.get("cta", ""),
+                "character_count": result.get("character_count", len(optimized_post)),
+                "improvements": result.get("improvements", []),
+                "tips": result.get("tips", [])
+            }
+
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"LinkedIn optimizer error: {e}")
+            logger.error(f"Raw response: {response[:500] if 'response' in locals() else 'No response'}")
+            return {
+                "optimized_post": content,
+                "hook": "",
+                "hashtags": [],
+                "cta": "",
+                "character_count": len(content),
+                "improvements": [],
+                "tips": [],
+                "error": "Failed to optimize. Please try again."
             }

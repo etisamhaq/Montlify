@@ -12,7 +12,7 @@ router.register(r'saved-results', views.SavedResultViewSet, basename='saved-resu
 urlpatterns = [
     # Tool list
     path('', views.ToolListView.as_view(), name='tool_list'),
-    
+
     # AI-powered tools (specific endpoints must come before slug pattern)
     path('paraphrase/', views.ParaphraseView.as_view(), name='paraphrase'),
     path('grammar-check/', views.GrammarCheckView.as_view(), name='grammar_check'),
@@ -32,35 +32,36 @@ urlpatterns = [
     path('meta-description-generator/', views.MetaDescriptionGeneratorView.as_view(), name='meta_description_generator'),
     path('content-calendar/', views.ContentCalendarView.as_view(), name='content_calendar'),
     path('course-outline-creator/', views.CourseOutlineCreatorView.as_view(), name='course_outline_creator'),
-    
+    path('linkedin-post-optimizer/', views.LinkedInPostOptimizerView.as_view(), name='linkedin_post_optimizer'),
+
     # VisiSense AI endpoints
     path('visisense-ai/analyze/', views.VisiSenseAnalyzeView.as_view(), name='visisense_analyze'),
     path('visisense-ai/question/', views.VisiSenseQuestionView.as_view(), name='visisense_question'),
     path('visisense-ai/translate/', views.VisiSenseTranslateView.as_view(), name='visisense_translate'),
     path('visisense-ai/extract/', views.VisiSenseExtractView.as_view(), name='visisense_extract'),
     path('visisense-ai/summary/', views.VisiSenseSummaryView.as_view(), name='visisense_summary'),
-    
+
     # Video Downloader endpoints
     path('video-download/info/', views.VideoInfoView.as_view(), name='video_info'),
     path('video-download/download/', views.VideoDownloadView.as_view(), name='video_download'),
     path('video-download/embed/', views.VideoEmbedView.as_view(), name='video_embed'),
     path('video-download/file/<str:file_id>/', views.VideoFileDownloadView.as_view(), name='video_file'),
-    
+
     # Video Chat endpoints
     path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
     path('video-chat/transcript/', views.VideoTranscriptView.as_view(), name='video_transcript'),
     path('video-chat/summary/', views.VideoSummaryView.as_view(), name='video_summary'),
     path('video-chat/key-moments/', views.VideoKeyMomentsView.as_view(), name='video_key_moments'),
-    
+
     # Image Comparison endpoints
     path('image-comparison/compare/', views.ImageComparisonView.as_view(), name='image_comparison'),
-    
+
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
-    
+
     # Tool detail (must come after specific endpoints)
     path('<slug:slug>/', views.ToolDetailView.as_view(), name='tool_detail'),
-    
+
     # Include router URLs
     path('', include(router.urls)),
 ]
