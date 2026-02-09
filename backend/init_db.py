@@ -31,7 +31,7 @@ def create_tools():
         'course-outline-creator', 'visisense-ai', 'video-downloader',
         'image-comparison',
     ]
-    
+
     tools = [
         {
             'name': 'AI Paraphrasing Tool',
@@ -113,6 +113,7 @@ def create_tools():
             'category': 'writing',
             'icon': 'chart-bar',
             'is_premium': True,
+            'is_implemented': True,
         },
         {
             'name': 'Citation Generator',
@@ -233,21 +234,21 @@ def create_tools():
             'description': 'Compare JPEG and PNG images across folders to identify identical and similar matches using advanced ML algorithms for shape, design, and geometric characteristics.',
             'category': 'utility',
             'icon': 'photograph',
-            'is_premium': False,
+            'is_premium': True,
             'is_implemented': True,
         },
     ]
-    
+
     for tool_data in tools:
         # Set is_implemented based on the list if not explicitly set
         if 'is_implemented' not in tool_data:
             tool_data['is_implemented'] = tool_data['slug'] in implemented_slugs
-        
+
         Tool.objects.update_or_create(
             slug=tool_data['slug'],
             defaults=tool_data
         )
-    
+
     print(f"Created {len(tools)} tools")
 
 
@@ -303,13 +304,13 @@ Sincerely,
             'variables': ['position', 'company', 'years', 'field', 'experience_paragraph', 'skills_paragraph', 'your_name'],
         },
     ]
-    
+
     for template_data in templates:
         Template.objects.get_or_create(
             slug=template_data['slug'],
             defaults=template_data
         )
-    
+
     print(f"Created {len(templates)} templates")
 
 

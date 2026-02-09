@@ -12,18 +12,19 @@ const plans = [
     price: 0,
     period: 'forever',
     features: [
-      '100 uses per month',
-      'Access to basic AI tools',
-      'Limited document storage',
+      '50 uses per month',
+      '12 AI writing & utility tools',
+      'Paraphrase, Grammar Check, Summarizer',
+      'Translator, Title & Outline Generator',
+      'Citation Generator, Flashcard Creator',
       'Standard processing speed',
-      'Email support',
     ],
     limitations: [
-      'No premium tools',
-      'Limited API access',
+      'No access to premium tools',
+      '50 monthly usage cap',
       'No priority support',
     ],
-    cta: 'Current Plan',
+    cta: 'Get Started Free',
     popular: false,
   },
   {
@@ -33,14 +34,13 @@ const plans = [
     productId: '7a620e51-4f87-4a0a-a28f-f4bb3de333b7', // Polar product ID
     priceId: '5724c683-82a7-4085-b011-d78774adddeb', // Current active price ID
     features: [
-      'Unlimited uses per month',
-      'Access to all 100+ AI tools',
-      'Unlimited document storage',
+      '2,000 uses per month',
+      'All 20+ AI tools included',
+      'Essay Writer, Quiz Generator, Research Assistant',
+      'VisiSense AI, Video Chat, Image Comparison',
+      'Content Calendar, Course Outline Creator',
+      'Priority processing speed',
       'Priority email support',
-      'Fastest processing speed',
-      'API access included',
-      'Export in multiple formats',
-      'Advanced analytics',
       'Early access to new features',
     ],
     cta: 'Upgrade to Pro',
@@ -116,11 +116,11 @@ const PricingPage: React.FC = () => {
               {plan.popular && (
                 <p className="text-sm font-semibold text-primary-600 mb-4">Most popular</p>
               )}
-              
+
               <h3 className="text-2xl font-semibold text-gray-900 dark:text-white">
                 {plan.name}
               </h3>
-              
+
               <p className="mt-4 flex items-baseline">
                 <span className="text-5xl font-bold tracking-tight text-gray-900 dark:text-white">
                   ${plan.price}
@@ -129,12 +129,12 @@ const PricingPage: React.FC = () => {
                   /{plan.period}
                 </span>
               </p>
-              
+
               <button
                 onClick={() => handleSelectPlan(plan)}
                 disabled={
-                  isLoading || 
-                  (plan.price === 0 && user?.subscription_tier === 'free') || 
+                  isLoading ||
+                  (plan.price === 0 && user?.subscription_tier === 'free') ||
                   (plan.price > 0 && user?.is_pro)
                 }
                 className={`mt-8 block w-full rounded-md px-3.5 py-2.5 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
@@ -143,12 +143,12 @@ const PricingPage: React.FC = () => {
                     : 'text-primary-600 ring-1 ring-inset ring-primary-200 hover:ring-primary-300'
                 } disabled:opacity-50 disabled:cursor-not-allowed`}
               >
-                {isLoading ? 'Processing...' : 
+                {isLoading ? 'Processing...' :
                  (plan.price === 0 && user?.subscription_tier === 'free') ? 'Current Plan' :
-                 (plan.price > 0 && user?.is_pro) ? 'Current Plan' : 
+                 (plan.price > 0 && user?.is_pro) ? 'Current Plan' :
                  plan.cta}
               </button>
-              
+
               <ul className="mt-10 space-y-4 text-sm leading-6 text-gray-600 dark:text-gray-300">
                 {plan.features.map((feature) => (
                   <li key={feature} className="flex gap-x-3">

@@ -41,6 +41,11 @@ class ToolListView(generics.ListAPIView):
             queryset = queryset.filter(category=category)
         return queryset
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
 
 class ToolDetailView(generics.RetrieveAPIView):
     """Get details of a specific tool"""
@@ -51,10 +56,15 @@ class ToolDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         return Tool.objects.filter(is_active=True)
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+
 
 class BaseToolView(APIView):
     """Base view for AI tool endpoints"""
-    permission_classes = [permissions.AllowAny]  # Temporarily allow anonymous for testing
+    permission_classes = [permissions.IsAuthenticated]
     tool_slug = None
 
     def get_tool(self):
@@ -95,19 +105,27 @@ class BaseToolView(APIView):
     def check_permissions(self, request):
         super().check_permissions(request)
         tool = self.get_tool()
+        user = request.user
 
-        # Check if tool is premium and user has access
-        # Temporarily disabled - all tools are free for now
-        # if tool.is_premium and (not request.user.is_authenticated or not request.user.is_pro):
-        #     self.permission_denied(
-        #         request,
-        #         message="This tool requires a Pro subscription"
-        #     )
+        # Check if user has reached their usage limit
+        if not user.can_use_tool():
+            usage_info = user.get_usage_info()
+            self.permission_denied(
+                request,
+                message=f"You have reached your monthly limit of {usage_info['monthly_limit']} uses. "
+                        f"Upgrade to Pro for more uses."
+            )
+
+        # Check if this is a premium tool and user has access
+        if tool.is_premium and not user.is_pro:
+            self.permission_denied(
+                request,
+                message="This tool requires a Pro subscription. Upgrade to Pro to access all premium tools."
+            )
 
     def create_usage_record(self, user, tool, input_data, output_data, processing_time, error_message=""):
         """Create a usage record and update user quota"""
         if not user.is_authenticated:
-            # For anonymous users, skip usage tracking
             return None
 
         usage = ToolUsage.objects.create(
@@ -120,7 +138,7 @@ class BaseToolView(APIView):
             tokens_used=len(str(input_data)) + len(str(output_data or ""))  # Simple estimation
         )
 
-        # Update user usage
+        # Update user and tool usage counts
         user.increment_usage()
         tool.increment_usage()
 

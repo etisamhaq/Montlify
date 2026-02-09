@@ -1,16 +1,31 @@
 from rest_framework import serializers
+from django.conf import settings
 from .models import Tool, ToolUsage, Document, Template, SavedResult
 
 
 class ToolSerializer(serializers.ModelSerializer):
+    user_has_access = serializers.SerializerMethodField()
+
     class Meta:
         model = Tool
         fields = [
             'id', 'name', 'slug', 'description', 'category',
             'icon', 'is_active', 'is_premium', 'is_implemented', 'usage_count',
-            'external_url'
+            'external_url', 'user_has_access'
         ]
         read_only_fields = ['id', 'usage_count']
+
+    def get_user_has_access(self, obj):
+        """Check if the current user has access to this tool."""
+        request = self.context.get('request')
+        if not request or not request.user.is_authenticated:
+            # Unauthenticated users only see free tools as accessible
+            return not obj.is_premium
+        user = request.user
+        if user.is_pro:
+            return True
+        # Free users can access non-premium tools
+        return not obj.is_premium
 
 
 class ToolUsageSerializer(serializers.ModelSerializer):

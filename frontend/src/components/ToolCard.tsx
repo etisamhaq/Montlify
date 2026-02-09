@@ -1,8 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { 
-  PencilSquareIcon, 
-  DocumentTextIcon, 
+import {
+  PencilSquareIcon,
+  DocumentTextIcon,
   AcademicCapIcon,
   SparklesIcon,
   LanguageIcon,
@@ -38,6 +38,7 @@ interface Tool {
   is_implemented: boolean;
   usage_count: number;
   external_url?: string;
+  user_has_access: boolean;
 }
 
 interface ToolCardProps {
@@ -76,17 +77,16 @@ const iconMap: { [key: string]: React.ComponentType<any> } = {
 };
 
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
-  const { user } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
   const Icon = iconMap[tool.icon] || SparklesIcon;
-  
-  // Temporarily allow all tools for free users
-  const canUseTool = true; // !tool.is_premium || user?.is_pro;
+
+  const canUseTool = tool.user_has_access;
 
   return (
-    <div className="card h-full flex flex-col">
+    <div className={`card h-full flex flex-col ${!canUseTool ? 'opacity-90' : ''}`}>
       <div className="flex items-start justify-between mb-4">
-        <div className="p-3 bg-primary-100 dark:bg-primary-900 rounded-lg">
-          <Icon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
+        <div className={`p-3 rounded-lg ${canUseTool ? 'bg-primary-100 dark:bg-primary-900' : 'bg-gray-100 dark:bg-gray-800'}`}>
+          <Icon className={`h-6 w-6 ${canUseTool ? 'text-primary-600 dark:text-primary-400' : 'text-gray-400 dark:text-gray-500'}`} />
         </div>
         <div className="flex gap-2">
           {!tool.is_implemented && (
@@ -94,28 +94,27 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
               Coming Soon
             </span>
           )}
-          {/* Temporarily hide premium badge - all tools are free
           {tool.is_premium && (
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-              Pro
+              ⭐ Pro
             </span>
-          )} */}
+          )}
         </div>
       </div>
-      
+
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
         {tool.name}
       </h3>
-      
+
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 flex-grow">
         {tool.description}
       </p>
-      
+
       <div className="mt-auto">
         <div className="text-xs text-gray-500 dark:text-gray-400 mb-3">
           Used {tool.usage_count.toLocaleString()} times
         </div>
-        
+
         {!tool.is_implemented ? (
           <button
             disabled
@@ -123,6 +122,13 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
           >
             Coming Soon
           </button>
+        ) : !isAuthenticated ? (
+          <Link
+            to="/login"
+            className="btn btn-primary w-full text-center"
+          >
+            Login to Use
+          </Link>
         ) : canUseTool ? (
           tool.external_url ? (
             <a
@@ -143,18 +149,12 @@ const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
           )
         ) : (
           <div className="relative">
-            <button
-              disabled
-              className="btn btn-secondary w-full opacity-75"
-            >
-              <LockClosedIcon className="h-4 w-4 mr-2" />
-              Pro Only
-            </button>
             <Link
               to="/pricing"
-              className="absolute inset-0 flex items-center justify-center bg-gray-900 bg-opacity-75 text-white rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-200"
+              className="btn btn-secondary w-full flex items-center justify-center"
             >
-              <span className="text-sm font-medium">Upgrade to Pro</span>
+              <LockClosedIcon className="h-4 w-4 mr-2" />
+              Upgrade to Pro
             </Link>
           </div>
         )}

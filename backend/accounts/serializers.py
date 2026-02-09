@@ -9,30 +9,41 @@ User = get_user_model()
 
 
 class UserSerializer(serializers.ModelSerializer):
+    usage_limit = serializers.SerializerMethodField()
+    usage_remaining = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
             'id', 'email', 'username', 'first_name', 'last_name',
             'is_verified', 'date_joined', 'subscription_tier',
             'monthly_usage_count', 'avatar', 'bio', 'preferred_language',
-            'email_notifications', 'dark_mode', 'is_pro'
+            'email_notifications', 'dark_mode', 'is_pro',
+            'usage_limit', 'usage_remaining'
         )
         read_only_fields = ('id', 'date_joined', 'is_verified', 'is_pro', 'monthly_usage_count')
+
+    def get_usage_limit(self, obj):
+        return obj.get_usage_limit()
+
+    def get_usage_remaining(self, obj):
+        limit = obj.get_usage_limit()
+        return max(0, limit - obj.monthly_usage_count)
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password_confirm = serializers.CharField(write_only=True, required=True)
-    
+
     class Meta:
         model = User
         fields = ('email', 'username', 'password', 'password_confirm', 'first_name', 'last_name')
-    
+
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "Password fields didn't match."})
         return attrs
-    
+
     def create(self, validated_data):
         validated_data.pop('password_confirm')
         user = User.objects.create_user(**validated_data)
@@ -42,23 +53,23 @@ class UserCreateSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     password = serializers.CharField(required=True, write_only=True)
-    
+
     def validate(self, attrs):
         email = attrs.get('email')
         password = attrs.get('password')
-        
+
         if email and password:
             user = User.objects.filter(email=email).first()
-            
+
             if not user:
                 raise serializers.ValidationError('Invalid credentials')
-            
+
             if not user.check_password(password):
                 raise serializers.ValidationError('Invalid credentials')
-            
+
             if not user.is_active:
                 raise serializers.ValidationError('User account is disabled')
-            
+
             attrs['user'] = user
             return attrs
         else:
@@ -73,7 +84,7 @@ class TokenSerializer(serializers.Serializer):
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
-    
+
     def validate_email(self, value):
         if not User.objects.filter(email=value).exists():
             raise serializers.ValidationError("No user found with this email address")
@@ -84,11 +95,11 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
     token = serializers.UUIDField(required=True)
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password_confirm = serializers.CharField(write_only=True, required=True)
-    
+
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
             raise serializers.ValidationError({"password": "Password fields didn't match."})
-        
+
         try:
             reset_token = PasswordResetToken.objects.get(token=attrs['token'])
             if not reset_token.is_valid():
@@ -96,13 +107,13 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
             attrs['reset_token'] = reset_token
         except PasswordResetToken.DoesNotExist:
             raise serializers.ValidationError({"token": "Invalid token"})
-        
+
         return attrs
 
 
 class EmailVerificationSerializer(serializers.Serializer):
     token = serializers.UUIDField(required=True)
-    
+
     def validate_token(self, value):
         try:
             verification_token = EmailVerificationToken.objects.get(token=value)
@@ -118,12 +129,12 @@ class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(required=True, write_only=True)
     new_password = serializers.CharField(required=True, write_only=True, validators=[validate_password])
     new_password_confirm = serializers.CharField(required=True, write_only=True)
-    
+
     def validate(self, attrs):
         if attrs['new_password'] != attrs['new_password_confirm']:
             raise serializers.ValidationError({"new_password": "Password fields didn't match."})
         return attrs
-    
+
     def validate_old_password(self, value):
         user = self.context['request'].user
         if not user.check_password(value):
@@ -138,7 +149,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             'username', 'first_name', 'last_name', 'bio',
             'preferred_language', 'email_notifications', 'dark_mode'
         )
-    
+
     def validate_username(self, value):
         user = self.context['request'].user
         if value and User.objects.exclude(pk=user.pk).filter(username=value).exists():

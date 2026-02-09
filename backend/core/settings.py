@@ -271,8 +271,42 @@ RATE_LIMIT_PRO = {
 }
 
 # Usage Limits
-USAGE_LIMIT_FREE = 200 # 100 uses per month for free users
-USAGE_LIMIT_PRO = -1  # Unlimited for pro users
+USAGE_LIMIT_FREE = 50  # 50 uses per month for free users
+USAGE_LIMIT_PRO = 2000  # 2000 uses per month for pro users (effectively unlimited)
+
+# Free tier tool slugs - these tools are available to free users
+FREE_TOOL_SLUGS = [
+    'paraphrase',
+    'grammar-check',
+    'summarizer',
+    'writing-improver',
+    'outline-generator',
+    'translator',
+    'title-generator',
+    'citation-generator',
+    'flashcard-creator',
+    'meta-description-generator',
+    'keyword-extractor',
+    'linkedin-post-optimizer',
+    'video-downloader',
+]
+
+# Premium-only tool slugs - require Pro subscription
+PREMIUM_TOOL_SLUGS = [
+    'essay-writer',
+    'essay-generator',
+    'quiz-generator',
+    'course-outline-creator',
+    'research-assistant',
+    'content-calendar',
+    'visisense-ai',
+    'video-chat',
+    'image-comparison',
+    'tone-analyzer',
+    'plagiarism-check',
+    'logiforge',
+    'prepza',
+]
 
 # Security Settings (for production)
 if not DEBUG:

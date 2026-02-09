@@ -83,7 +83,14 @@ class ApiClient {
         }
 
         if (error.response?.status === 403) {
-          toast.error('You do not have permission to perform this action');
+          const detail = (error.response?.data as any)?.detail || '';
+          if (detail.includes('usage limit') || detail.includes('monthly limit')) {
+            toast.error('Monthly usage limit reached. Upgrade to Pro for more.');
+          } else if (detail.includes('premium') || detail.includes('Pro subscription')) {
+            toast.error('This is a Pro feature. Upgrade to unlock it.');
+          } else {
+            toast.error('You do not have permission to perform this action');
+          }
         } else if (error.response?.status === 500) {
           toast.error('Server error. Please try again later');
         }

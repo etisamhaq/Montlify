@@ -16,6 +16,7 @@ interface Tool {
   is_premium: boolean;
   is_implemented: boolean;
   usage_count: number;
+  user_has_access: boolean;
 }
 
 interface ToolsResponse {

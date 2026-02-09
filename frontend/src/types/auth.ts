@@ -8,12 +8,25 @@ export interface User {
   date_joined: string;
   subscription_tier: 'free' | 'pro';
   monthly_usage_count: number;
+  usage_limit: number;
+  usage_remaining: number;
   avatar?: string;
   bio?: string;
   preferred_language: string;
   email_notifications: boolean;
   dark_mode: boolean;
   is_pro: boolean;
+}
+
+export interface UsageInfo {
+  monthly_usage: number;
+  monthly_limit: number;
+  remaining: number;
+  percentage_used: number;
+  is_pro: boolean;
+  subscription_tier: string;
+  free_tool_slugs: string[];
+  premium_tool_slugs: string[];
 }
 
 export interface LoginCredentials {
