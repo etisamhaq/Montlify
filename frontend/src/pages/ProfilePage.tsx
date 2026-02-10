@@ -3,9 +3,9 @@ import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { 
-  UserCircleIcon, 
-  CreditCardIcon, 
+import {
+  UserCircleIcon,
+  CreditCardIcon,
   ShieldCheckIcon,
   ArrowUpIcon
 } from '@heroicons/react/24/outline';
@@ -113,7 +113,7 @@ const ProfileTab: React.FC = () => {
       <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
         Profile Information
       </h2>
-      
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
@@ -126,7 +126,7 @@ const ProfileTab: React.FC = () => {
               {...register('first_name')}
             />
           </div>
-          
+
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
               Last Name
@@ -138,7 +138,7 @@ const ProfileTab: React.FC = () => {
             />
           </div>
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             Username
@@ -149,7 +149,7 @@ const ProfileTab: React.FC = () => {
             {...register('username')}
           />
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             Email Address
@@ -161,7 +161,7 @@ const ProfileTab: React.FC = () => {
             disabled
           />
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             Bio
@@ -172,7 +172,7 @@ const ProfileTab: React.FC = () => {
             {...register('bio')}
           />
         </div>
-        
+
         <div className="flex justify-end">
           <button
             type="submit"
@@ -191,7 +191,7 @@ const ProfileTab: React.FC = () => {
 const SubscriptionTab: React.FC = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
-  
+
   const { data: subscriptionResponse } = useQuery({
     queryKey: ['subscription'],
     queryFn: () => apiClient.get('/payments/subscription/'),
@@ -211,7 +211,7 @@ const SubscriptionTab: React.FC = () => {
         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
           Current Plan
         </h2>
-        
+
         <div className="mb-6">
           <div>
             <div className="flex items-center justify-between mb-4">
@@ -220,13 +220,13 @@ const SubscriptionTab: React.FC = () => {
                   {user?.is_pro ? 'Pro Plan' : 'Free Plan'}
                 </h3>
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {user?.is_pro 
-                    ? 'Unlimited access to all tools' 
-                    : '100 uses per month'}
+                  {user?.is_pro
+                    ? 'Unlimited access to all tools'
+                    : `${user?.usage_limit || 50} uses per month`}
                 </p>
               </div>
               {!user?.is_pro && (
-                <button 
+                <button
                   className="btn btn-primary"
                   onClick={() => navigate('/pricing')}
                 >
@@ -235,16 +235,16 @@ const SubscriptionTab: React.FC = () => {
                 </button>
               )}
             </div>
-            
+
             {subscription && user?.is_pro && (
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 <p>Next billing date: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
-                <p>Amount: $5.00/month</p>
+                <p>Amount: $5/month</p>
               </div>
             )}
           </div>
         </div>
-        
+
         {/* Usage Stats */}
         <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
           <h4 className="text-sm font-medium text-gray-900 dark:text-white mb-4">
@@ -258,25 +258,44 @@ const SubscriptionTab: React.FC = () => {
             <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
               <div
                 className="bg-primary-600 h-2.5 rounded-full"
-                style={{ 
-                  width: `${Math.min((usage?.current_usage || 0) / (usage?.monthly_limit || 100) * 100, 100)}%` 
+                style={{
+                  width: `${Math.min((usage?.current_usage || 0) / (usage?.monthly_limit || 100) * 100, 100)}%`
                 }}
               ></div>
             </div>
           </div>
         </div>
       </div>
-      
+
       {user?.is_pro && (
         <div className="card">
           <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">
             Manage Subscription
           </h3>
           <div className="space-y-4">
-            <button className="btn btn-outline w-full">
+            <button
+              className="btn btn-outline w-full"
+              onClick={() => {
+                toast.success('Redirecting to payment portal...');
+                // Polar handles payment method updates via their portal
+                window.open('https://polar.sh/settings', '_blank');
+              }}
+            >
               Update Payment Method
             </button>
-            <button className="btn btn-outline w-full text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+            <button
+              className="btn btn-outline w-full text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+              onClick={async () => {
+                if (window.confirm('Are you sure you want to cancel your subscription? You will lose Pro access at the end of your billing period.')) {
+                  try {
+                    await apiClient.post('/payments/subscription/cancel/', { cancel_immediately: false });
+                    toast.success('Subscription cancelled. You will retain access until the end of your billing period.');
+                  } catch (error) {
+                    toast.error('Failed to cancel subscription. Please try again.');
+                  }
+                }
+              }}
+            >
               Cancel Subscription
             </button>
           </div>
@@ -311,7 +330,7 @@ const SecurityTab: React.FC = () => {
       <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
         Change Password
       </h2>
-      
+
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -328,7 +347,7 @@ const SecurityTab: React.FC = () => {
             </p>
           )}
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             New Password
@@ -336,7 +355,7 @@ const SecurityTab: React.FC = () => {
           <input
             type="password"
             className="input mt-1"
-            {...register('new_password', { 
+            {...register('new_password', {
               required: 'New password is required',
               minLength: { value: 8, message: 'Password must be at least 8 characters' }
             })}
@@ -347,7 +366,7 @@ const SecurityTab: React.FC = () => {
             </p>
           )}
         </div>
-        
+
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
             Confirm New Password
@@ -355,7 +374,7 @@ const SecurityTab: React.FC = () => {
           <input
             type="password"
             className="input mt-1"
-            {...register('new_password_confirm', { 
+            {...register('new_password_confirm', {
               required: 'Please confirm your new password',
               validate: value => value === newPassword || 'Passwords do not match'
             })}
@@ -366,7 +385,7 @@ const SecurityTab: React.FC = () => {
             </p>
           )}
         </div>
-        
+
         <div className="flex justify-end">
           <button type="submit" className="btn btn-primary">
             Change Password

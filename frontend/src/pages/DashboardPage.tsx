@@ -102,7 +102,7 @@ const DashboardPage: React.FC = () => {
   const { data: dashboardData, isLoading, refetch } = useQuery<DashboardData>({
     queryKey: ['dashboard-stats'],
     queryFn: () => apiClient.get('/dashboard/stats/'),
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 300000, // Refresh every 5 minutes
   });
 
   // Fetch recent activity
@@ -126,7 +126,7 @@ const DashboardPage: React.FC = () => {
     const date = new Date(dateString);
     const now = new Date();
     const diffInMinutes = Math.floor((now.getTime() - date.getTime()) / 60000);
-    
+
     if (diffInMinutes < 1) return 'Just now';
     if (diffInMinutes < 60) return `${diffInMinutes} minutes ago`;
     if (diffInMinutes < 1440) return `${Math.floor(diffInMinutes / 60)} hours ago`;
@@ -264,7 +264,7 @@ const DashboardPage: React.FC = () => {
           className="mt-6 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg p-4 border border-yellow-200 dark:border-yellow-800"
         >
           <p className="text-sm text-yellow-800 dark:text-yellow-200">
-            You're approaching your monthly limit. 
+            You're approaching your monthly limit.
             <Link to="/pricing" className="ml-1 font-medium underline">
               Upgrade to Pro
             </Link>
@@ -333,8 +333,8 @@ const DashboardPage: React.FC = () => {
               <option value="90d">Last 90 days</option>
             </select>
           </div>
-          <UsageChart 
-            chartType="line" 
+          <UsageChart
+            chartType="line"
             usageData={analyticsData?.usage_by_date}
           />
         </div>
@@ -342,7 +342,7 @@ const DashboardPage: React.FC = () => {
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
             Tool Performance
           </h3>
-          <UsageChart 
+          <UsageChart
             chartType="bar"
             toolUsage={analyticsData?.usage_by_tool.map(tool => ({
               name: tool.tool__name,
@@ -407,13 +407,13 @@ const DashboardPage: React.FC = () => {
                   <div className="flex items-center space-x-4">
                     <div className="flex-shrink-0">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                        activity.success 
-                          ? 'bg-green-100 dark:bg-green-900/30' 
+                        activity.success
+                          ? 'bg-green-100 dark:bg-green-900/30'
                           : 'bg-red-100 dark:bg-red-900/30'
                       }`}>
                         <SparklesIcon className={`h-6 w-6 ${
-                          activity.success 
-                            ? 'text-green-600 dark:text-green-400' 
+                          activity.success
+                            ? 'text-green-600 dark:text-green-400'
                             : 'text-red-600 dark:text-red-400'
                         }`} />
                       </div>

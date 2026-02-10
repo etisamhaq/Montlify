@@ -13,8 +13,7 @@ import logging
 from .models import Subscription, Payment, UsageQuota, Invoice
 from .serializers import (
     SubscriptionSerializer, PaymentSerializer, UsageQuotaSerializer,
-    InvoiceSerializer, CreateSubscriptionSerializer, CancelSubscriptionSerializer,
-    UpdatePaymentMethodSerializer
+    InvoiceSerializer, CreateSubscriptionSerializer, CancelSubscriptionSerializer
 )
 from .polar_service import PolarService
 
@@ -28,7 +27,11 @@ class SubscriptionView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        return self.request.user.subscription
+        try:
+            return self.request.user.subscription
+        except Subscription.DoesNotExist:
+            from django.http import Http404
+            raise Http404("No active subscription found")
 
 
 class CreateSubscriptionView(generics.GenericAPIView):
@@ -41,13 +44,13 @@ class CreateSubscriptionView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
 
         user = request.user
-        price_id = serializer.validated_data['price_id']
+        product_id = serializer.validated_data['product_id']
 
         try:
             # Create Polar checkout session
             success_url = request.build_absolute_uri('/dashboard?subscription=success')
             checkout = PolarService().create_checkout_session(
-                user, price_id, success_url
+                user, product_id, success_url
             )
 
             # Return checkout URL for frontend redirect
@@ -399,15 +402,14 @@ class PolarWebhookView(APIView):
                 user.save()
 
                 # Reset usage quota to free tier
-                usage_quota = user.usage_quota
-                usage_quota.monthly_limit = 100
-                usage_quota.save()
+                try:
+                    usage_quota = user.usage_quota
+                    usage_quota.monthly_limit = 100
+                    usage_quota.save()
+                except UsageQuota.DoesNotExist:
+                    pass
 
             logger.info(f"Subscription cancelled for user {user.email}")
 
         except Subscription.DoesNotExist:
             logger.error(f"Subscription not found for {subscription.id}")
-
-
-# Backwards compatibility - keep old webhook URL working temporarily
-StripeWebhookView = PolarWebhookView

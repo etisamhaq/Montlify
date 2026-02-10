@@ -108,7 +108,7 @@ class BaseToolView(APIView):
         user = request.user
 
         # Check if user has reached their usage limit
-        if not user.can_use_tool():
+        if not user.can_use_tool(self.tool_slug):
             usage_info = user.get_usage_info()
             self.permission_denied(
                 request,
@@ -138,9 +138,10 @@ class BaseToolView(APIView):
             tokens_used=len(str(input_data)) + len(str(output_data or ""))  # Simple estimation
         )
 
-        # Update user and tool usage counts
-        user.increment_usage()
-        tool.increment_usage()
+        # Only count successful requests toward usage limits
+        if not error_message:
+            user.increment_usage()
+            tool.increment_usage()
 
         return usage
 

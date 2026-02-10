@@ -14,27 +14,27 @@ class Tool(models.Model):
         ('seo', 'SEO Tools'),
         ('utility', 'Utility Tools'),
     )
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200, unique=True)
     slug = models.SlugField(max_length=200, unique=True)
     description = models.TextField()
     category = models.CharField(max_length=20, choices=TOOL_CATEGORIES)
     icon = models.CharField(max_length=50, help_text="Icon class name")
-    
+
     is_active = models.BooleanField(default=True)
     is_premium = models.BooleanField(default=False)
     is_implemented = models.BooleanField(default=True, help_text="Whether the tool has been implemented")
     external_url = models.URLField(max_length=500, blank=True, null=True, help_text="External URL for third-party tools")
-    
+
     # Configuration
     config = models.JSONField(default=dict, blank=True)
-    
+
     # Stats
     usage_count = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'tools'
         ordering = ['category', 'name']
@@ -42,31 +42,32 @@ class Tool(models.Model):
             models.Index(fields=['slug']),
             models.Index(fields=['category']),
         ]
-    
+
     def __str__(self):
         return self.name
-    
+
     def increment_usage(self):
-        self.usage_count += 1
-        self.save(update_fields=['usage_count'])
+        from django.db.models import F
+        Tool.objects.filter(pk=self.pk).update(usage_count=F('usage_count') + 1)
+        self.refresh_from_db(fields=['usage_count'])
 
 
 class ToolUsage(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='tool_usages')
     tool = models.ForeignKey(Tool, on_delete=models.CASCADE, related_name='usages')
-    
+
     # Input/Output
     input_data = models.JSONField()
     output_data = models.JSONField(null=True, blank=True)
-    
+
     # Metadata
     processing_time = models.FloatField(null=True, blank=True, help_text="Processing time in seconds")
     tokens_used = models.IntegerField(default=0)
     error_message = models.TextField(blank=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'tool_usages'
         ordering = ['-created_at']
@@ -74,7 +75,7 @@ class ToolUsage(models.Model):
             models.Index(fields=['user', 'created_at']),
             models.Index(fields=['tool', 'created_at']),
         ]
-    
+
     def __str__(self):
         return f"{self.user.email} - {self.tool.name} - {self.created_at}"
 
@@ -88,29 +89,29 @@ class Document(models.Model):
         ('email', 'Email'),
         ('other', 'Other'),
     )
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='documents')
-    
+
     title = models.CharField(max_length=500)
     content = models.TextField()
     document_type = models.CharField(max_length=20, choices=DOCUMENT_TYPES, default='text')
-    
+
     # Metadata
     word_count = models.IntegerField(default=0)
     language = models.CharField(max_length=10, default='en')
     is_public = models.BooleanField(default=False)
-    
+
     # Related tool usage
     tool_usage = models.ForeignKey(ToolUsage, on_delete=models.SET_NULL, null=True, blank=True)
-    
+
     # Version control
     version = models.IntegerField(default=1)
     parent_document = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='versions')
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'documents'
         ordering = ['-updated_at']
@@ -118,14 +119,14 @@ class Document(models.Model):
             models.Index(fields=['user', 'updated_at']),
             models.Index(fields=['document_type']),
         ]
-    
+
     def __str__(self):
         return f"{self.title} - {self.user.email}"
-    
+
     def calculate_word_count(self):
         self.word_count = len(self.content.split())
         self.save(update_fields=['word_count'])
-    
+
     def create_version(self):
         new_version = Document.objects.create(
             user=self.user,
@@ -149,25 +150,25 @@ class Template(models.Model):
         ('marketing', 'Marketing'),
         ('personal', 'Personal'),
     )
-    
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=200, unique=True)
     description = models.TextField()
     category = models.CharField(max_length=20, choices=TEMPLATE_CATEGORIES)
-    
+
     # Template content with placeholders
     content = models.TextField()
     variables = models.JSONField(default=list, help_text="List of variable names in the template")
-    
+
     # Metadata
     is_premium = models.BooleanField(default=False)
     usage_count = models.IntegerField(default=0)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     class Meta:
         db_table = 'templates'
         ordering = ['category', 'name']
@@ -175,31 +176,32 @@ class Template(models.Model):
             models.Index(fields=['slug']),
             models.Index(fields=['category']),
         ]
-    
+
     def __str__(self):
         return self.name
-    
+
     def increment_usage(self):
-        self.usage_count += 1
-        self.save(update_fields=['usage_count'])
+        from django.db.models import F
+        Template.objects.filter(pk=self.pk).update(usage_count=F('usage_count') + 1)
+        self.refresh_from_db(fields=['usage_count'])
 
 
 class SavedResult(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_results')
     tool_usage = models.ForeignKey(ToolUsage, on_delete=models.CASCADE)
-    
+
     title = models.CharField(max_length=500)
     notes = models.TextField(blank=True)
     is_favorite = models.BooleanField(default=False)
-    
+
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         db_table = 'saved_results'
         ordering = ['-created_at']
         unique_together = ['user', 'tool_usage']
-    
+
     def __str__(self):
         return f"{self.title} - {self.user.email}"
 

@@ -140,9 +140,12 @@ class User(AbstractBaseUser, PermissionsMixin):
         }
 
     def increment_usage(self):
-        self.monthly_usage_count += 1
-        self.total_usage_count += 1
-        self.save(update_fields=['monthly_usage_count', 'total_usage_count'])
+        from django.db.models import F
+        User.objects.filter(pk=self.pk).update(
+            monthly_usage_count=F('monthly_usage_count') + 1,
+            total_usage_count=F('total_usage_count') + 1
+        )
+        self.refresh_from_db(fields=['monthly_usage_count', 'total_usage_count'])
 
     def reset_monthly_usage(self):
         self.monthly_usage_count = 0
@@ -161,8 +164,8 @@ class PasswordResetToken(models.Model):
         ordering = ['-created_at']
 
     def is_valid(self):
-        # Token is valid for 1 hour
-        return not self.used and (timezone.now() - self.created_at).seconds < 3600
+        # Token is valid for 1 hour (3600 seconds)
+        return not self.used and (timezone.now() - self.created_at).total_seconds() < 3600
 
 
 class EmailVerificationToken(models.Model):
@@ -176,5 +179,5 @@ class EmailVerificationToken(models.Model):
         ordering = ['-created_at']
 
     def is_valid(self):
-        # Token is valid for 24 hours
-        return not self.used and (timezone.now() - self.created_at).days < 1
+        # Token is valid for 24 hours (86400 seconds)
+        return not self.used and (timezone.now() - self.created_at).total_seconds() < 86400

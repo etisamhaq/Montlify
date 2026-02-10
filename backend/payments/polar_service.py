@@ -2,6 +2,8 @@
 Polar Payment Service
 Handles all Polar API interactions for subscriptions and payments
 """
+import hashlib
+import hmac
 import logging
 from django.conf import settings
 from django.utils import timezone
@@ -306,19 +308,32 @@ class PolarService:
     @staticmethod
     def verify_webhook_signature(payload: bytes, signature: str, secret: str = None) -> bool:
         """
-        Verify webhook signature
+        Verify Polar webhook signature using HMAC-SHA256.
 
-        Note: Polar webhook verification should be done using their SDK or
-        by comparing the webhook secret. Implement based on Polar's documentation.
+        Polar signs webhooks by computing HMAC-SHA256 of the raw request body
+        using the webhook secret and sending the hex digest in the
+        X-Polar-Signature header.
         """
         webhook_secret = secret or settings.POLAR_WEBHOOK_SECRET
         if not webhook_secret:
-            logger.warning("POLAR_WEBHOOK_SECRET not configured, skipping verification")
-            return True
+            logger.error("POLAR_WEBHOOK_SECRET not configured — rejecting webhook")
+            return False
 
-        # For now, return True - implement proper verification based on Polar docs
-        # Polar uses HMAC-SHA256 for webhook signatures
-        return True
+        if not signature:
+            logger.warning("No signature provided in webhook request")
+            return False
+
+        try:
+            expected = hmac.new(
+                webhook_secret.encode('utf-8'),
+                payload if isinstance(payload, bytes) else payload.encode('utf-8'),
+                hashlib.sha256,
+            ).hexdigest()
+
+            return hmac.compare_digest(expected, signature)
+        except Exception as e:
+            logger.error(f"Webhook signature verification failed: {e}")
+            return False
 
     @classmethod
     def parse_webhook_event(cls, payload: Dict[str, Any], event_type: str) -> Dict[str, Any]:

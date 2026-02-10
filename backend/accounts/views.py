@@ -62,7 +62,9 @@ class RegisterView(generics.CreateAPIView):
             logger.error(f"Failed to send verification email: {e}")
 
     def create(self, request, *args, **kwargs):
-        logger.info(f"Registration request data: {request.data}")
+        # Log registration attempt without sensitive data
+        safe_data = {k: v for k, v in request.data.items() if k not in ('password', 'password_confirm', 'password2')}
+        logger.info(f"Registration request from: {safe_data.get('email', 'unknown')}")
         serializer = self.get_serializer(data=request.data)
 
         if not serializer.is_valid():

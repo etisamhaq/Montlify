@@ -162,7 +162,7 @@ const PrivacyPage: React.FC = () => {
               <li className="flex items-start">
                 <span className="text-primary-600 mr-2">•</span>
                 <span className="text-gray-600 dark:text-gray-300">
-                  Payment processors (Stripe, PayPal) for secure transactions
+                  Payment processors (Polar) for secure transactions
                 </span>
               </li>
               <li className="flex items-start">

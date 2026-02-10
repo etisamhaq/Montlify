@@ -44,8 +44,8 @@ class RateLimitMiddleware(MiddlewareMixin):
 
         # Tool-specific limits
         self.tool_limits = {
-            'ai-paraphrasing': {'per_minute': 10, 'per_hour': 100},
-            'grammar-checker': {'per_minute': 20, 'per_hour': 200},
+            'paraphrase': {'per_minute': 10, 'per_hour': 100},
+            'grammar-check': {'per_minute': 20, 'per_hour': 200},
             'essay-generator': {'per_minute': 5, 'per_hour': 50},
             'research-assistant': {'per_minute': 3, 'per_hour': 30},
         }
@@ -124,9 +124,12 @@ class RateLimitMiddleware(MiddlewareMixin):
             return 'anonymous'
 
         # Check if user has premium subscription
-        if hasattr(request.user, 'subscription'):
-            if request.user.subscription and request.user.subscription.is_active:
+        try:
+            subscription = request.user.subscription
+            if subscription and subscription.is_active:
                 return 'premium'
+        except Exception:
+            pass
 
         return 'authenticated'
 
@@ -211,7 +214,7 @@ class RateLimitMiddleware(MiddlewareMixin):
             result = pipe.execute()
 
             return result[0]
-        except:
+        except Exception:
             # Fallback to Django cache
             current = cache.get(cache_key, 0)
             new_value = current + 1
@@ -227,7 +230,7 @@ class RateLimitMiddleware(MiddlewareMixin):
             redis = get_redis_connection("default")
             value = redis.get(cache_key)
             return int(value) if value else 0
-        except:
+        except Exception:
             return cache.get(cache_key, 0)
 
     def _extract_tool_slug(self, path: str) -> Optional[str]:

@@ -7,13 +7,13 @@ User = get_user_model()
 
 class SubscriptionSerializer(serializers.ModelSerializer):
     is_active = serializers.ReadOnlyField()
-    
+
     class Meta:
         model = Subscription
         fields = [
-            'id', 'stripe_subscription_id', 'status', 
+            'id', 'polar_subscription_id', 'status',
             'current_period_start', 'current_period_end',
-            'cancel_at_period_end', 'is_active', 
+            'cancel_at_period_end', 'is_active',
             'created_at', 'updated_at'
         ]
         read_only_fields = fields
@@ -23,7 +23,7 @@ class PaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Payment
         fields = [
-            'id', 'stripe_payment_intent_id', 'amount',
+            'id', 'polar_transaction_id', 'amount',
             'currency', 'status', 'description',
             'created_at'
         ]
@@ -32,7 +32,7 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 class UsageQuotaSerializer(serializers.ModelSerializer):
     has_credits = serializers.ReadOnlyField()
-    
+
     class Meta:
         model = UsageQuota
         fields = [
@@ -54,13 +54,8 @@ class InvoiceSerializer(serializers.ModelSerializer):
 
 
 class CreateSubscriptionSerializer(serializers.Serializer):
-    price_id = serializers.CharField(required=True)
-    payment_method_id = serializers.CharField(required=True)
+    product_id = serializers.CharField(required=True)
 
 
 class CancelSubscriptionSerializer(serializers.Serializer):
     cancel_immediately = serializers.BooleanField(default=False)
-
-
-class UpdatePaymentMethodSerializer(serializers.Serializer):
-    payment_method_id = serializers.CharField(required=True)

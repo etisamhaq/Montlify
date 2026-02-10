@@ -24,5 +24,4 @@ urlpatterns = [
 
     # Webhooks
     path('webhook/polar/', views.PolarWebhookView.as_view(), name='polar_webhook'),
-    path('webhook/stripe/', views.StripeWebhookView.as_view(), name='stripe_webhook'),  # Keep for backwards compatibility
 ]

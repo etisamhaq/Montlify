@@ -315,15 +315,24 @@ Sincerely,
 
 
 def create_superuser():
-    """Create a superuser if it doesn't exist"""
-    if not User.objects.filter(email='admin@aiwritingplatform.com').exists():
+    """Create a superuser if it doesn't exist. Reads credentials from env vars."""
+    email = os.environ.get('DJANGO_SUPERUSER_EMAIL', '')
+    password = os.environ.get('DJANGO_SUPERUSER_PASSWORD', '')
+
+    if not email or not password:
+        print("Skipping superuser creation: set DJANGO_SUPERUSER_EMAIL and DJANGO_SUPERUSER_PASSWORD env vars")
+        return
+
+    if not User.objects.filter(email=email).exists():
         User.objects.create_superuser(
-            email='admin@aiwritingplatform.com',
-            password='admin123',
+            email=email,
+            password=password,
             first_name='Admin',
             last_name='User'
         )
-        print("Created superuser: admin@aiwritingplatform.com / admin123")
+        print(f"Created superuser: {email}")
+    else:
+        print(f"Superuser {email} already exists")
 
 
 if __name__ == '__main__':

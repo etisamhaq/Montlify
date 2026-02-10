@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from './store/authStore';
@@ -22,6 +22,7 @@ import BlogPostPage from './pages/BlogPostPage';
 import FeaturesPage from './pages/FeaturesPage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -117,8 +118,10 @@ function App() {
               </Route>
             </Route>
 
-            {/* Catch all */}
-            <Route path="*" element={<Navigate to="/" replace />} />
+            {/* Catch all - 404 */}
+            <Route element={<MainLayout />}>
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
           </Routes>
           </div>
           </AppWithAnalytics>
