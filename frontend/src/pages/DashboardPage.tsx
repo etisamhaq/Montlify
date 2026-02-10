@@ -9,6 +9,8 @@ import {
   ArrowDownIcon,
   ArrowPathIcon,
   CalendarIcon,
+  GiftIcon,
+  FireIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery } from '@tanstack/react-query';
@@ -115,6 +117,12 @@ const DashboardPage: React.FC = () => {
   const { data: analyticsData } = useQuery<AnalyticsData>({
     queryKey: ['tool-analytics', analyticsPeriod],
     queryFn: () => apiClient.get(`/dashboard/analytics/?period=${analyticsPeriod}`),
+  });
+
+  // Fetch rewards summary
+  const { data: rewardsData } = useQuery<{ balance: number; current_streak: number; total_earned: number }>({
+    queryKey: ['reward-balance'],
+    queryFn: () => apiClient.get('/rewards/balance/'),
   });
 
   const handleRefresh = () => {
@@ -254,6 +262,51 @@ const DashboardPage: React.FC = () => {
           </motion.div>
         ))}
       </div>
+
+      {/* Rewards Summary */}
+      {rewardsData && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.35 }}
+          className="mt-6"
+        >
+          <Link
+            to="/profile"
+            onClick={() => sessionStorage.setItem('profileTab', 'rewards')}
+            className="block card bg-gradient-to-r from-yellow-50 via-amber-50 to-orange-50 dark:from-yellow-900/20 dark:via-amber-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-6">
+                <div className="flex items-center">
+                  <span className="text-2xl mr-2">🪙</span>
+                  <div>
+                    <p className="text-xs font-medium text-yellow-700 dark:text-yellow-400">Coins</p>
+                    <p className="text-xl font-bold text-yellow-900 dark:text-yellow-200">{rewardsData.balance}</p>
+                  </div>
+                </div>
+                <div className="flex items-center">
+                  <FireIcon className="h-6 w-6 text-orange-500 mr-2" />
+                  <div>
+                    <p className="text-xs font-medium text-orange-700 dark:text-orange-400">Streak</p>
+                    <p className="text-xl font-bold text-orange-900 dark:text-orange-200">{rewardsData.current_streak} days</p>
+                  </div>
+                </div>
+                <div className="flex items-center">
+                  <GiftIcon className="h-6 w-6 text-green-500 mr-2" />
+                  <div>
+                    <p className="text-xs font-medium text-green-700 dark:text-green-400">Total Earned</p>
+                    <p className="text-xl font-bold text-green-900 dark:text-green-200">{rewardsData.total_earned}</p>
+                  </div>
+                </div>
+              </div>
+              <span className="text-sm text-primary-600 dark:text-primary-400 font-medium">
+                View Rewards →
+              </span>
+            </div>
+          </Link>
+        </motion.div>
+      )}
 
       {/* Usage Progress Alert */}
       {!user?.is_pro && (dashboardData?.stats.monthly_usage.percentage || 0) > 80 && (

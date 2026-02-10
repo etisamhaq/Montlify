@@ -7,20 +7,30 @@ import {
   UserCircleIcon,
   CreditCardIcon,
   ShieldCheckIcon,
-  ArrowUpIcon
+  ArrowUpIcon,
+  GiftIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import { authService } from '../services/auth';
+import RewardsTab from '../components/rewards/RewardsTab';
 
 const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuthStore();
-  const [activeTab, setActiveTab] = useState('profile');
+  const [activeTab, setActiveTab] = useState(() => {
+    const saved = sessionStorage.getItem('profileTab');
+    if (saved) {
+      sessionStorage.removeItem('profileTab');
+      return saved;
+    }
+    return 'profile';
+  });
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: UserCircleIcon },
     { id: 'subscription', name: 'Subscription', icon: CreditCardIcon },
+    { id: 'rewards', name: 'Rewards', icon: GiftIcon },
     { id: 'security', name: 'Security', icon: ShieldCheckIcon },
   ];
 
@@ -66,6 +76,7 @@ const ProfilePage: React.FC = () => {
           >
             {activeTab === 'profile' && <ProfileTab />}
             {activeTab === 'subscription' && <SubscriptionTab />}
+            {activeTab === 'rewards' && <RewardsTab />}
             {activeTab === 'security' && <SecurityTab />}
           </motion.div>
         </div>

@@ -4,6 +4,7 @@ import { Disclosure, Menu, Transition } from '@headlessui/react';
 import { Bars3Icon, XMarkIcon, UserCircleIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useTheme } from '../contexts/ThemeContext';
+import CoinDisplay from './rewards/CoinDisplay';
 
 const Header: React.FC = () => {
   const navigate = useNavigate();
@@ -75,7 +76,12 @@ const Header: React.FC = () => {
                     <MoonIcon className="h-5 w-5" />
                   )}
                 </button>
-                
+
+                {/* Coin Display */}
+                <div className="ml-2">
+                  <CoinDisplay />
+                </div>
+
                 {isAuthenticated ? (
                   <Menu as="div" className="relative ml-3">
                     <div>
