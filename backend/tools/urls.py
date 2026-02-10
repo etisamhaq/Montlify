@@ -54,6 +54,11 @@ urlpatterns = [
     path('video-chat/summary/', views.VideoSummaryView.as_view(), name='video_summary'),
     path('video-chat/key-moments/', views.VideoKeyMomentsView.as_view(), name='video_key_moments'),
 
+    # Content Repurposer endpoints
+    path('content-repurposer/process/', views.ContentRepurposerProcessView.as_view(), name='content_repurposer_process'),
+    path('content-repurposer/generate/', views.ContentRepurposerGenerateView.as_view(), name='content_repurposer_generate'),
+    path('content-repurposer/regenerate/', views.ContentRepurposerRegenerateView.as_view(), name='content_repurposer_regenerate'),
+
     # Image Comparison endpoints
     path('image-comparison/compare/', views.ImageComparisonView.as_view(), name='image_comparison'),
 

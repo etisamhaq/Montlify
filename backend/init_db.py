@@ -237,6 +237,15 @@ def create_tools():
             'is_premium': True,
             'is_implemented': True,
         },
+        {
+            'name': 'AI Content Repurposer',
+            'slug': 'content-repurposer',
+            'description': 'Transform any YouTube video or audio file into platform-ready content. Automatically transcribe, extract key insights, and generate LinkedIn posts, Twitter/X threads, and newsletter drafts in one click.',
+            'category': 'seo',
+            'icon': 'sparkles',
+            'is_premium': True,
+            'is_implemented': True,
+        },
     ]
 
     for tool_data in tools:

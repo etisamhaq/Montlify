@@ -306,3 +306,53 @@ class KeywordExtractorSerializer(serializers.Serializer):
     text = serializers.CharField(max_length=10000)
     max_keywords = serializers.IntegerField(min_value=5, max_value=30, default=10)
 
+
+# ---- Content Repurposer Serializers ---------------------------------
+
+class ContentRepurposerProcessSerializer(serializers.Serializer):
+    """Input: YouTube URL *or* audio file upload"""
+    url = serializers.URLField(required=False, help_text="YouTube video URL")
+    # audio_file handled via request.FILES in the view
+
+    def validate_url(self, value):
+        valid_domains = ['youtube.com', 'youtu.be', 'www.youtube.com']
+        from urllib.parse import urlparse
+        parsed = urlparse(value)
+        if not any(domain in parsed.netloc for domain in valid_domains):
+            raise serializers.ValidationError(
+                "Only YouTube URLs are supported. Please provide a valid YouTube video URL."
+            )
+        return value
+
+    def validate(self, attrs):
+        # At least one input source must be present
+        # (audio_file is checked in the view since it comes from request.FILES)
+        return attrs
+
+
+class ContentRepurposerGenerateSerializer(serializers.Serializer):
+    """Generate platform-specific content from transcript + insights"""
+    transcript = serializers.CharField(required=True)
+    insights = serializers.JSONField(required=True)
+    source_title = serializers.CharField(required=False, default="")
+    platforms = serializers.ListField(
+        child=serializers.ChoiceField(choices=['linkedin', 'twitter', 'newsletter']),
+        required=False,
+        default=['linkedin', 'twitter', 'newsletter'],
+    )
+
+
+class ContentRepurposerRegenerateSerializer(serializers.Serializer):
+    """Re-generate content for a single platform"""
+    platform = serializers.ChoiceField(
+        choices=['linkedin', 'twitter', 'newsletter'],
+        required=True,
+    )
+    transcript = serializers.CharField(required=True)
+    insights = serializers.JSONField(required=True)
+    source_title = serializers.CharField(required=False, default="")
+    instructions = serializers.CharField(
+        required=False, default="",
+        max_length=500,
+        help_text="Optional instructions for regeneration (e.g. 'make it shorter', 'more casual')"
+    )

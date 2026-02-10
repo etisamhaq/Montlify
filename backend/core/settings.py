@@ -309,6 +309,7 @@ PREMIUM_TOOL_SLUGS = [
     'plagiarism-check',
     'logiforge',
     'prepza',
+    'content-repurposer',
 ]
 
 # Security Settings (for production)

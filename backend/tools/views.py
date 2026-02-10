@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
 from django.conf import settings
+import os
 import time
 import logging
 
@@ -1836,3 +1837,197 @@ class KeywordExtractorView(BaseToolView):
                 error_message=str(e)
             )
             return self.handle_ai_error(e, "Keyword Extractor")
+
+
+# ==================================================================
+#  Content Repurposer Views
+# ==================================================================
+
+class ContentRepurposerProcessView(BaseToolView):
+    """
+    Step 1: Accept YouTube URL or audio file upload → transcribe → extract insights.
+    Multipart form: either `url` field or `audio_file` file upload.
+    """
+    tool_slug = 'content-repurposer'
+
+    def post(self, request):
+        from .serializers import ContentRepurposerProcessSerializer
+        from .content_repurposer_service import ContentRepurposerService
+        from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+        import time
+
+        serializer = ContentRepurposerProcessSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        youtube_url = serializer.validated_data.get('url')
+        audio_file = request.FILES.get('audio_file')
+
+        if not youtube_url and not audio_file:
+            return Response(
+                {'error': 'Please provide either a YouTube URL or an audio file.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Validate audio file type if provided
+        if audio_file:
+            allowed_types = ['audio/mpeg', 'audio/wav', 'audio/mp3', 'audio/x-wav',
+                             'audio/wave', 'audio/mp4', 'audio/ogg', 'video/mp4']
+            allowed_extensions = ['.mp3', '.wav', '.m4a', '.ogg', '.mp4']
+            ext = os.path.splitext(audio_file.name)[1].lower()
+            if audio_file.content_type not in allowed_types and ext not in allowed_extensions:
+                return Response(
+                    {'error': f'Unsupported audio format: {audio_file.content_type}. Supported: MP3, WAV, M4A, OGG.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if audio_file.size > 25 * 1024 * 1024:
+                return Response(
+                    {'error': 'Audio file too large. Maximum size is 25 MB.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        tool = self.get_tool()
+        start_time = time.time()
+
+        try:
+            service = ContentRepurposerService()
+            result = service.process(youtube_url=youtube_url, audio_file=audio_file)
+            processing_time = time.time() - start_time
+
+            if result.get('success'):
+                usage = self.create_usage_record(
+                    user=request.user,
+                    tool=tool,
+                    input_data={
+                        'url': youtube_url or '',
+                        'audio_file_name': audio_file.name if audio_file else '',
+                    },
+                    output_data={
+                        'source_title': result.get('source_title', ''),
+                        'word_count': result.get('word_count', 0),
+                        'insights_keys': list(result.get('insights', {}).keys()),
+                    },
+                    processing_time=processing_time,
+                )
+
+                response_data = {
+                    'success': True,
+                    'source_title': result['source_title'],
+                    'source_meta': result.get('source_meta', {}),
+                    'transcript': result['transcript'],
+                    'word_count': result['word_count'],
+                    'insights': result['insights'],
+                    'usage_id': usage.id if usage else None,
+                    'processing_time': processing_time,
+                }
+
+                # Attach reward data
+                reward_data = getattr(self, '_last_reward_data', None)
+                if reward_data:
+                    response_data['rewards'] = reward_data
+
+                return Response(response_data)
+            else:
+                return Response(
+                    {'error': result.get('error', 'Processing failed')},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data={'url': youtube_url or '', 'audio_file_name': audio_file.name if audio_file else ''},
+                output_data=None, processing_time=processing_time, error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Content Repurposer")
+
+
+class ContentRepurposerGenerateView(BaseToolView):
+    """
+    Step 2: Generate platform-specific content from transcript + insights.
+    Does NOT count as an extra usage (process step already counted).
+    """
+    tool_slug = 'content-repurposer'
+
+    def post(self, request):
+        from .serializers import ContentRepurposerGenerateSerializer
+        from .content_repurposer_service import ContentRepurposerService
+        import time
+
+        serializer = ContentRepurposerGenerateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        start_time = time.time()
+
+        try:
+            service = ContentRepurposerService()
+            result = service.generate(
+                transcript=serializer.validated_data['transcript'],
+                insights=serializer.validated_data['insights'],
+                source_title=serializer.validated_data.get('source_title', ''),
+                platforms=serializer.validated_data.get('platforms'),
+            )
+            processing_time = time.time() - start_time
+
+            if result.get('success'):
+                return Response({
+                    'success': True,
+                    'content': result['content'],
+                    'processing_time': processing_time,
+                })
+            else:
+                return Response(
+                    {'error': result.get('error', 'Generation failed')},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except Exception as e:
+            return self.handle_ai_error(e, "Content Repurposer Generate")
+
+
+class ContentRepurposerRegenerateView(BaseToolView):
+    """
+    Step 3: Regenerate content for a single platform.
+    Does NOT count as an extra usage.
+    """
+    tool_slug = 'content-repurposer'
+
+    def post(self, request):
+        from .serializers import ContentRepurposerRegenerateSerializer
+        from .content_repurposer_service import ContentRepurposerService
+        import time
+
+        serializer = ContentRepurposerRegenerateSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        start_time = time.time()
+
+        try:
+            service = ContentRepurposerService()
+            result = service.regenerate_section(
+                platform=serializer.validated_data['platform'],
+                transcript=serializer.validated_data['transcript'],
+                insights=serializer.validated_data['insights'],
+                source_title=serializer.validated_data.get('source_title', ''),
+                instructions=serializer.validated_data.get('instructions', ''),
+            )
+            processing_time = time.time() - start_time
+
+            if result.get('success'):
+                return Response({
+                    'success': True,
+                    'platform': result['platform'],
+                    'content': result['content'],
+                    'processing_time': processing_time,
+                })
+            else:
+                return Response(
+                    {'error': result.get('error', 'Regeneration failed')},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        except Exception as e:
+            return self.handle_ai_error(e, "Content Repurposer Regenerate")
