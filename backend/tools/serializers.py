@@ -301,3 +301,8 @@ class LinkedInPostOptimizerSerializer(serializers.Serializer):
     include_cta = serializers.BooleanField(default=True, required=False)
     include_emoji = serializers.BooleanField(default=True, required=False)
 
+
+class KeywordExtractorSerializer(serializers.Serializer):
+    text = serializers.CharField(max_length=10000)
+    max_keywords = serializers.IntegerField(min_value=5, max_value=30, default=10)
+

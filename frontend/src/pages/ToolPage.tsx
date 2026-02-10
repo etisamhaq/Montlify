@@ -10,7 +10,7 @@ import { useAuthStore } from '../store/authStore';
 // Tool-specific components
 import ParaphraseTool from '../components/tools/ParaphraseTool';
 import GrammarCheckTool from '../components/tools/GrammarCheckTool';
-import EssayGeneratorTool from '../components/tools/EssayGeneratorTool';
+import EssayWriterTool from '../components/tools/EssayWriterTool';
 import TextSummarizer from '../components/tools/TextSummarizer';
 import PlagiarismCheckTool from '../components/tools/PlagiarismCheckTool';
 import WritingImproverTool from '../components/tools/WritingImproverTool';
@@ -30,6 +30,7 @@ import VideoDownloader from '../components/tools/VideoDownloader';
 import VideoChat from '../components/tools/VideoChat';
 import ImageComparison from '../components/tools/ImageComparison';
 import LinkedInPostOptimizer from '../components/tools/LinkedInPostOptimizer';
+import KeywordExtractorTool from '../components/tools/KeywordExtractorTool';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
@@ -48,7 +49,7 @@ interface Tool {
 const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'paraphrase': ParaphraseTool,
   'grammar-check': GrammarCheckTool,
-  'essay-generator': EssayGeneratorTool,
+  'essay-writer': EssayWriterTool,
   'summarizer': TextSummarizer,
   'plagiarism-check': PlagiarismCheckTool,
   'writing-improver': WritingImproverTool,
@@ -68,6 +69,7 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'video-chat': VideoChat,
   'image-comparison': ImageComparison,
   'linkedin-post-optimizer': LinkedInPostOptimizer,
+  'keyword-extractor': KeywordExtractorTool,
   'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
   'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };
@@ -80,9 +82,10 @@ const ToolPage: React.FC = () => {
   const { data: tool, isLoading, error } = useQuery<Tool>({
     queryKey: ['tool', slug],
     queryFn: async () => {
-      // First try to get from the tools list (since detail endpoint has issues)
+      // Get from the tools list
       const toolsResponse = await apiClient.get('/tools/');
-      const foundTool = (toolsResponse as any).results?.find((t: any) => t.slug === slug);
+      const toolsList = Array.isArray(toolsResponse) ? toolsResponse : (toolsResponse as any).results || [];
+      const foundTool = toolsList.find((t: any) => t.slug === slug);
       if (foundTool) {
         return foundTool as Tool;
       }

@@ -143,7 +143,12 @@ class UsageQuotaView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_object(self):
-        quota, _ = UsageQuota.objects.get_or_create(user=self.request.user)
+        user = self.request.user
+        quota, _ = UsageQuota.objects.get_or_create(user=user)
+        # Sync quota with actual user data to keep them consistent
+        quota.monthly_limit = user.get_usage_limit()
+        quota.current_usage = user.monthly_usage_count
+        quota.save(update_fields=['monthly_limit', 'current_usage'])
         return quota
 
 

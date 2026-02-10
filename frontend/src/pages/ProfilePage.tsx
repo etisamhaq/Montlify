@@ -202,8 +202,8 @@ const SubscriptionTab: React.FC = () => {
     queryFn: () => apiClient.get('/payments/usage-quota/'),
   });
 
-  const subscription = (subscriptionResponse as any)?.data;
-  const usage = (usageResponse as any)?.data;
+  const subscription = subscriptionResponse as any;
+  const usage = usageResponse as any;
 
   return (
     <div className="space-y-6">

@@ -33,6 +33,7 @@ urlpatterns = [
     path('content-calendar/', views.ContentCalendarView.as_view(), name='content_calendar'),
     path('course-outline-creator/', views.CourseOutlineCreatorView.as_view(), name='course_outline_creator'),
     path('linkedin-post-optimizer/', views.LinkedInPostOptimizerView.as_view(), name='linkedin_post_optimizer'),
+    path('keyword-extractor/', views.KeywordExtractorView.as_view(), name='keyword_extractor'),
 
     # VisiSense AI endpoints
     path('visisense-ai/analyze/', views.VisiSenseAnalyzeView.as_view(), name='visisense_analyze'),

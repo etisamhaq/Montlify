@@ -46,7 +46,7 @@ const ToolsPage: React.FC = () => {
     },
   });
 
-  const tools = toolsData?.results || [];
+  const tools = Array.isArray(toolsData) ? toolsData : (toolsData?.results || []);
 
   const filteredTools = tools?.filter(tool =>
     tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||

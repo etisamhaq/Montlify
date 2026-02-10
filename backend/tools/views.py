@@ -18,7 +18,7 @@ from .serializers import (
     SummarizerSerializer, PlagiarismCheckSerializer, WritingImproverSerializer,
     OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
     ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
-    QuizGeneratorSerializer, MetaDescriptionSerializer,
+    QuizGeneratorSerializer, MetaDescriptionSerializer, KeywordExtractorSerializer,
 )
 from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
@@ -33,6 +33,7 @@ class ToolListView(generics.ListAPIView):
     """List all available tools"""
     serializer_class = ToolSerializer
     permission_classes = [permissions.AllowAny]
+    pagination_class = None  # Return all tools without pagination
 
     def get_queryset(self):
         queryset = Tool.objects.filter(is_active=True)
@@ -1752,3 +1753,49 @@ class LinkedInPostOptimizerView(BaseToolView):
                 error_message=str(e)
             )
             return self.handle_ai_error(e, "LinkedIn Post Optimizer")
+
+
+class KeywordExtractorView(BaseToolView):
+    """Extract keywords from text"""
+    tool_slug = 'keyword-extractor'
+
+    def post(self, request):
+        serializer = KeywordExtractorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.extract_keywords(
+                text=serializer.validated_data['text'],
+                max_keywords=serializer.validated_data.get('max_keywords', 10)
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time
+            )
+
+            return Response({
+                'result': result,
+                'usage_id': usage.id if usage else None,
+                'processing_time': processing_time
+            })
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e)
+            )
+            return self.handle_ai_error(e, "Keyword Extractor")

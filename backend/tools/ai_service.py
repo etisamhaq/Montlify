@@ -1269,3 +1269,64 @@ IMPORTANT: Use \\n for line breaks in the optimized_post, not actual newlines.""
                 "tips": [],
                 "error": "Failed to optimize. Please try again."
             }
+
+    def extract_keywords(self, text: str, max_keywords: int = 10) -> Dict:
+        """Extract keywords and key phrases from text"""
+        messages = [
+            {"role": "system", "content": f"""You are an expert SEO and content analysis specialist. Extract the most important keywords and key phrases from the given text.
+
+Return a valid JSON object with this exact structure:
+{{
+    "keywords": [
+        {{"keyword": "example keyword", "relevance": 0.95, "category": "topic"}},
+        ...
+    ],
+    "summary": "A brief one-sentence summary of the text content"
+}}
+
+Rules:
+- Extract up to {max_keywords} keywords/phrases
+- Each keyword should have a relevance score from 0.0 to 1.0
+- Categorize each keyword as one of: "topic", "entity", "concept", "action", "descriptor"
+- Sort by relevance (highest first)
+- Include both single words and multi-word phrases
+- Focus on SEO-relevant and content-relevant terms
+- Return ONLY valid JSON, no other text"""},
+            {"role": "user", "content": f"Extract keywords from this text:\n\n{text}"}
+        ]
+
+        response = self._generate_completion(messages, temperature=0.3, max_tokens=1000)
+
+        try:
+            import json
+            # Clean up response
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned[3:]
+                cleaned = cleaned.rsplit('```', 1)[0]
+            result = json.loads(cleaned)
+
+            # Ensure proper structure
+            if 'keywords' not in result:
+                result = {'keywords': [], 'summary': ''}
+
+            # Sort by relevance and limit
+            result['keywords'] = sorted(
+                result['keywords'][:max_keywords],
+                key=lambda x: x.get('relevance', 0),
+                reverse=True
+            )
+
+            return result
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Keyword extraction parse error: {e}")
+            # Fallback: extract simple keywords from the response
+            words = response.split(',')
+            keywords = [
+                {"keyword": w.strip().strip('"').strip("'"), "relevance": 0.5, "category": "topic"}
+                for w in words[:max_keywords] if w.strip()
+            ]
+            return {
+                "keywords": keywords,
+                "summary": "Keywords extracted from text content."
+            }
