@@ -1,0 +1,114 @@
+from rest_framework import generics, permissions, status
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework.pagination import PageNumberPagination
+
+from .models import CoinTransaction, RedemptionTier, UserAchievement
+from .serializers import (
+    CoinTransactionSerializer,
+    RedemptionTierSerializer,
+    UserAchievementSerializer,
+    RedeemRequestSerializer,
+)
+from .services import RewardService
+
+
+class SmallPagination(PageNumberPagination):
+    page_size = 20
+
+
+class RewardBalanceView(generics.GenericAPIView):
+    """GET /api/rewards/balance/ — full reward summary."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        summary = RewardService.get_summary(request.user)
+        return Response(summary)
+
+
+class CoinTransactionListView(generics.ListAPIView):
+    """GET /api/rewards/transactions/ — paginated coin history."""
+    serializer_class = CoinTransactionSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = SmallPagination
+
+    def get_queryset(self):
+        return CoinTransaction.objects.filter(user=self.request.user)
+
+
+class RedemptionTierListView(generics.ListAPIView):
+    """GET /api/rewards/tiers/ — available redemption options."""
+    serializer_class = RedemptionTierSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        return RedemptionTier.objects.filter(is_active=True)
+
+
+class RedeemView(generics.GenericAPIView):
+    """POST /api/rewards/redeem/ — exchange coins for bonus credits."""
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = RedeemRequestSerializer
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tier_id = serializer.validated_data['tier_id']
+        try:
+            tier = RedemptionTier.objects.get(id=tier_id, is_active=True)
+        except RedemptionTier.DoesNotExist:
+            return Response(
+                {'error': 'Redemption tier not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        success, message = RewardService.redeem(request.user, tier)
+        if not success:
+            return Response(
+                {'error': message},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        summary = RewardService.get_summary(request.user)
+        return Response({
+            'message': message,
+            'bonus_credits': tier.bonus_credits,
+            **summary,
+        })
+
+
+class AchievementListView(generics.ListAPIView):
+    """GET /api/rewards/achievements/ — user's achievements."""
+    serializer_class = UserAchievementSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None
+
+    def get_queryset(self):
+        return UserAchievement.objects.filter(user=self.request.user)
+
+
+class LeaderboardView(generics.GenericAPIView):
+    """GET /api/rewards/leaderboard/ — top coin earners."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from .models import CoinBalance
+        top = (
+            CoinBalance.objects
+            .select_related('user')
+            .order_by('-total_earned')[:10]
+        )
+        data = [
+            {
+                'rank': i + 1,
+                'username': cb.user.get_short_name(),
+                'total_earned': cb.total_earned,
+                'current_streak': getattr(
+                    getattr(cb.user, 'streak', None), 'current_streak', 0
+                ),
+            }
+            for i, cb in enumerate(top)
+        ]
+        return Response(data)

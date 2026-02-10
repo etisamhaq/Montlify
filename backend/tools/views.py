@@ -144,7 +144,44 @@ class BaseToolView(APIView):
             user.increment_usage()
             tool.increment_usage()
 
+            # Award coins via reward system
+            try:
+                from rewards.services import RewardService
+                reward_data = RewardService.award_coins_for_tool_use(
+                    user, tool, usage_id=usage.id
+                )
+                usage._reward_data = reward_data
+                self._last_reward_data = reward_data  # for finalize_response
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f'Reward error: {e}')
+
         return usage
+
+    def build_success_response(self, result, usage, processing_time, **extra):
+        """Build a standard success response, including reward data if available."""
+        data = {
+            'result': result,
+            'usage_id': usage.id if usage else None,
+            'processing_time': processing_time,
+            **extra,
+        }
+        # Attach reward info earned from this tool use
+        reward_data = getattr(usage, '_reward_data', None) if usage else None
+        if reward_data:
+            data['rewards'] = reward_data
+        return Response(data)
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        """Auto-inject reward data into any 200 response that has a usage_id."""
+        response = super().finalize_response(request, response, *args, **kwargs)
+        if (hasattr(response, 'data') and isinstance(response.data, dict)
+                and response.status_code == 200
+                and 'rewards' not in response.data):
+            reward_data = getattr(self, '_last_reward_data', None)
+            if reward_data:
+                response.data['rewards'] = reward_data
+        return response
 
 
 class ParaphraseView(BaseToolView):

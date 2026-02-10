@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'payments',
     'api',
     'research',
+    'rewards',
 ]
 
 MIDDLEWARE = [
