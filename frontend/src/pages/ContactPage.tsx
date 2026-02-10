@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { EnvelopeIcon, PhoneIcon, MapPinIcon } from '@heroicons/react/24/outline';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 interface ContactFormData {
   name: string;
@@ -12,6 +13,7 @@ interface ContactFormData {
 }
 
 const ContactPage: React.FC = () => {
+  usePageTitle('Contact');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, reset, formState: { errors } } = useForm<ContactFormData>();
 

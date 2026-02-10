@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 interface SubSection {
   subtitle?: string;
@@ -14,6 +15,7 @@ interface Section {
 }
 
 const TermsPage: React.FC = () => {
+  usePageTitle('Terms of Service');
   const sections: Section[] = [
     {
       title: '1. Acceptance of Terms',

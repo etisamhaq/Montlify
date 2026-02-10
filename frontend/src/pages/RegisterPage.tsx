@@ -5,8 +5,10 @@ import { motion } from 'framer-motion';
 import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { RegisterData } from '../types/auth';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const RegisterPage: React.FC = () => {
+  usePageTitle('Create Account');
   const navigate = useNavigate();
   const { register: registerUser, isLoading, error } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
@@ -47,9 +49,9 @@ const RegisterPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-md bg-red-50 p-4"
+            className="rounded-md bg-red-50 dark:bg-red-900/30 p-4"
           >
-            <p className="text-sm text-red-800">{error}</p>
+            <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
           </motion.div>
         )}
 

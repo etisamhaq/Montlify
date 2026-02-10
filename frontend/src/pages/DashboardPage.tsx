@@ -18,6 +18,7 @@ import { apiClient } from '../services/api';
 import { UsageChart } from '../components/analytics/UsageChart';
 import { format } from 'date-fns';
 import { toast } from 'react-hot-toast';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 interface DashboardData {
   stats: {
@@ -68,6 +69,7 @@ interface ActivityData {
     tool: {
       id: string;
       name: string;
+      slug: string;
       category: string;
       icon: string;
     };
@@ -97,6 +99,7 @@ interface AnalyticsData {
 }
 
 const DashboardPage: React.FC = () => {
+  usePageTitle('Dashboard');
   const { user } = useAuthStore();
   const [analyticsPeriod, setAnalyticsPeriod] = useState('7d');
 
@@ -168,8 +171,31 @@ const DashboardPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <ArrowPathIcon className="h-8 w-8 animate-spin text-primary-600" />
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 animate-pulse">
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-64 mb-2"></div>
+            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-80"></div>
+          </div>
+          <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
+        </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="card">
+              <div className="flex items-center">
+                <div className="h-6 w-6 bg-gray-200 dark:bg-gray-700 rounded"></div>
+                <div className="ml-5 flex-1">
+                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-24 mb-2"></div>
+                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="card h-64 bg-gray-100 dark:bg-gray-800"></div>
+          <div className="card h-64 bg-gray-100 dark:bg-gray-800"></div>
+        </div>
       </div>
     );
   }
@@ -336,32 +362,47 @@ const DashboardPage: React.FC = () => {
         <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">
           Your Most Used Tools
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {dashboardData?.popularTools.map((tool, index) => (
-            <Link
-              key={tool.id}
-              to={`/tools/${tool.id}`}
-              className="card hover:shadow-lg transition-shadow duration-200 group"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <SparklesIcon className="h-10 w-10 text-primary-600 group-hover:text-primary-700" />
+        {dashboardData?.popularTools && dashboardData.popularTools.length > 0 ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {dashboardData.popularTools.map((tool) => (
+              <Link
+                key={tool.id}
+                to={`/tools/${tool.id}`}
+                className="card hover:shadow-lg transition-shadow duration-200 group"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center">
+                    <div className="flex-shrink-0">
+                      <SparklesIcon className="h-10 w-10 text-primary-600 group-hover:text-primary-700" />
+                    </div>
+                    <div className="ml-4">
+                      <h3 className="text-lg font-medium text-gray-900 dark:text-white">
+                        {tool.name}
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        {tool.category} • Used {tool.usageCount} times
+                      </p>
+                    </div>
                   </div>
-                  <div className="ml-4">
-                    <h3 className="text-lg font-medium text-gray-900 dark:text-white">
-                      {tool.name}
-                    </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {tool.category} • Used {tool.usageCount} times
-                    </p>
-                  </div>
+                  <ArrowUpIcon className="h-5 w-5 text-gray-400 group-hover:text-primary-600 rotate-45" />
                 </div>
-                <ArrowUpIcon className="h-5 w-5 text-gray-400 group-hover:text-primary-600 rotate-45" />
-              </div>
-            </Link>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="card text-center py-10">
+            <SparklesIcon className="mx-auto h-10 w-10 text-gray-400" />
+            <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">
+              No tools used yet
+            </h3>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+              Start exploring our AI tools to see your favorites here.
+            </p>
+            <div className="mt-4">
+              <Link to="/tools" className="btn btn-primary text-sm">Explore Tools</Link>
+            </div>
+          </div>
+        )}
       </motion.div>
 
       {/* Usage Analytics */}
@@ -447,9 +488,9 @@ const DashboardPage: React.FC = () => {
             Recent Activity
           </h2>
           {activityData && activityData.count > 5 && (
-            <Link to="/activity" className="text-sm text-primary-600 hover:text-primary-700">
-              View all activity →
-            </Link>
+            <span className="text-sm text-gray-500 dark:text-gray-400">
+              Showing latest 5 of {activityData.count}
+            </span>
           )}
         </div>
         {activityData && activityData.results.length > 0 ? (
@@ -485,7 +526,7 @@ const DashboardPage: React.FC = () => {
                     </div>
                     <div>
                       <Link
-                        to={`/tools/${activity.tool.id}`}
+                        to={`/tools/${(activity.tool as any).slug || activity.tool.id}`}
                         className="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-5 font-medium rounded-md text-primary-600 bg-primary-100 hover:bg-primary-200 dark:bg-primary-900 dark:hover:bg-primary-800"
                       >
                         Use Again

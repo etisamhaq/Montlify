@@ -5,6 +5,7 @@ import { apiClient } from '../services/api';
 import ToolCard from '../components/ToolCard';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { Link } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 interface Tool {
   id: string;
@@ -35,6 +36,7 @@ const categories = [
 ];
 
 const ToolsPage: React.FC = () => {
+  usePageTitle('Tools');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -178,6 +180,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-primary-600 dark:text-primary-300">
+                🆓 Free
               </span>
               <Link to="/tools/paraphrase" className="btn btn-primary">
                 Try Now
@@ -194,6 +197,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-green-600 dark:text-green-300">
+                🆓 Free
               </span>
               <Link to="/tools/grammar-check" className="btn bg-green-600 text-white hover:bg-green-700">
                 Try Now
@@ -210,6 +214,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-blue-600 dark:text-blue-300">
+                🆓 Free
               </span>
               <Link to="/tools/prepza" className="btn bg-blue-600 text-white hover:bg-blue-700">
                 Try Now
@@ -226,6 +231,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-indigo-600 dark:text-indigo-300">
+                🆓 Free
               </span>
               <Link to="/tools/logiforge" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
                 Try Now

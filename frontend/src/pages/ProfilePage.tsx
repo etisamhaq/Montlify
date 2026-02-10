@@ -15,9 +15,11 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import { authService } from '../services/auth';
 import RewardsTab from '../components/rewards/RewardsTab';
+import ConfirmModal from '../components/ConfirmModal';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const ProfilePage: React.FC = () => {
-  const { user, updateUser } = useAuthStore();
+  usePageTitle('Account Settings');
   const [activeTab, setActiveTab] = useState(() => {
     const saved = sessionStorage.getItem('profileTab');
     if (saved) {
@@ -202,6 +204,8 @@ const ProfileTab: React.FC = () => {
 const SubscriptionTab: React.FC = () => {
   const { user } = useAuthStore();
   const navigate = useNavigate();
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
 
   const { data: subscriptionResponse } = useQuery({
     queryKey: ['subscription'],
@@ -296,19 +300,32 @@ const SubscriptionTab: React.FC = () => {
             </button>
             <button
               className="btn btn-outline w-full text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-              onClick={async () => {
-                if (window.confirm('Are you sure you want to cancel your subscription? You will lose Pro access at the end of your billing period.')) {
-                  try {
-                    await apiClient.post('/payments/subscription/cancel/', { cancel_immediately: false });
-                    toast.success('Subscription cancelled. You will retain access until the end of your billing period.');
-                  } catch (error) {
-                    toast.error('Failed to cancel subscription. Please try again.');
-                  }
-                }
-              }}
+              onClick={() => setShowCancelModal(true)}
             >
               Cancel Subscription
             </button>
+            <ConfirmModal
+              open={showCancelModal}
+              onClose={() => setShowCancelModal(false)}
+              onConfirm={async () => {
+                setIsCancelling(true);
+                try {
+                  await apiClient.post('/payments/subscription/cancel/', { cancel_immediately: false });
+                  toast.success('Subscription cancelled. You will retain access until the end of your billing period.');
+                  setShowCancelModal(false);
+                } catch (error) {
+                  toast.error('Failed to cancel subscription. Please try again.');
+                } finally {
+                  setIsCancelling(false);
+                }
+              }}
+              title="Cancel Subscription"
+              message="Are you sure you want to cancel your subscription? You will lose Pro access at the end of your billing period."
+              confirmText="Yes, Cancel"
+              cancelText="Keep Subscription"
+              variant="danger"
+              loading={isCancelling}
+            />
           </div>
         </div>
       )}

@@ -29,7 +29,7 @@ const AuthLayout: React.FC = () => {
                   />
                 </svg>
                 <span className="ml-2 text-2xl font-bold text-gray-900 dark:text-white">
-                  AI Writing Platform
+                  Montlify
                 </span>
               </Link>
             </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { usePageTitle } from '../hooks/usePageTitle';
 import {
   CheckIcon,
   PencilSquareIcon,
@@ -19,7 +20,17 @@ import {
   ClockIcon
 } from '@heroicons/react/24/outline';
 
+const categoryColorMap: Record<string, { bg: string; text: string }> = {
+  blue: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600 dark:text-blue-400' },
+  purple: { bg: 'bg-purple-100 dark:bg-purple-900/30', text: 'text-purple-600 dark:text-purple-400' },
+  pink: { bg: 'bg-pink-100 dark:bg-pink-900/30', text: 'text-pink-600 dark:text-pink-400' },
+  green: { bg: 'bg-green-100 dark:bg-green-900/30', text: 'text-green-600 dark:text-green-400' },
+  indigo: { bg: 'bg-indigo-100 dark:bg-indigo-900/30', text: 'text-indigo-600 dark:text-indigo-400' },
+  orange: { bg: 'bg-orange-100 dark:bg-orange-900/30', text: 'text-orange-600 dark:text-orange-400' },
+};
+
 const HomePage: React.FC = () => {
+  usePageTitle();
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   // Tool categories with their tools
@@ -182,8 +193,8 @@ const HomePage: React.FC = () => {
         {/* Animated background elements */}
         <div className="absolute inset-0 overflow-hidden">
           <div className="absolute -top-40 -right-40 w-80 h-80 bg-primary-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob animation-delay-2000"></div>
-          <div className="absolute top-40 left-1/2 w-80 h-80 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob animation-delay-4000"></div>
+          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-purple-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob" style={{ animationDelay: '2s' }}></div>
+          <div className="absolute top-40 left-1/2 w-80 h-80 bg-pink-300 rounded-full mix-blend-multiply filter blur-xl opacity-30 animate-blob" style={{ animationDelay: '4s' }}></div>
         </div>
 
         <div className="relative mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
@@ -322,8 +333,8 @@ const HomePage: React.FC = () => {
               >
                 <div className="relative p-8 bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1">
                   {/* Icon */}
-                  <div className={`inline-flex p-3 rounded-xl bg-${category.color}-100 dark:bg-${category.color}-900/30 mb-4`}>
-                    <category.icon className={`w-8 h-8 text-${category.color}-600 dark:text-${category.color}-400`} />
+                  <div className={`inline-flex p-3 rounded-xl mb-4 ${categoryColorMap[category.color]?.bg || 'bg-gray-100 dark:bg-gray-900/30'}`}>
+                    <category.icon className={`w-8 h-8 ${categoryColorMap[category.color]?.text || 'text-gray-600 dark:text-gray-400'}`} />
                   </div>
 
                   {/* Category Info */}
@@ -358,7 +369,7 @@ const HomePage: React.FC = () => {
       {/* Interactive Stats Section */}
       <div className="py-24 bg-gradient-to-r from-primary-600 to-purple-600">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="grid grid-cols-3 gap-8 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
             {stats.map((stat, index) => (
               <motion.div
                 key={stat.label}
@@ -473,6 +484,7 @@ const HomePage: React.FC = () => {
             <div className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 rounded-lg shadow-md">
               <BoltIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                New AI tools added every week — stay tuned!
               </p>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { apiClient } from '../services/api';
 import LoadingScreen from '../components/LoadingScreen';
 import { ArrowLeftIcon, LockClosedIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 // Tool-specific components
 import ParaphraseTool from '../components/tools/ParaphraseTool';
@@ -93,6 +94,8 @@ const ToolPage: React.FC = () => {
     },
     enabled: !!slug,
   });
+
+  usePageTitle(tool?.name || 'Tool');
 
   if (isLoading) {
     return <LoadingScreen />;

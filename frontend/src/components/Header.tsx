@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Disclosure, Menu, Transition } from '@headlessui/react';
 import { Bars3Icon, XMarkIcon, UserCircleIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
@@ -8,6 +8,7 @@ import CoinDisplay from './rewards/CoinDisplay';
 
 const Header: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAuthenticated, logout } = useAuthStore();
   const { darkMode, toggleDarkMode } = useTheme();
 
@@ -52,15 +53,25 @@ const Header: React.FC = () => {
                 <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
                   {navigation
                     .filter((item) => !item.auth || isAuthenticated)
-                    .map((item) => (
-                      <Link
-                        key={item.name}
-                        to={item.href}
-                        className="inline-flex items-center border-b-2 border-transparent px-1 pt-1 text-sm font-medium text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white"
-                      >
-                        {item.name}
-                      </Link>
-                    ))}
+                    .map((item) => {
+                      const isActive =
+                        item.href === '/'
+                          ? location.pathname === '/'
+                          : location.pathname.startsWith(item.href);
+                      return (
+                        <Link
+                          key={item.name}
+                          to={item.href}
+                          className={`inline-flex items-center border-b-2 px-1 pt-1 text-sm font-medium transition-colors ${
+                            isActive
+                              ? 'border-primary-500 text-gray-900 dark:text-white'
+                              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white'
+                          }`}
+                        >
+                          {item.name}
+                        </Link>
+                      );
+                    })}
                 </div>
               </div>
               <div className="hidden sm:ml-6 sm:flex sm:items-center">
@@ -169,19 +180,29 @@ const Header: React.FC = () => {
             <div className="space-y-1 pb-3 pt-2">
               {navigation
                 .filter((item) => !item.auth || isAuthenticated)
-                .map((item) => (
-                  <Link
-                    key={item.name}
-                    to={item.href}
-                    className="block border-l-4 border-transparent py-2 pl-3 pr-4 text-base font-medium text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-                  >
-                    {item.name}
-                  </Link>
-                ))}
+                .map((item) => {
+                  const isActive =
+                    item.href === '/'
+                      ? location.pathname === '/'
+                      : location.pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.name}
+                      to={item.href}
+                      className={`block border-l-4 py-2 pl-3 pr-4 text-base font-medium transition-colors ${
+                        isActive
+                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300'
+                          : 'border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
+                      }`}
+                    >
+                      {item.name}
+                    </Link>
+                  );
+                })}
             </div>
             <div className="border-t border-gray-200 pb-3 pt-4 dark:border-gray-700">
               {/* Dark Mode Toggle for Mobile */}
-              <div className="px-4 pb-3">
+              <div className="px-4 pb-3 space-y-1">
                 <button
                   onClick={toggleDarkMode}
                   className="flex items-center w-full px-3 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white rounded-md"
@@ -193,6 +214,12 @@ const Header: React.FC = () => {
                   )}
                   {darkMode ? 'Light Mode' : 'Dark Mode'}
                 </button>
+                {/* Coin Display for Mobile */}
+                {isAuthenticated && (
+                  <div className="px-3 py-2">
+                    <CoinDisplay />
+                  </div>
+                )}
               </div>
               {isAuthenticated ? (
                 <>

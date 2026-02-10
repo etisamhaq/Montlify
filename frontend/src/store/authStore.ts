@@ -8,7 +8,7 @@ interface AuthStore {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  
+
   login: (credentials: LoginCredentials) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
@@ -38,7 +38,6 @@ export const useAuthStore = create<AuthStore>((set) => ({
         error: error.response?.data?.message || 'Login failed',
         isLoading: false,
       });
-      toast.error(error.response?.data?.message || 'Login failed');
       throw error;
     }
   },
@@ -56,10 +55,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
     } catch (error: any) {
       // Handle different error formats
       let errorMessage = 'Registration failed';
-      
+
       if (error.response?.data) {
         const data = error.response.data;
-        
+
         // Check if it's a field-specific error
         if (typeof data === 'object' && !data.message) {
           // Format field errors
@@ -74,12 +73,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
           errorMessage = data.message || data.error || 'Registration failed';
         }
       }
-      
+
       set({
         error: errorMessage,
         isLoading: false,
       });
-      toast.error(errorMessage);
       throw error;
     }
   },

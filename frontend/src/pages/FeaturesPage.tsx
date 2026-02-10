@@ -1,10 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { 
-  SparklesIcon, 
-  BoltIcon, 
-  ShieldCheckIcon, 
+import { usePageTitle } from '../hooks/usePageTitle';
+import {
+  SparklesIcon,
+  BoltIcon,
+  ShieldCheckIcon,
   CurrencyDollarIcon,
   DocumentTextIcon,
   AcademicCapIcon,
@@ -20,6 +21,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
+  usePageTitle('Features');
   const mainFeatures = [
     {
       name: '100+ AI Tools',
@@ -186,7 +188,7 @@ const FeaturesPage: React.FC = () => {
               Everything You Need to Write Better
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              Discover our comprehensive suite of AI-powered tools designed to transform 
+              Discover our comprehensive suite of AI-powered tools designed to transform
               your writing experience. From essays to emails, we've got you covered.
             </p>
           </motion.div>
@@ -376,7 +378,7 @@ const FeaturesPage: React.FC = () => {
               Ready to Transform Your Writing?
             </h2>
             <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-primary-100">
-              Join thousands who are already creating amazing content with Montlify. 
+              Join thousands who are already creating amazing content with Montlify.
               Start your free trial today - no credit card required.
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { HomeIcon, ArrowLeftIcon } from '@heroicons/react/24/outline';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const NotFoundPage: React.FC = () => {
+  usePageTitle('Page Not Found');
   return (
     <div className="min-h-[60vh] flex items-center justify-center px-4">
       <div className="text-center">

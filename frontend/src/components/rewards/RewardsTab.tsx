@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { apiClient } from '../../services/api';
+import ConfirmModal from '../ConfirmModal';
 import {
   FireIcon,
   TrophyIcon,
@@ -60,6 +61,10 @@ const ACHIEVEMENT_LABELS: Record<string, { label: string; icon: string }> = {
 const RewardsTab: React.FC = () => {
   const queryClient = useQueryClient();
   const [showHistory, setShowHistory] = useState(false);
+  const [redeemConfirm, setRedeemConfirm] = useState<{ open: boolean; tier: RedemptionTier | null }>({
+    open: false,
+    tier: null,
+  });
 
   const { data: summary, isLoading } = useQuery<RewardSummary>({
     queryKey: ['reward-balance'],
@@ -247,11 +252,7 @@ const RewardsTab: React.FC = () => {
                   +{tier.bonus_credits} bonus credits
                 </div>
                 <button
-                  onClick={() => {
-                    if (window.confirm(`Redeem ${tier.coin_cost} coins for ${tier.bonus_credits} bonus credits?`)) {
-                      redeemMutation.mutate(tier.id);
-                    }
-                  }}
+                  onClick={() => setRedeemConfirm({ open: true, tier })}
                   disabled={!canAfford || redeemMutation.isPending}
                   className={`w-full py-2 px-4 rounded-lg text-sm font-medium transition-colors ${
                     canAfford
@@ -397,6 +398,29 @@ const RewardsTab: React.FC = () => {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Redeem Confirmation Modal */}
+      <ConfirmModal
+        open={redeemConfirm.open}
+        onClose={() => setRedeemConfirm({ open: false, tier: null })}
+        onConfirm={() => {
+          if (redeemConfirm.tier) {
+            redeemMutation.mutate(redeemConfirm.tier.id);
+            setRedeemConfirm({ open: false, tier: null });
+          }
+        }}
+        title="Redeem Coins"
+        message={
+          redeemConfirm.tier
+            ? `Redeem ${redeemConfirm.tier.coin_cost} coins for ${redeemConfirm.tier.bonus_credits} bonus credits?`
+            : ''
+        }
+        confirmText="Redeem"
+        cancelText="Cancel"
+        variant="primary"
+        icon={<GiftIcon className="h-5 w-5 text-primary-600 dark:text-primary-400" />}
+        loading={redeemMutation.isPending}
+      />
     </div>
   );
 };

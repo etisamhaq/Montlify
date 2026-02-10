@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { apiClient } from '../services/api';
 import { toast } from 'react-hot-toast';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const plans = [
   {
@@ -49,6 +50,7 @@ const plans = [
 ];
 
 const PricingPage: React.FC = () => {
+  usePageTitle('Pricing');
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);

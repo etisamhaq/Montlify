@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { blogPostsData } from './BlogPostPage';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const BlogPage: React.FC = () => {
+  usePageTitle('Blog');
   const blogPosts = blogPostsData;
 
   const categories = ['All', 'Features', 'New Feature', 'Platform'];

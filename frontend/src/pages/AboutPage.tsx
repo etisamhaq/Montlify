@@ -1,8 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { SparklesIcon, LightBulbIcon, UserGroupIcon, RocketLaunchIcon } from '@heroicons/react/24/outline';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const AboutPage: React.FC = () => {
+  usePageTitle('About');
   const values = [
     {
       icon: SparklesIcon,

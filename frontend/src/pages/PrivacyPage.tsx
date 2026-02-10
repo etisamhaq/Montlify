@@ -1,7 +1,9 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const PrivacyPage: React.FC = () => {
+  usePageTitle('Privacy Policy');
   const sections = [
     {
       title: 'Information We Collect',

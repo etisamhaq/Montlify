@@ -32,6 +32,7 @@ import AuthLayout from './components/layouts/AuthLayout';
 // Components
 import PrivateRoute from './components/PrivateRoute';
 import LoadingScreen from './components/LoadingScreen';
+import ScrollToTop from './components/ScrollToTop';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 
 function App() {
@@ -56,6 +57,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <Router>
+          <ScrollToTop />
           <AppWithAnalytics>
             <div className="min-h-screen">
             <Toaster
