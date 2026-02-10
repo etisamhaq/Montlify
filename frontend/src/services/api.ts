@@ -1,5 +1,7 @@
 import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
 import { toast } from 'react-hot-toast';
+import { showRewardToast } from '../components/rewards/RewardToast';
+import { queryClient } from './queryClient';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
@@ -107,6 +109,14 @@ class ApiClient {
 
   async post<T>(url: string, data?: any, config?: AxiosRequestConfig) {
     const response = await this.client.post<T>(url, data, config);
+
+    // Auto-show reward toast for tool API calls
+    if (url.startsWith('/tools/') && (response.data as any)?.rewards) {
+      showRewardToast((response.data as any).rewards);
+      // Immediately refresh the header coin display
+      queryClient.invalidateQueries({ queryKey: ['reward-balance'] });
+    }
+
     return response.data;
   }
 

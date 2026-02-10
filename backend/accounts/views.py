@@ -18,6 +18,7 @@ from .serializers import (
 )
 from .models import PasswordResetToken, EmailVerificationToken
 from payments.models import UsageQuota
+from rewards.services import RewardService
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -33,6 +34,12 @@ class RegisterView(generics.CreateAPIView):
 
         # Create usage quota for new user
         UsageQuota.objects.create(user=user)
+
+        # Grant signup bonus coins
+        try:
+            RewardService.grant_signup_bonus(user)
+        except Exception as e:
+            logger.error(f"Failed to grant signup bonus: {e}")
 
         # Send verification email
         token = EmailVerificationToken.objects.create(user=user)

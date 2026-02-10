@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from './store/authStore';
 import { analytics, usePageTracking } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { queryClient } from './services/queryClient';
 
 // Pages
 import HomePage from './pages/HomePage';
@@ -32,17 +33,6 @@ import AuthLayout from './components/layouts/AuthLayout';
 import PrivateRoute from './components/PrivateRoute';
 import LoadingScreen from './components/LoadingScreen';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
-
-// Create a client
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      retry: 1,
-      staleTime: 5 * 60 * 1000, // 5 minutes
-    },
-  },
-});
 
 function App() {
   const { fetchUser, isLoading, user } = useAuthStore();
