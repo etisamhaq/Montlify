@@ -42,6 +42,9 @@ class CoinTransaction(models.Model):
         ('milestone', 'Milestone Achievement'),
         ('redemption', 'Redeemed for Credits'),
         ('signup_bonus', 'Signup Bonus'),
+        ('referral_bonus', 'Referral Bonus'),
+        ('referee_bonus', 'Referee Welcome Bonus'),
+        ('referral_milestone', 'Referral Milestone'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -98,6 +101,10 @@ class UserAchievement(models.Model):
         ('streak_7', '7-Day Streak'),
         ('streak_30', '30-Day Streak'),
         ('all_tools', 'Tried All Tools'),
+        ('referral_3', '3 Referrals'),
+        ('referral_5', '5 Referrals'),
+        ('referral_10', '10 Referrals'),
+        ('referral_25', '25 Referrals'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -136,3 +143,35 @@ class RedemptionTier(models.Model):
 
     def __str__(self):
         return f"{self.name} — {self.coin_cost} coins → {self.bonus_credits} credits"
+
+
+class Referral(models.Model):
+    """Tracks each successful referral event."""
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('completed', 'Completed'),
+        ('expired', 'Expired'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    referrer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referrals_made')
+    referee = models.ForeignKey(User, on_delete=models.CASCADE, related_name='referred_through')
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='completed')
+    referrer_coins_awarded = models.IntegerField(default=0)
+    referee_coins_awarded = models.IntegerField(default=0)
+    referrer_bonus_credits = models.IntegerField(default=0)
+    referee_bonus_credits = models.IntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'referrals'
+        ordering = ['-created_at']
+        unique_together = ('referrer', 'referee')
+        indexes = [
+            models.Index(fields=['referrer', '-created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.referrer.email} → {self.referee.email} ({self.status})"

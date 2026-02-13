@@ -10,4 +10,10 @@ urlpatterns = [
     path('redeem/', views.RedeemView.as_view(), name='redeem'),
     path('achievements/', views.AchievementListView.as_view(), name='achievements'),
     path('leaderboard/', views.LeaderboardView.as_view(), name='leaderboard'),
+
+    # Referral program
+    path('referrals/', views.ReferralStatsView.as_view(), name='referral-stats'),
+    path('referrals/history/', views.ReferralHistoryView.as_view(), name='referral-history'),
+    path('referrals/validate/', views.ValidateReferralCodeView.as_view(), name='referral-validate'),
+    path('referrals/leaderboard/', views.ReferralLeaderboardView.as_view(), name='referral-leaderboard'),
 ]

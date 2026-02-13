@@ -2,6 +2,8 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.db import models
 from django.utils import timezone
 import uuid
+import string
+import random
 
 
 class UserManager(BaseUserManager):
@@ -66,6 +68,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     # Settings
     email_notifications = models.BooleanField(default=True)
     dark_mode = models.BooleanField(default=False)
+
+    # Referral program
+    referral_code = models.CharField(max_length=12, unique=True, null=True, blank=True, db_index=True)
+    referred_by = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='referrals'
+    )
 
     objects = UserManager()
 
@@ -151,6 +160,25 @@ class User(AbstractBaseUser, PermissionsMixin):
         self.monthly_usage_count = 0
         self.last_usage_reset = timezone.now()
         self.save(update_fields=['monthly_usage_count', 'last_usage_reset'])
+
+    @staticmethod
+    def generate_referral_code():
+        """Generate a unique 8-char referral code like MNT-A3B7K9."""
+        chars = string.ascii_uppercase + string.digits
+        while True:
+            code = 'MNT-' + ''.join(random.choices(chars, k=6))
+            from accounts.models import User as U
+            if not U.objects.filter(referral_code=code).exists():
+                return code
+
+    def save(self, *args, **kwargs):
+        if not self.referral_code:
+            self.referral_code = User.generate_referral_code()
+        super().save(*args, **kwargs)
+
+    @property
+    def referral_count(self):
+        return self.referrals.count()
 
 
 class PasswordResetToken(models.Model):

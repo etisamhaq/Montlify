@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement, RedemptionTier
+from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement, RedemptionTier, Referral
 
 
 @admin.register(CoinBalance)
@@ -38,3 +38,12 @@ class RedemptionTierAdmin(admin.ModelAdmin):
     list_display = ('name', 'coin_cost', 'bonus_credits', 'icon', 'is_active', 'sort_order')
     list_editable = ('coin_cost', 'bonus_credits', 'is_active', 'sort_order')
     ordering = ('sort_order',)
+
+
+@admin.register(Referral)
+class ReferralAdmin(admin.ModelAdmin):
+    list_display = ('referrer', 'referee', 'status', 'referrer_coins_awarded', 'referrer_bonus_credits', 'created_at')
+    list_filter = ('status', 'created_at')
+    search_fields = ('referrer__email', 'referee__email')
+    readonly_fields = ('id', 'created_at')
+    ordering = ('-created_at',)

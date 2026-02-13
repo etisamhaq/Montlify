@@ -34,6 +34,11 @@ urlpatterns = [
     path('course-outline-creator/', views.CourseOutlineCreatorView.as_view(), name='course_outline_creator'),
     path('linkedin-post-optimizer/', views.LinkedInPostOptimizerView.as_view(), name='linkedin_post_optimizer'),
     path('keyword-extractor/', views.KeywordExtractorView.as_view(), name='keyword_extractor'),
+    path('email-writer/', views.EmailWriterView.as_view(), name='email_writer'),
+    path('social-media-generator/', views.SocialMediaGeneratorView.as_view(), name='social_media_generator'),
+    path('resume-builder/', views.ResumeBuilderView.as_view(), name='resume_builder'),
+    path('code-generator/', views.CodeGeneratorView.as_view(), name='code_generator'),
+    path('export/', views.DocumentExportView.as_view(), name='document_export'),
 
     # VisiSense AI endpoints
     path('visisense-ai/analyze/', views.VisiSenseAnalyzeView.as_view(), name='visisense_analyze'),

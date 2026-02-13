@@ -11,6 +11,7 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     usage_limit = serializers.SerializerMethodField()
     usage_remaining = serializers.SerializerMethodField()
+    referral_count = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -19,9 +20,9 @@ class UserSerializer(serializers.ModelSerializer):
             'is_verified', 'date_joined', 'subscription_tier',
             'monthly_usage_count', 'avatar', 'bio', 'preferred_language',
             'email_notifications', 'dark_mode', 'is_pro',
-            'usage_limit', 'usage_remaining'
+            'usage_limit', 'usage_remaining', 'referral_code', 'referral_count'
         )
-        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_pro', 'monthly_usage_count')
+        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_pro', 'monthly_usage_count', 'referral_code', 'referral_count')
 
     def get_usage_limit(self, obj):
         return obj.get_usage_limit()
@@ -30,14 +31,25 @@ class UserSerializer(serializers.ModelSerializer):
         limit = obj.get_usage_limit()
         return max(0, limit - obj.monthly_usage_count)
 
+    def get_referral_count(self, obj):
+        return obj.referral_count
+
 
 class UserCreateSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password_confirm = serializers.CharField(write_only=True, required=True)
+    referral_code = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = User
-        fields = ('email', 'username', 'password', 'password_confirm', 'first_name', 'last_name')
+        fields = ('email', 'username', 'password', 'password_confirm', 'first_name', 'last_name', 'referral_code')
+
+    def validate_referral_code(self, value):
+        if value:
+            value = value.upper().strip()
+            if not User.objects.filter(referral_code=value).exists():
+                raise serializers.ValidationError('Invalid referral code.')
+        return value
 
     def validate(self, attrs):
         if attrs['password'] != attrs['password_confirm']:
@@ -46,7 +58,18 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop('password_confirm')
+        ref_code = validated_data.pop('referral_code', None)
         user = User.objects.create_user(**validated_data)
+
+        # Link referrer
+        if ref_code:
+            try:
+                referrer = User.objects.get(referral_code=ref_code.upper().strip())
+                user.referred_by = referrer
+                user.save(update_fields=['referred_by'])
+            except User.DoesNotExist:
+                pass
+
         return user
 
 
@@ -146,7 +169,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            'username', 'first_name', 'last_name', 'bio',
+            'username', 'first_name', 'last_name', 'bio', 'avatar',
             'preferred_language', 'email_notifications', 'dark_mode'
         )
 

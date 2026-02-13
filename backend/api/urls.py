@@ -2,7 +2,7 @@ from django.urls import path
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 from rest_framework import permissions
-from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView
+from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView, ContactFormView
 
 app_name = 'api'
 
@@ -25,9 +25,12 @@ urlpatterns = [
     path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
     path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
     path('swagger.json', schema_view.without_ui(cache_timeout=0), name='schema-json'),
-    
+
     # Dashboard endpoints
     path('dashboard/stats/', DashboardStatsView.as_view(), name='dashboard-stats'),
     path('dashboard/activity/', UserActivityView.as_view(), name='user-activity'),
     path('dashboard/analytics/', ToolUsageAnalyticsView.as_view(), name='tool-analytics'),
+
+    # Contact form
+    path('contact/', ContactFormView.as_view(), name='contact-form'),
 ]

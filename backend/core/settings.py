@@ -310,6 +310,8 @@ PREMIUM_TOOL_SLUGS = [
     'logiforge',
     'prepza',
     'content-repurposer',
+    'resume-builder',
+    'code-generator',
 ]
 
 # Security Settings (for production)

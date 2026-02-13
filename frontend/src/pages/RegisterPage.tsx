@@ -1,18 +1,35 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import { EyeIcon, EyeSlashIcon, GiftIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { RegisterData } from '../types/auth';
+import { authService } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
 
 const RegisterPage: React.FC = () => {
   usePageTitle('Create Account');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { register: registerUser, isLoading, error } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+  const [referrerName, setReferrerName] = useState('');
+
+  // Read referral code from URL
+  useEffect(() => {
+    const ref = searchParams.get('ref');
+    if (ref) {
+      setReferralCode(ref.toUpperCase());
+      authService.validateReferralCode(ref).then((res: any) => {
+        if (res.valid) {
+          setReferrerName(res.referrer_name);
+        }
+      }).catch(() => {});
+    }
+  }, [searchParams]);
 
   const {
     register,
@@ -25,6 +42,9 @@ const RegisterPage: React.FC = () => {
 
   const onSubmit = async (data: RegisterData) => {
     try {
+      if (referralCode) {
+        data.referral_code = referralCode;
+      }
       await registerUser(data);
       navigate('/dashboard');
     } catch (error) {
@@ -45,6 +65,20 @@ const RegisterPage: React.FC = () => {
       </p>
 
       <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
+        {referrerName && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-center gap-2 rounded-lg bg-green-50 dark:bg-green-900/30 p-3 border border-green-200 dark:border-green-800"
+          >
+            <GiftIcon className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0" />
+            <p className="text-sm text-green-800 dark:text-green-300">
+              <span className="font-semibold">Referred by {referrerName}!</span>{' '}
+              You'll both earn bonus coins and extra tool uses.
+            </p>
+          </motion.div>
+        )}
+
         {error && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}

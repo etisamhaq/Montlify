@@ -27,15 +27,6 @@ class ApiClient {
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
-        // Debug logging for registration
-        if (config.url?.includes('/auth/register/')) {
-          console.log('Registration request config:', {
-            url: config.url,
-            method: config.method,
-            data: config.data,
-            headers: config.headers
-          });
-        }
         return config;
       },
       (error) => {
@@ -73,15 +64,6 @@ class ApiClient {
             localStorage.removeItem('refresh_token');
             window.location.href = '/login';
           }
-        }
-
-        // Debug logging for registration errors
-        if (error.config?.url?.includes('/auth/register/') && error.response?.status === 400) {
-          console.error('Registration error details:', {
-            status: error.response.status,
-            data: error.response.data,
-            headers: error.response.headers
-          });
         }
 
         if (error.response?.status === 403) {

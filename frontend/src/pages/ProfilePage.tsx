@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
@@ -8,7 +8,9 @@ import {
   CreditCardIcon,
   ShieldCheckIcon,
   ArrowUpIcon,
-  GiftIcon
+  GiftIcon,
+  Cog6ToothIcon,
+  CameraIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -17,6 +19,7 @@ import { authService } from '../services/auth';
 import RewardsTab from '../components/rewards/RewardsTab';
 import ConfirmModal from '../components/ConfirmModal';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useTheme } from '../contexts/ThemeContext';
 
 const ProfilePage: React.FC = () => {
   usePageTitle('Account Settings');
@@ -31,6 +34,7 @@ const ProfilePage: React.FC = () => {
 
   const tabs = [
     { id: 'profile', name: 'Profile', icon: UserCircleIcon },
+    { id: 'preferences', name: 'Preferences', icon: Cog6ToothIcon },
     { id: 'subscription', name: 'Subscription', icon: CreditCardIcon },
     { id: 'rewards', name: 'Rewards', icon: GiftIcon },
     { id: 'security', name: 'Security', icon: ShieldCheckIcon },
@@ -77,6 +81,7 @@ const ProfilePage: React.FC = () => {
             transition={{ duration: 0.3 }}
           >
             {activeTab === 'profile' && <ProfileTab />}
+            {activeTab === 'preferences' && <PreferencesTab />}
             {activeTab === 'subscription' && <SubscriptionTab />}
             {activeTab === 'rewards' && <RewardsTab />}
             {activeTab === 'security' && <SecurityTab />}
@@ -97,6 +102,10 @@ interface ProfileFormData {
 
 const ProfileTab: React.FC = () => {
   const { user, updateUser } = useAuthStore();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+
   const { register, handleSubmit, formState: { errors } } = useForm<ProfileFormData>({
     defaultValues: {
       first_name: user?.first_name || '',
@@ -107,9 +116,20 @@ const ProfileTab: React.FC = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: (data: any) => authService.updateProfile(data),
+    mutationFn: async (data: any) => {
+      if (avatarFile) {
+        const formData = new FormData();
+        formData.append('avatar', avatarFile);
+        Object.entries(data).forEach(([key, value]) => {
+          if (value !== undefined && value !== null) formData.append(key, value as string);
+        });
+        return authService.updateProfileWithAvatar(formData);
+      }
+      return authService.updateProfile(data);
+    },
     onSuccess: (updatedUser) => {
-      updateUser(updatedUser);
+      useAuthStore.setState({ user: updatedUser as any });
+      setAvatarFile(null);
       toast.success('Profile updated successfully');
     },
     onError: () => {
@@ -117,9 +137,22 @@ const ProfileTab: React.FC = () => {
     },
   });
 
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Avatar must be under 2MB');
+      return;
+    }
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
   const onSubmit = (data: any) => {
     updateMutation.mutate(data);
   };
+
+  const displayAvatar = avatarPreview || user?.avatar;
 
   return (
     <div className="card">
@@ -128,6 +161,46 @@ const ProfileTab: React.FC = () => {
       </h2>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        {/* Avatar Upload */}
+        <div className="flex items-center gap-6">
+          <div className="relative group">
+            {displayAvatar ? (
+              <img
+                src={displayAvatar}
+                alt="Avatar"
+                className="h-20 w-20 rounded-full object-cover ring-2 ring-gray-200 dark:ring-gray-700"
+              />
+            ) : (
+              <UserCircleIcon className="h-20 w-20 text-gray-300 dark:text-gray-600" />
+            )}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <CameraIcon className="h-6 w-6 text-white" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleAvatarChange}
+            />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-gray-900 dark:text-white">Profile Photo</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG under 2MB</p>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="mt-1 text-xs text-primary-600 hover:text-primary-500 font-medium"
+            >
+              Change photo
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -329,6 +402,133 @@ const SubscriptionTab: React.FC = () => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+// Preferences Tab Component
+const PreferencesTab: React.FC = () => {
+  const { user, updateUser } = useAuthStore();
+  const { darkMode, toggleDarkMode } = useTheme();
+  const [emailNotifications, setEmailNotifications] = useState(user?.email_notifications ?? true);
+  const [preferredLanguage, setPreferredLanguage] = useState(user?.preferred_language || 'en');
+  const [isSaving, setIsSaving] = useState(false);
+
+  const languages = [
+    { value: 'en', label: 'English' },
+    { value: 'es', label: 'Spanish' },
+    { value: 'fr', label: 'French' },
+    { value: 'de', label: 'German' },
+    { value: 'pt', label: 'Portuguese' },
+    { value: 'zh', label: 'Chinese' },
+    { value: 'ja', label: 'Japanese' },
+    { value: 'ko', label: 'Korean' },
+    { value: 'ar', label: 'Arabic' },
+    { value: 'hi', label: 'Hindi' },
+    { value: 'ur', label: 'Urdu' },
+  ];
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const updated = await authService.updateProfile({
+        email_notifications: emailNotifications,
+        preferred_language: preferredLanguage,
+        dark_mode: darkMode,
+      } as any);
+      updateUser(updated);
+      toast.success('Preferences saved');
+    } catch {
+      toast.error('Failed to save preferences');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="card">
+        <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
+          Preferences
+        </h2>
+
+        <div className="space-y-6">
+          {/* Dark Mode */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">Dark Mode</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Switch between light and dark themes
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={toggleDarkMode}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                darkMode ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  darkMode ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Email Notifications */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-900 dark:text-white">Email Notifications</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Receive updates, tips, and product news
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEmailNotifications(!emailNotifications)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                emailNotifications ? 'bg-primary-600' : 'bg-gray-300 dark:bg-gray-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  emailNotifications ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Preferred Language */}
+          <div>
+            <label className="block text-sm font-medium text-gray-900 dark:text-white mb-1">
+              Preferred Language
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+              Default language for AI-generated content
+            </p>
+            <select
+              className="input w-full sm:w-64"
+              value={preferredLanguage}
+              onChange={(e) => setPreferredLanguage(e.target.value)}
+            >
+              {languages.map((lang) => (
+                <option key={lang.value} value={lang.value}>{lang.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex justify-end pt-2">
+            <button
+              onClick={handleSave}
+              disabled={isSaving}
+              className="btn btn-primary"
+            >
+              {isSaving ? 'Saving...' : 'Save Preferences'}
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

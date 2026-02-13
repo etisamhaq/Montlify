@@ -2031,3 +2031,337 @@ class ContentRepurposerRegenerateView(BaseToolView):
 
         except Exception as e:
             return self.handle_ai_error(e, "Content Repurposer Regenerate")
+
+
+# ==================================================================
+#  Email Writer View
+# ==================================================================
+
+class EmailWriterView(BaseToolView):
+    tool_slug = 'email-writer'
+
+    def post(self, request):
+        from .serializers import EmailWriterSerializer
+
+        serializer = EmailWriterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_email(
+                email_type=serializer.validated_data['email_type'],
+                recipient=serializer.validated_data['recipient'],
+                subject_context=serializer.validated_data['subject_context'],
+                key_points=serializer.validated_data.get('key_points', ''),
+                tone=serializer.validated_data.get('tone', 'formal'),
+                sender_name=serializer.validated_data.get('sender_name', ''),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Email Writer")
+
+
+# ==================================================================
+#  Social Media Post Generator View
+# ==================================================================
+
+class SocialMediaGeneratorView(BaseToolView):
+    tool_slug = 'social-media-generator'
+
+    def post(self, request):
+        from .serializers import SocialMediaGeneratorSerializer
+
+        serializer = SocialMediaGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_social_media_posts(
+                topic=serializer.validated_data['topic'],
+                platforms=serializer.validated_data.get('platforms', ['twitter', 'linkedin', 'instagram']),
+                tone=serializer.validated_data.get('tone', 'casual'),
+                include_hashtags=serializer.validated_data.get('include_hashtags', True),
+                include_emojis=serializer.validated_data.get('include_emojis', True),
+                num_variations=serializer.validated_data.get('num_variations', 2),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Social Media Generator")
+
+
+# ==================================================================
+#  Resume Builder View
+# ==================================================================
+
+class ResumeBuilderView(BaseToolView):
+    tool_slug = 'resume-builder'
+
+    def post(self, request):
+        from .serializers import ResumeBuilderSerializer
+
+        serializer = ResumeBuilderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.build_resume(
+                full_name=serializer.validated_data['full_name'],
+                target_role=serializer.validated_data['target_role'],
+                experience=serializer.validated_data['experience'],
+                education=serializer.validated_data['education'],
+                skills=serializer.validated_data['skills'],
+                job_description=serializer.validated_data.get('job_description', ''),
+                style=serializer.validated_data.get('style', 'professional'),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data={k: v for k, v in serializer.validated_data.items() if k != 'job_description'},
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Resume Builder")
+
+
+# ==================================================================
+#  Code Generator View
+# ==================================================================
+
+class CodeGeneratorView(BaseToolView):
+    tool_slug = 'code-generator'
+
+    def post(self, request):
+        from .serializers import CodeGeneratorSerializer
+
+        serializer = CodeGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_code(
+                description=serializer.validated_data['description'],
+                language=serializer.validated_data.get('language', 'python'),
+                complexity=serializer.validated_data.get('complexity', 'intermediate'),
+                include_comments=serializer.validated_data.get('include_comments', True),
+                include_tests=serializer.validated_data.get('include_tests', False),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Code Generator")
+
+
+# ==================================================================
+#  Document Export View
+# ==================================================================
+
+class DocumentExportView(APIView):
+    """Export tool output as PDF, DOCX, or Markdown"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        export_format = request.data.get('format', 'markdown')
+        title = request.data.get('title', 'Montlify Export')
+        content = request.data.get('content', '')
+        sections = request.data.get('sections', [])
+
+        if not content and not sections:
+            return Response(
+                {'error': 'Please provide content or sections to export.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            if export_format == 'pdf':
+                return self._export_pdf(title, content, sections)
+            elif export_format == 'docx':
+                return self._export_docx(title, content, sections)
+            else:
+                return self._export_markdown(title, content, sections)
+        except Exception as e:
+            logger.error(f"Export error: {e}")
+            return Response(
+                {'error': f'Export failed: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    def _export_markdown(self, title, content, sections):
+        """Export as Markdown text"""
+        md_lines = [f"# {title}\n"]
+        if content:
+            md_lines.append(content)
+        for section in sections:
+            md_lines.append(f"\n## {section.get('heading', '')}\n")
+            md_lines.append(section.get('body', ''))
+        md_text = "\n".join(md_lines)
+
+        from django.http import HttpResponse
+        response = HttpResponse(md_text, content_type='text/markdown')
+        response['Content-Disposition'] = f'attachment; filename="{title.replace(" ", "_")}.md"'
+        return response
+
+    def _export_pdf(self, title, content, sections):
+        """Export as PDF using reportlab"""
+        from reportlab.lib.pagesizes import letter
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.units import inch
+        import io as _io
+
+        buffer = _io.BytesIO()
+        doc = SimpleDocTemplate(buffer, pagesize=letter,
+                                topMargin=0.75 * inch, bottomMargin=0.75 * inch)
+        styles = getSampleStyleSheet()
+
+        title_style = ParagraphStyle('CustomTitle', parent=styles['Title'], fontSize=20, spaceAfter=20)
+        heading_style = ParagraphStyle('CustomHeading', parent=styles['Heading2'], fontSize=14, spaceAfter=10)
+        body_style = ParagraphStyle('CustomBody', parent=styles['Normal'], fontSize=11, leading=16, spaceAfter=8)
+
+        story = []
+        story.append(Paragraph(title, title_style))
+        story.append(Spacer(1, 0.25 * inch))
+
+        if content:
+            for para in content.split('\n\n'):
+                if para.strip():
+                    safe_para = para.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                    story.append(Paragraph(safe_para, body_style))
+
+        for section in sections:
+            heading = section.get('heading', '')
+            body = section.get('body', '')
+            if heading:
+                safe_heading = heading.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                story.append(Spacer(1, 0.15 * inch))
+                story.append(Paragraph(safe_heading, heading_style))
+            if body:
+                for para in body.split('\n\n'):
+                    if para.strip():
+                        safe_para = para.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                        story.append(Paragraph(safe_para, body_style))
+
+        doc.build(story)
+        buffer.seek(0)
+
+        from django.http import HttpResponse
+        response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{title.replace(" ", "_")}.pdf"'
+        return response
+
+    def _export_docx(self, title, content, sections):
+        """Export as DOCX using python-docx"""
+        from docx import Document as DocxDocument
+        from docx.shared import Pt
+        import io as _io
+
+        doc = DocxDocument()
+        doc.add_heading(title, level=0)
+
+        if content:
+            for para in content.split('\n\n'):
+                if para.strip():
+                    p = doc.add_paragraph(para.strip())
+                    for run in p.runs:
+                        run.font.size = Pt(11)
+
+        for section in sections:
+            heading = section.get('heading', '')
+            body = section.get('body', '')
+            if heading:
+                doc.add_heading(heading, level=2)
+            if body:
+                for para in body.split('\n\n'):
+                    if para.strip():
+                        p = doc.add_paragraph(para.strip())
+                        for run in p.runs:
+                            run.font.size = Pt(11)
+
+        buffer = _io.BytesIO()
+        doc.save(buffer)
+        buffer.seek(0)
+
+        from django.http import HttpResponse
+        response = HttpResponse(
+            buffer.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        )
+        response['Content-Disposition'] = f'attachment; filename="{title.replace(" ", "_")}.docx"'
+        return response

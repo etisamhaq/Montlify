@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement, RedemptionTier
+from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement, RedemptionTier, Referral
 
 
 class CoinBalanceSerializer(serializers.ModelSerializer):
@@ -57,3 +57,30 @@ class RewardSummarySerializer(serializers.Serializer):
     longest_streak = serializers.IntegerField()
     last_active_date = serializers.CharField(allow_null=True)
     achievements = UserAchievementSerializer(many=True)
+
+
+class ReferralSerializer(serializers.ModelSerializer):
+    referee_name = serializers.SerializerMethodField()
+    referee_email = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Referral
+        fields = [
+            'id', 'referee_name', 'referee_email', 'status',
+            'referrer_coins_awarded', 'referee_coins_awarded',
+            'referrer_bonus_credits', 'referee_bonus_credits',
+            'created_at'
+        ]
+        read_only_fields = fields
+
+    def get_referee_name(self, obj):
+        return obj.referee.get_short_name()
+
+    def get_referee_email(self, obj):
+        email = obj.referee.email
+        parts = email.split('@')
+        return f"{parts[0][:2]}***@{parts[1]}"
+
+
+class ValidateReferralCodeSerializer(serializers.Serializer):
+    referral_code = serializers.CharField(max_length=12)

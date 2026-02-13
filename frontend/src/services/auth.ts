@@ -10,12 +10,11 @@ export const authService = {
 
     localStorage.setItem('access_token', response.tokens.access);
     localStorage.setItem('refresh_token', response.tokens.refresh);
-    
+
     return response;
   },
 
   async register(data: RegisterData) {
-    console.log('Registration data being sent:', data);
     const response = await apiClient.post<{
       user: User;
       tokens: AuthTokens;
@@ -24,13 +23,13 @@ export const authService = {
 
     localStorage.setItem('access_token', response.tokens.access);
     localStorage.setItem('refresh_token', response.tokens.refresh);
-    
+
     return response;
   },
 
   async logout() {
     const refreshToken = localStorage.getItem('refresh_token');
-    
+
     try {
       await apiClient.post('/auth/logout/', { refresh_token: refreshToken });
     } catch (error) {
@@ -47,6 +46,12 @@ export const authService = {
 
   async updateProfile(data: Partial<User>) {
     return apiClient.patch<User>('/auth/profile/', data);
+  },
+
+  async updateProfileWithAvatar(data: FormData) {
+    return apiClient.patch<User>('/auth/profile/', data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
   },
 
   async changePassword(data: {
@@ -75,6 +80,23 @@ export const authService = {
 
   async resendVerificationEmail() {
     return apiClient.post('/auth/email/resend-verification/');
+  },
+
+  // Referral program
+  async getReferralStats() {
+    return apiClient.get('/rewards/referrals/');
+  },
+
+  async getReferralHistory(page = 1) {
+    return apiClient.get(`/rewards/referrals/history/?page=${page}`);
+  },
+
+  async validateReferralCode(referral_code: string) {
+    return apiClient.post('/rewards/referrals/validate/', { referral_code });
+  },
+
+  async getReferralLeaderboard() {
+    return apiClient.get('/rewards/referrals/leaderboard/');
   },
 
   isAuthenticated() {

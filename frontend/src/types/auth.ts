@@ -16,6 +16,8 @@ export interface User {
   email_notifications: boolean;
   dark_mode: boolean;
   is_pro: boolean;
+  referral_code?: string;
+  referral_count?: number;
 }
 
 export interface UsageInfo {
@@ -41,6 +43,7 @@ export interface RegisterData {
   first_name?: string;
   last_name?: string;
   username?: string;
+  referral_code?: string;
 }
 
 export interface AuthTokens {

@@ -24,7 +24,7 @@ const FeaturesPage: React.FC = () => {
   usePageTitle('Features');
   const mainFeatures = [
     {
-      name: '100+ AI Tools',
+      name: '25+ AI Tools',
       description: 'Access a comprehensive suite of AI-powered writing tools for every content need.',
       icon: SparklesIcon,
     },
@@ -40,7 +40,7 @@ const FeaturesPage: React.FC = () => {
     },
     {
       name: 'Affordable Pricing',
-      description: 'Just $5/month for unlimited access to all tools. No hidden fees or surprises.',
+      description: 'Just $5/month for access to all tools. No hidden fees or surprises.',
       icon: CurrencyDollarIcon,
     },
   ];
@@ -237,7 +237,7 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              100+ Specialized Tools
+              25+ Specialized Tools
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               Every tool you need for any writing task, all in one platform

@@ -82,6 +82,9 @@ const LoginPage: React.FC = () => {
               <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Password
               </label>
+              <Link to="/forgot-password" className="text-sm font-medium text-primary-600 hover:text-primary-500">
+                Forgot password?
+              </Link>
             </div>
             <div className="relative mt-1">
               <input

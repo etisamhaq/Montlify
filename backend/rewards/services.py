@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from django.db import transaction
 from django.db.models import Count
 
-from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement
+from .models import CoinBalance, CoinTransaction, UserStreak, UserAchievement, Referral
 
 logger = logging.getLogger(__name__)
 
@@ -18,6 +18,19 @@ COINS_PER_TOOL_USE = 10
 COINS_FIRST_DAILY_USE = 20
 COINS_NEW_TOOL = 30
 COINS_SIGNUP_BONUS = 50
+
+# Referral rewards
+COINS_REFERRER_BONUS = 100      # Referrer gets 100 coins per referral
+COINS_REFEREE_BONUS = 25        # New user gets 25 coins for using a ref link
+CREDITS_REFERRER_BONUS = 5      # Referrer gets 5 bonus tool uses
+CREDITS_REFEREE_BONUS = 2       # New user gets 2 bonus tool uses
+
+REFERRAL_MILESTONES = {
+    3:  {'coins': 50,   'type': 'referral_3',  'desc': 'Referred 3 friends!'},
+    5:  {'coins': 150,  'type': 'referral_5',  'desc': 'Referred 5 friends!'},
+    10: {'coins': 500,  'type': 'referral_10', 'desc': 'Referred 10 friends!', 'pro_days': 7},
+    25: {'coins': 1000, 'type': 'referral_25', 'desc': 'Referred 25 friends!', 'pro_days': 30},
+}
 
 STREAK_BONUS = {
     3: 5,     # 3-day streak  → +5 per day
@@ -141,6 +154,208 @@ class RewardService:
                               'bonus', 'signup_bonus',
                               'Welcome bonus for signing up!')
         return COINS_SIGNUP_BONUS
+
+    @staticmethod
+    @transaction.atomic
+    def process_referral(referrer, referee):
+        """
+        Process a referral after a new user signs up with a referral code.
+        Awards coins and bonus credits to both referrer and referee.
+        Returns a summary dict.
+        """
+        # Prevent self-referral or duplicate referral
+        if referrer.pk == referee.pk:
+            return None
+        if Referral.objects.filter(referrer=referrer, referee=referee).exists():
+            return None
+
+        referrer_balance = RewardService._get_or_create_balance(referrer)
+        referee_balance = RewardService._get_or_create_balance(referee)
+
+        # Award coins to referrer
+        RewardService._credit(
+            referrer, referrer_balance, COINS_REFERRER_BONUS,
+            'bonus', 'referral_bonus',
+            f'Referral bonus — {referee.get_short_name()} joined!'
+        )
+
+        # Award coins to referee
+        RewardService._credit(
+            referee, referee_balance, COINS_REFEREE_BONUS,
+            'bonus', 'referee_bonus',
+            f'Welcome bonus — referred by {referrer.get_short_name()}'
+        )
+
+        # Award bonus tool credits
+        from payments.models import UsageQuota
+        referrer_quota, _ = UsageQuota.objects.get_or_create(user=referrer)
+        referrer_quota.add_bonus_credits(CREDITS_REFERRER_BONUS)
+
+        referee_quota, _ = UsageQuota.objects.get_or_create(user=referee)
+        referee_quota.add_bonus_credits(CREDITS_REFEREE_BONUS)
+
+        # Create referral record
+        referral = Referral.objects.create(
+            referrer=referrer,
+            referee=referee,
+            status='completed',
+            referrer_coins_awarded=COINS_REFERRER_BONUS,
+            referee_coins_awarded=COINS_REFEREE_BONUS,
+            referrer_bonus_credits=CREDITS_REFERRER_BONUS,
+            referee_bonus_credits=CREDITS_REFEREE_BONUS,
+        )
+
+        # Check referral milestones
+        milestone_awards = RewardService._check_referral_milestones(referrer, referrer_balance)
+
+        return {
+            'referral_id': str(referral.id),
+            'referrer_coins': COINS_REFERRER_BONUS,
+            'referee_coins': COINS_REFEREE_BONUS,
+            'referrer_credits': CREDITS_REFERRER_BONUS,
+            'referee_credits': CREDITS_REFEREE_BONUS,
+            'milestone_awards': milestone_awards,
+        }
+
+    @staticmethod
+    def get_referral_stats(user):
+        """Get comprehensive referral stats for a user."""
+        referrals = Referral.objects.filter(referrer=user)
+        total_referrals = referrals.count()
+        total_coins_earned = sum(r.referrer_coins_awarded for r in referrals)
+        total_credits_earned = sum(r.referrer_bonus_credits for r in referrals)
+
+        # Milestone coins earned
+        milestone_coins = UserAchievement.objects.filter(
+            user=user,
+            achievement_type__startswith='referral_'
+        ).values_list('coins_awarded', flat=True)
+        total_milestone_coins = sum(milestone_coins)
+
+        # Next milestone
+        next_milestone = None
+        for threshold in sorted(REFERRAL_MILESTONES.keys()):
+            if total_referrals < threshold:
+                next_milestone = {
+                    'target': threshold,
+                    'current': total_referrals,
+                    'remaining': threshold - total_referrals,
+                    'reward_coins': REFERRAL_MILESTONES[threshold]['coins'],
+                    'reward_pro_days': REFERRAL_MILESTONES[threshold].get('pro_days', 0),
+                }
+                break
+
+        # Recent referrals (use fresh queryset — the original was evaluated by sum() above)
+        recent = (
+            Referral.objects.filter(referrer=user)
+            .select_related('referee')
+            .order_by('-created_at')[:10]
+            .values(
+                'referee__email', 'referee__username', 'referee__first_name',
+                'referrer_coins_awarded', 'referrer_bonus_credits', 'created_at'
+            )
+        )
+        recent_list = []
+        for r in recent:
+            name = r['referee__first_name'] or r['referee__username'] or r['referee__email'].split('@')[0]
+            recent_list.append({
+                'name': name,
+                'coins_earned': r['referrer_coins_awarded'],
+                'credits_earned': r['referrer_bonus_credits'],
+                'date': r['created_at'].isoformat(),
+            })
+
+        # Milestones achieved
+        achieved = list(
+            UserAchievement.objects.filter(
+                user=user, achievement_type__startswith='referral_'
+            ).values('achievement_type', 'coins_awarded', 'achieved_at')
+        )
+
+        # All milestones with status
+        all_milestones = []
+        for threshold, info in sorted(REFERRAL_MILESTONES.items()):
+            is_achieved = any(a['achievement_type'] == info['type'] for a in achieved)
+            all_milestones.append({
+                'target': threshold,
+                'type': info['type'],
+                'description': info['desc'],
+                'coins': info['coins'],
+                'pro_days': info.get('pro_days', 0),
+                'achieved': is_achieved,
+            })
+
+        return {
+            'referral_code': user.referral_code,
+            'total_referrals': total_referrals,
+            'total_coins_earned': total_coins_earned + total_milestone_coins,
+            'total_credits_earned': total_credits_earned,
+            'next_milestone': next_milestone,
+            'recent_referrals': recent_list,
+            'milestones': all_milestones,
+            'rewards_per_referral': {
+                'referrer_coins': COINS_REFERRER_BONUS,
+                'referrer_credits': CREDITS_REFERRER_BONUS,
+                'referee_coins': COINS_REFEREE_BONUS,
+                'referee_credits': CREDITS_REFEREE_BONUS,
+            },
+        }
+
+    @staticmethod
+    def _check_referral_milestones(user, balance):
+        """Check and award referral milestone achievements."""
+        awards = []
+        total_referrals = Referral.objects.filter(referrer=user).count()
+
+        for threshold, info in REFERRAL_MILESTONES.items():
+            if total_referrals >= threshold:
+                if not UserAchievement.objects.filter(
+                    user=user, achievement_type=info['type']
+                ).exists():
+                    UserAchievement.objects.create(
+                        user=user,
+                        achievement_type=info['type'],
+                        coins_awarded=info['coins'],
+                    )
+                    RewardService._credit(
+                        user, balance, info['coins'],
+                        'bonus', 'referral_milestone',
+                        info['desc']
+                    )
+                    awards.append({
+                        'reason': 'referral_milestone',
+                        'coins': info['coins'],
+                        'label': info['desc'],
+                    })
+
+                    # Award Pro days if applicable
+                    pro_days = info.get('pro_days', 0)
+                    if pro_days > 0:
+                        RewardService._grant_pro_days(user, pro_days)
+                        awards.append({
+                            'reason': 'pro_days',
+                            'days': pro_days,
+                            'label': f'{pro_days} Pro days awarded!',
+                        })
+
+        return awards
+
+    @staticmethod
+    def _grant_pro_days(user, days):
+        """Grant Pro subscription days to a user."""
+        from django.utils import timezone as tz
+        from datetime import timedelta as td
+        now = tz.now()
+
+        if user.subscription_end_date and user.subscription_end_date > now:
+            # Extend existing subscription
+            user.subscription_end_date += td(days=days)
+        else:
+            # Start new Pro period
+            user.subscription_tier = 'pro'
+            user.subscription_end_date = now + td(days=days)
+
+        user.save(update_fields=['subscription_tier', 'subscription_end_date'])
 
     @staticmethod
     def get_summary(user):

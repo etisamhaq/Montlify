@@ -24,6 +24,11 @@ import FeaturesPage from './pages/FeaturesPage';
 import PrivacyPage from './pages/PrivacyPage';
 import TermsPage from './pages/TermsPage';
 import NotFoundPage from './pages/NotFoundPage';
+import HistoryPage from './pages/HistoryPage';
+import ReferralPage from './pages/ReferralPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -33,6 +38,7 @@ import AuthLayout from './components/layouts/AuthLayout';
 import PrivateRoute from './components/PrivateRoute';
 import LoadingScreen from './components/LoadingScreen';
 import ScrollToTop from './components/ScrollToTop';
+import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 
 function App() {
@@ -59,6 +65,7 @@ function App() {
         <Router>
           <ScrollToTop />
           <AppWithAnalytics>
+            <ErrorBoundary>
             <div className="min-h-screen">
             <Toaster
             position="top-right"
@@ -98,6 +105,9 @@ function App() {
             <Route element={<AuthLayout />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
             </Route>
 
             {/* Protected routes */}
@@ -106,6 +116,8 @@ function App() {
                 <Route path="/dashboard" element={<DashboardPage />} />
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/tools/:slug" element={<ToolPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+                <Route path="/referrals" element={<ReferralPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
               </Route>
             </Route>
@@ -116,6 +128,7 @@ function App() {
             </Route>
           </Routes>
           </div>
+          </ErrorBoundary>
           </AppWithAnalytics>
         </Router>
       </ThemeProvider>

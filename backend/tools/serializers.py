@@ -356,3 +356,88 @@ class ContentRepurposerRegenerateSerializer(serializers.Serializer):
         max_length=500,
         help_text="Optional instructions for regeneration (e.g. 'make it shorter', 'more casual')"
     )
+
+
+# ---- Email Writer Serializers ----------------------------------------
+
+class EmailWriterSerializer(serializers.Serializer):
+    """Generate professional emails"""
+    email_type = serializers.ChoiceField(
+        choices=[
+            'professional', 'follow_up', 'cold_outreach', 'thank_you',
+            'apology', 'introduction', 'meeting_request', 'resignation',
+            'complaint', 'inquiry'
+        ],
+        default='professional',
+    )
+    recipient = serializers.CharField(max_length=200, help_text="Who the email is to (e.g. 'hiring manager', 'client', 'team')")
+    subject_context = serializers.CharField(max_length=500, help_text="What the email is about")
+    key_points = serializers.CharField(
+        max_length=2000, required=False, default="",
+        help_text="Key points to include in the email"
+    )
+    tone = serializers.ChoiceField(
+        choices=['formal', 'friendly', 'assertive', 'empathetic', 'neutral'],
+        default='formal',
+    )
+    sender_name = serializers.CharField(max_length=100, required=False, default="")
+
+
+# ---- Social Media Generator Serializers ------------------------------
+
+class SocialMediaGeneratorSerializer(serializers.Serializer):
+    """Generate social media posts for multiple platforms"""
+    topic = serializers.CharField(max_length=1000, help_text="Topic or idea for the posts")
+    platforms = serializers.ListField(
+        child=serializers.ChoiceField(
+            choices=['twitter', 'linkedin', 'instagram', 'facebook', 'tiktok', 'threads']
+        ),
+        default=['twitter', 'linkedin', 'instagram'],
+        help_text="Platforms to generate content for"
+    )
+    tone = serializers.ChoiceField(
+        choices=['professional', 'casual', 'humorous', 'inspirational', 'educational', 'promotional'],
+        default='casual',
+    )
+    include_hashtags = serializers.BooleanField(default=True)
+    include_emojis = serializers.BooleanField(default=True)
+    num_variations = serializers.IntegerField(min_value=1, max_value=5, default=2)
+
+
+# ---- Resume Builder Serializers --------------------------------------
+
+class ResumeBuilderSerializer(serializers.Serializer):
+    """Build professional resumes"""
+    full_name = serializers.CharField(max_length=200)
+    target_role = serializers.CharField(max_length=200, help_text="Job title you're applying for")
+    experience = serializers.CharField(max_length=5000, help_text="Your work experience (can be rough notes)")
+    education = serializers.CharField(max_length=2000, help_text="Your education background")
+    skills = serializers.CharField(max_length=2000, help_text="Your key skills (comma-separated or freeform)")
+    job_description = serializers.CharField(
+        max_length=5000, required=False, default="",
+        help_text="Target job description to tailor the resume to"
+    )
+    style = serializers.ChoiceField(
+        choices=['professional', 'creative', 'technical', 'executive', 'entry_level'],
+        default='professional',
+    )
+
+
+# ---- Code Generator Serializers --------------------------------------
+
+class CodeGeneratorSerializer(serializers.Serializer):
+    """Generate code snippets and functions"""
+    description = serializers.CharField(max_length=2000, help_text="What the code should do")
+    language = serializers.ChoiceField(
+        choices=[
+            'python', 'javascript', 'typescript', 'java', 'csharp',
+            'cpp', 'go', 'rust', 'ruby', 'php', 'swift', 'kotlin', 'sql', 'html_css'
+        ],
+        default='python',
+    )
+    complexity = serializers.ChoiceField(
+        choices=['simple', 'intermediate', 'advanced'],
+        default='intermediate',
+    )
+    include_comments = serializers.BooleanField(default=True)
+    include_tests = serializers.BooleanField(default=False)

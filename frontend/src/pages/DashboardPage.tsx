@@ -11,6 +11,7 @@ import {
   CalendarIcon,
   GiftIcon,
   FireIcon,
+  UserPlusIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery } from '@tanstack/react-query';
@@ -475,6 +476,40 @@ const DashboardPage: React.FC = () => {
           </div>
         </motion.div>
       )}
+
+      {/* Referral Invite Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.65 }}
+        className="mt-8"
+      >
+        <div className="rounded-xl bg-gradient-to-r from-primary-600 to-indigo-600 p-6 text-white">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-white/20">
+                <UserPlusIcon className="h-6 w-6" />
+              </div>
+              <div>
+                <h3 className="font-bold text-lg">Invite Friends, Earn Rewards</h3>
+                <p className="text-sm text-white/80">
+                  Get 100 coins + 5 bonus tool uses for every friend who joins.
+                  {user?.referral_code && (
+                    <span className="ml-1 font-mono font-bold">{user.referral_code}</span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/referrals"
+              className="inline-flex items-center px-4 py-2 rounded-lg bg-white text-primary-700 font-semibold text-sm hover:bg-white/90 transition-colors flex-shrink-0"
+            >
+              <GiftIcon className="h-4 w-4 mr-1.5" />
+              Invite Friends
+            </Link>
+          </div>
+        </div>
+      </motion.div>
 
       {/* Recent Activity */}
       <motion.div

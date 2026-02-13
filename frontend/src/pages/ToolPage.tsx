@@ -33,6 +33,10 @@ import ImageComparison from '../components/tools/ImageComparison';
 import LinkedInPostOptimizer from '../components/tools/LinkedInPostOptimizer';
 import KeywordExtractorTool from '../components/tools/KeywordExtractorTool';
 import ContentRepurposer from '../components/tools/ContentRepurposer';
+import EmailWriterTool from '../components/tools/EmailWriterTool';
+import SocialMediaGeneratorTool from '../components/tools/SocialMediaGeneratorTool';
+import ResumeBuilderTool from '../components/tools/ResumeBuilderTool';
+import CodeGeneratorTool from '../components/tools/CodeGeneratorTool';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
@@ -73,6 +77,10 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'linkedin-post-optimizer': LinkedInPostOptimizer,
   'keyword-extractor': KeywordExtractorTool,
   'content-repurposer': ContentRepurposer,
+  'email-writer': EmailWriterTool,
+  'social-media-generator': SocialMediaGeneratorTool,
+  'resume-builder': ResumeBuilderTool,
+  'code-generator': CodeGeneratorTool,
   'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
   'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };

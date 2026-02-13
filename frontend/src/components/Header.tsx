@@ -17,6 +17,8 @@ const Header: React.FC = () => {
     { name: 'Features', href: '/features', auth: false },
     { name: 'Tools', href: '/tools', auth: true },
     { name: 'Dashboard', href: '/dashboard', auth: true },
+    { name: 'Library', href: '/history', auth: true },
+    { name: 'Referrals', href: '/referrals', auth: true },
     { name: 'Pricing', href: '/pricing', auth: false },
   ];
 
@@ -128,6 +130,18 @@ const Header: React.FC = () => {
                               } block px-4 py-2 text-sm text-gray-700 dark:text-gray-200`}
                             >
                               Your Profile
+                            </Link>
+                          )}
+                        </Menu.Item>
+                        <Menu.Item>
+                          {({ active }) => (
+                            <Link
+                              to="/referrals"
+                              className={`${
+                                active ? 'bg-gray-100 dark:bg-gray-600' : ''
+                              } block px-4 py-2 text-sm text-gray-700 dark:text-gray-200`}
+                            >
+                              🎁 Refer a Friend
                             </Link>
                           )}
                         </Menu.Item>

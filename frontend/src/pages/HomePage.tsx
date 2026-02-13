@@ -48,7 +48,7 @@ const HomePage: React.FC = () => {
         'Title Generator',
         'Meta Description Generator'
       ],
-      count: 25
+      count: 8
     },
     {
       id: 'education',
@@ -64,7 +64,7 @@ const HomePage: React.FC = () => {
         'Citation Generator',
         'Research Assistant'
       ],
-      count: 20
+      count: 7
     },
     {
       id: 'media',
@@ -78,7 +78,7 @@ const HomePage: React.FC = () => {
         'Screenshot Analyzer',
         'Visual Content Analyzer'
       ],
-      count: 15
+      count: 5
     },
     {
       id: 'productivity',
@@ -93,7 +93,7 @@ const HomePage: React.FC = () => {
         'Outline Generator',
         'Task Organizer'
       ],
-      count: 18
+      count: 6
     },
     {
       id: 'language',
@@ -107,7 +107,7 @@ const HomePage: React.FC = () => {
         'Text Simplifier',
         'Language Learning Assistant'
       ],
-      count: 12
+      count: 5
     },
     {
       id: 'seo',
@@ -121,7 +121,7 @@ const HomePage: React.FC = () => {
         'Content Analyzer',
         'Hashtag Generator'
       ],
-      count: 10
+      count: 5
     }
   ];
 
@@ -148,13 +148,13 @@ const HomePage: React.FC = () => {
     },
     {
       name: 'Affordable Pricing',
-      description: 'All 100+ tools for just $5/month with unlimited usage',
+      description: 'All 25+ tools for just $5/month with unlimited usage',
       icon: CurrencyDollarIcon,
     },
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '100+', icon: BeakerIcon },
+    { label: 'AI Tools Available', value: '25+', icon: BeakerIcon },
     { label: 'Time Saved Daily', value: '2+ hrs', icon: ClockIcon },
     { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
@@ -162,11 +162,11 @@ const HomePage: React.FC = () => {
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform offering 100+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
+      answer: 'Montlify is an all-in-one AI platform offering 25+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Just $5/month for unlimited access to all 100+ tools. No hidden fees, no usage limits. Cancel anytime.'
+      answer: 'Just $5/month for unlimited access to all 25+ tools. No hidden fees, no usage limits. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
@@ -213,7 +213,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                100+ AI Tools in One Platform
+                25+ AI Tools in One Platform
               </span>
             </motion.div>
 
@@ -273,7 +273,7 @@ const HomePage: React.FC = () => {
           <div className="text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Comprehensive Toolkit</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              100+ Tools Organized for You
+              25+ Tools Organized for You
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               Everything you need for content creation, education, and productivity

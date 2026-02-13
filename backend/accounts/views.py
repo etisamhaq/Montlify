@@ -1,6 +1,7 @@
 from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.contrib.auth import get_user_model
@@ -40,6 +41,13 @@ class RegisterView(generics.CreateAPIView):
             RewardService.grant_signup_bonus(user)
         except Exception as e:
             logger.error(f"Failed to grant signup bonus: {e}")
+
+        # Process referral if user was referred
+        if user.referred_by:
+            try:
+                RewardService.process_referral(user.referred_by, user)
+            except Exception as e:
+                logger.error(f"Failed to process referral: {e}")
 
         # Send verification email
         token = EmailVerificationToken.objects.create(user=user)
@@ -140,6 +148,7 @@ class LogoutView(APIView):
 class UserProfileView(generics.RetrieveUpdateAPIView):
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_object(self):
         return self.request.user

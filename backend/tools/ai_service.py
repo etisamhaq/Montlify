@@ -1330,3 +1330,289 @@ Rules:
                 "keywords": keywords,
                 "summary": "Keywords extracted from text content."
             }
+
+    # ================================================================
+    #  Email Writer
+    # ================================================================
+
+    def generate_email(self, email_type: str, recipient: str, subject_context: str,
+                       key_points: str = "", tone: str = "formal",
+                       sender_name: str = "") -> Dict:
+        """Generate a professional email"""
+        tone_guidance = {
+            'formal': 'Use formal, professional language with proper salutations.',
+            'friendly': 'Use warm, conversational but still professional language.',
+            'assertive': 'Use confident, direct language while remaining respectful.',
+            'empathetic': 'Use compassionate, understanding language.',
+            'neutral': 'Use balanced, objective language.',
+        }
+
+        messages = [
+            {"role": "system", "content": f"""You are an expert email writer. Generate a professional email.
+Tone guidance: {tone_guidance.get(tone, tone_guidance['formal'])}
+
+Return ONLY a valid JSON object with exactly these fields:
+{{
+    "subject": "email subject line",
+    "body": "complete email body with greeting and sign-off",
+    "tips": ["list of 2-3 tips for improving the email further"]
+}}"""},
+            {"role": "user", "content": f"""Write a {email_type.replace('_', ' ')} email.
+Recipient: {recipient}
+Context: {subject_context}
+{f'Key points to include: {key_points}' if key_points else ''}
+{f'Sender name: {sender_name}' if sender_name else ''}"""}
+        ]
+
+        response = self._generate_completion(messages, temperature=0.7, max_tokens=1500)
+
+        try:
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned[3:]
+                cleaned = cleaned.rsplit('```', 1)[0]
+            result = json.loads(cleaned)
+            return {
+                "subject": result.get("subject", ""),
+                "body": result.get("body", ""),
+                "tips": result.get("tips", []),
+            }
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Email generation parse error: {e}")
+            return {
+                "subject": f"Re: {subject_context}",
+                "body": response,
+                "tips": [],
+            }
+
+    # ================================================================
+    #  Social Media Post Generator
+    # ================================================================
+
+    def generate_social_media_posts(self, topic: str, platforms: List[str],
+                                     tone: str = "casual",
+                                     include_hashtags: bool = True,
+                                     include_emojis: bool = True,
+                                     num_variations: int = 2) -> Dict:
+        """Generate social media posts for multiple platforms"""
+        platform_guidelines = {
+            'twitter': 'Max 280 chars. Punchy, engaging. Use hooks.',
+            'linkedin': 'Professional tone, 1300 chars max. Storytelling format with line breaks.',
+            'instagram': 'Visual-first caption, up to 2200 chars. Break into paragraphs. Heavy emoji/hashtag use.',
+            'facebook': 'Conversational, 1-3 paragraphs. Encourage comments and shares.',
+            'tiktok': 'Trendy, short, Gen-Z friendly. Reference trends. Max 150 chars for caption.',
+            'threads': 'Conversational, opinion-driven. 500 chars max. Thread-style.',
+        }
+
+        platform_specs = "\n".join(
+            f"- {p.upper()}: {platform_guidelines.get(p, 'General social media post')}"
+            for p in platforms
+        )
+
+        messages = [
+            {"role": "system", "content": f"""You are a social media content strategist.
+Generate {num_variations} post variation(s) for each platform.
+{'Include relevant hashtags.' if include_hashtags else 'Do NOT include hashtags.'}
+{'Include emojis where appropriate.' if include_emojis else 'Do NOT include emojis.'}
+Tone: {tone}
+
+Platform guidelines:
+{platform_specs}
+
+Return ONLY a valid JSON object with this structure:
+{{
+    "posts": {{
+        "<platform>": [
+            {{
+                "content": "the post text",
+                "hashtags": ["hashtag1", "hashtag2"],
+                "best_time": "suggested posting time",
+                "tip": "engagement tip for this post"
+            }}
+        ]
+    }},
+    "content_strategy": "brief overall strategy note"
+}}"""},
+            {"role": "user", "content": f"Create social media posts about: {topic}"}
+        ]
+
+        response = self._generate_completion(messages, temperature=0.8, max_tokens=3000)
+
+        try:
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned[3:]
+                cleaned = cleaned.rsplit('```', 1)[0]
+            result = json.loads(cleaned)
+            return {
+                "posts": result.get("posts", {}),
+                "content_strategy": result.get("content_strategy", ""),
+            }
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Social media generation parse error: {e}")
+            return {
+                "posts": {p: [{"content": response, "hashtags": [], "best_time": "", "tip": ""}] for p in platforms},
+                "content_strategy": "",
+            }
+
+    # ================================================================
+    #  Resume Builder
+    # ================================================================
+
+    def build_resume(self, full_name: str, target_role: str, experience: str,
+                     education: str, skills: str, job_description: str = "",
+                     style: str = "professional") -> Dict:
+        """Build a professional resume"""
+        style_guidance = {
+            'professional': 'Clean, traditional format with strong action verbs.',
+            'creative': 'Modern, dynamic format with personality. Good for marketing/design roles.',
+            'technical': 'Emphasize technical skills, projects, and quantifiable achievements.',
+            'executive': 'Focus on leadership, strategy, and high-level accomplishments.',
+            'entry_level': 'Emphasize education, internships, projects, and transferable skills.',
+        }
+
+        messages = [
+            {"role": "system", "content": f"""You are an expert resume writer and career coach.
+Style: {style_guidance.get(style, style_guidance['professional'])}
+{f'Tailor the resume to match this job description.' if job_description else ''}
+
+Return ONLY a valid JSON object with this structure:
+{{
+    "summary": "professional summary / objective (2-3 sentences)",
+    "experience": [
+        {{
+            "title": "job title",
+            "company": "company name",
+            "period": "time period",
+            "bullets": ["achievement 1", "achievement 2", "achievement 3"]
+        }}
+    ],
+    "education": [
+        {{
+            "degree": "degree name",
+            "institution": "school name",
+            "year": "graduation year",
+            "details": "relevant coursework or honors"
+        }}
+    ],
+    "skills": {{
+        "technical": ["skill1", "skill2"],
+        "soft": ["skill1", "skill2"],
+        "tools": ["tool1", "tool2"]
+    }},
+    "tips": ["improvement tip 1", "improvement tip 2", "improvement tip 3"],
+    "ats_score": 85,
+    "ats_suggestions": ["suggestion for better ATS compatibility"]
+}}"""},
+            {"role": "user", "content": f"""Build a resume for:
+Name: {full_name}
+Target Role: {target_role}
+Experience: {experience}
+Education: {education}
+Skills: {skills}
+{f'Job Description to target: {job_description}' if job_description else ''}"""}
+        ]
+
+        response = self._generate_completion(messages, temperature=0.6, max_tokens=3000)
+
+        try:
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned[3:]
+                cleaned = cleaned.rsplit('```', 1)[0]
+            result = json.loads(cleaned)
+            return {
+                "full_name": full_name,
+                "target_role": target_role,
+                "summary": result.get("summary", ""),
+                "experience": result.get("experience", []),
+                "education": result.get("education", []),
+                "skills": result.get("skills", {}),
+                "tips": result.get("tips", []),
+                "ats_score": result.get("ats_score", 0),
+                "ats_suggestions": result.get("ats_suggestions", []),
+            }
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Resume build parse error: {e}")
+            return {
+                "full_name": full_name,
+                "target_role": target_role,
+                "summary": response,
+                "experience": [],
+                "education": [],
+                "skills": {},
+                "tips": [],
+                "ats_score": 0,
+                "ats_suggestions": [],
+            }
+
+    # ================================================================
+    #  Code Generator
+    # ================================================================
+
+    def generate_code(self, description: str, language: str = "python",
+                      complexity: str = "intermediate",
+                      include_comments: bool = True,
+                      include_tests: bool = False) -> Dict:
+        """Generate code snippets and functions"""
+        lang_display = {
+            'python': 'Python', 'javascript': 'JavaScript', 'typescript': 'TypeScript',
+            'java': 'Java', 'csharp': 'C#', 'cpp': 'C++', 'go': 'Go',
+            'rust': 'Rust', 'ruby': 'Ruby', 'php': 'PHP', 'swift': 'Swift',
+            'kotlin': 'Kotlin', 'sql': 'SQL', 'html_css': 'HTML/CSS',
+        }
+
+        messages = [
+            {"role": "system", "content": f"""You are an expert {lang_display.get(language, language)} programmer.
+Generate clean, production-quality code.
+Complexity level: {complexity}
+{'Include detailed comments explaining the code.' if include_comments else 'Minimize comments.'}
+{'Also include unit tests.' if include_tests else ''}
+
+Return ONLY a valid JSON object with this structure:
+{{
+    "code": "the main code",
+    "explanation": "brief explanation of how the code works",
+    "language": "{language}",
+    "time_complexity": "Big O notation if applicable",
+    "space_complexity": "Big O notation if applicable",
+    {'"tests": "unit test code",' if include_tests else ''}
+    "usage_example": "example of how to use the code",
+    "dependencies": ["any required packages or imports"],
+    "notes": ["important notes or caveats"]
+}}"""},
+            {"role": "user", "content": f"Generate {lang_display.get(language, language)} code for: {description}"}
+        ]
+
+        response = self._generate_completion(messages, temperature=0.4, max_tokens=3000)
+
+        try:
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned.split('\n', 1)[1] if '\n' in cleaned else cleaned[3:]
+                cleaned = cleaned.rsplit('```', 1)[0]
+            result = json.loads(cleaned)
+            return {
+                "code": result.get("code", ""),
+                "explanation": result.get("explanation", ""),
+                "language": language,
+                "time_complexity": result.get("time_complexity", ""),
+                "space_complexity": result.get("space_complexity", ""),
+                "tests": result.get("tests", ""),
+                "usage_example": result.get("usage_example", ""),
+                "dependencies": result.get("dependencies", []),
+                "notes": result.get("notes", []),
+            }
+        except (json.JSONDecodeError, Exception) as e:
+            logger.error(f"Code generation parse error: {e}")
+            return {
+                "code": response,
+                "explanation": "",
+                "language": language,
+                "time_complexity": "",
+                "space_complexity": "",
+                "tests": "",
+                "usage_example": "",
+                "dependencies": [],
+                "notes": [],
+            }
