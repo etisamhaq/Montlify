@@ -8,8 +8,10 @@ from django.core.mail import send_mail
 from django.conf import settings as django_settings
 from datetime import datetime, timedelta
 import logging
+import json
 
 from tools.models import ToolUsage, Tool
+from tools.ai_service import AIService
 
 logger = logging.getLogger(__name__)
 
@@ -315,3 +317,202 @@ class ContactFormView(APIView):
         return Response({
             'message': 'Message sent successfully! We\'ll get back to you soon.'
         })
+
+
+# ── AI Chatbot ────────────────────────────────────────────────────
+
+class ChatbotMessageSerializer(serializers.Serializer):
+    message = serializers.CharField(max_length=1000)
+    conversation_history = serializers.ListField(
+        child=serializers.DictField(), required=False, default=list
+    )
+
+
+class ChatbotView(APIView):
+    """AI chatbot that helps users find and navigate to the right tools."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChatbotMessageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user_message = serializer.validated_data['message']
+        conversation_history = serializer.validated_data.get('conversation_history', [])
+
+        # Fetch all active tools from the database
+        tools = Tool.objects.filter(is_active=True, is_implemented=True)
+        tool_catalog = self._build_tool_catalog(tools)
+
+        # Build the AI prompt
+        system_prompt = self._build_system_prompt(tool_catalog, request.user)
+        messages = [{'role': 'system', 'content': system_prompt}]
+
+        # Add conversation history (last 10 messages max)
+        for msg in conversation_history[-10:]:
+            role = msg.get('role', 'user')
+            content = msg.get('content', '')
+            if role in ('user', 'assistant') and content:
+                messages.append({'role': role, 'content': content})
+
+        messages.append({'role': 'user', 'content': user_message})
+
+        try:
+            ai_service = AIService()
+            raw_response = ai_service._generate_completion(
+                messages=messages,
+                temperature=0.6,
+                max_tokens=800,
+                use_cache=False,
+            )
+
+            # Parse the AI response
+            parsed = self._parse_response(raw_response, tools)
+            return Response(parsed)
+
+        except Exception as e:
+            logger.error(f"Chatbot error: {e}")
+            # Fallback: keyword-based tool matching
+            fallback = self._keyword_fallback(user_message, tools)
+            return Response(fallback)
+
+    def _build_tool_catalog(self, tools):
+        """Build a concise tool catalog string for the AI prompt."""
+        lines = []
+        for t in tools:
+            premium_tag = ' [PRO]' if t.is_premium else ''
+            lines.append(
+                f"- slug:{t.slug} | name:{t.name} | category:{t.category} | "
+                f"desc:{t.description[:120]}{premium_tag}"
+            )
+        return '\n'.join(lines)
+
+    def _build_system_prompt(self, tool_catalog, user):
+        is_pro = user.is_pro
+        tier = 'Pro' if is_pro else 'Free'
+        return f"""You are Montlify Assistant, a helpful AI chatbot for the Montlify writing platform.
+Your job is to help users find the right AI tool for their task.
+
+AVAILABLE TOOLS:
+{tool_catalog}
+
+USER INFO: {tier} tier user.
+
+RULES:
+1. Understand what the user wants to do and recommend the best matching tool(s).
+2. Be conversational, friendly, and concise (2-3 sentences max for the message).
+3. If the user asks a general question (greetings, help, what can you do), give a brief overview and suggest popular tools.
+4. If the user's task matches specific tools, recommend 1-3 tools maximum.
+5. If no tool matches, say so honestly and suggest browsing the tools page.
+6. For Pro-only tools, mention that they require a Pro subscription if the user is on Free tier.
+
+RESPONSE FORMAT — you MUST respond with valid JSON only, no markdown, no code fences:
+{{
+  "message": "Your friendly response text here",
+  "recommended_tools": ["slug-1", "slug-2"]
+}}
+
+If no tools match, use an empty array: "recommended_tools": []
+IMPORTANT: Return ONLY the JSON object. No extra text before or after."""
+
+    def _parse_response(self, raw_response, tools):
+        """Parse AI response and enrich with tool data."""
+        # Clean the response — strip markdown fences if present
+        cleaned = raw_response.strip()
+        if cleaned.startswith('```'):
+            cleaned = cleaned.split('\n', 1)[-1]
+        if cleaned.endswith('```'):
+            cleaned = cleaned.rsplit('```', 1)[0]
+        cleaned = cleaned.strip()
+
+        try:
+            data = json.loads(cleaned)
+        except json.JSONDecodeError:
+            # Try to extract JSON from the response
+            start = cleaned.find('{')
+            end = cleaned.rfind('}') + 1
+            if start >= 0 and end > start:
+                try:
+                    data = json.loads(cleaned[start:end])
+                except json.JSONDecodeError:
+                    data = {'message': cleaned, 'recommended_tools': []}
+            else:
+                data = {'message': cleaned, 'recommended_tools': []}
+
+        message = data.get('message', 'I can help you find the right tool!')
+        slugs = data.get('recommended_tools', [])
+
+        # Enrich tool slugs with full tool data
+        recommended = []
+        tool_map = {t.slug: t for t in tools}
+        for slug in slugs:
+            if slug in tool_map:
+                t = tool_map[slug]
+                recommended.append({
+                    'slug': t.slug,
+                    'name': t.name,
+                    'description': t.description[:150],
+                    'category': t.category,
+                    'icon': t.icon,
+                    'is_premium': t.is_premium,
+                    'url': f'/tools/{t.slug}',
+                })
+
+        return {
+            'message': message,
+            'recommended_tools': recommended,
+        }
+
+    def _keyword_fallback(self, user_message, tools):
+        """Simple keyword-based fallback when AI fails."""
+        msg_lower = user_message.lower()
+        matches = []
+
+        for t in tools:
+            score = 0
+            name_lower = t.name.lower()
+            desc_lower = t.description.lower()
+            slug_lower = t.slug.replace('-', ' ')
+
+            # Check name, slug, description, category for keyword overlap
+            words = msg_lower.split()
+            for word in words:
+                if len(word) < 3:
+                    continue
+                if word in name_lower:
+                    score += 3
+                if word in slug_lower:
+                    score += 3
+                if word in desc_lower:
+                    score += 1
+                if word in t.category:
+                    score += 2
+
+            if score > 0:
+                matches.append((score, t))
+
+        matches.sort(key=lambda x: x[0], reverse=True)
+        top = matches[:3]
+
+        if top:
+            tool_names = ', '.join(t.name for _, t in top)
+            message = f"Based on your request, I'd recommend: {tool_names}. Click on any tool below to get started!"
+        else:
+            message = ("I'm not sure which tool fits best. You can browse all our tools "
+                       "on the Tools page to find what you need!")
+
+        recommended = []
+        for _, t in top:
+            recommended.append({
+                'slug': t.slug,
+                'name': t.name,
+                'description': t.description[:150],
+                'category': t.category,
+                'icon': t.icon,
+                'is_premium': t.is_premium,
+                'url': f'/tools/{t.slug}',
+            })
+
+        return {
+            'message': message,
+            'recommended_tools': recommended,
+        }

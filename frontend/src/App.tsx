@@ -40,6 +40,7 @@ import LoadingScreen from './components/LoadingScreen';
 import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
+import ChatBot from './components/ChatBot';
 
 function App() {
   const { fetchUser, isLoading, user } = useAuthStore();
@@ -127,6 +128,7 @@ function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
+          <ChatBot />
           </div>
           </ErrorBoundary>
           </AppWithAnalytics>

@@ -2,7 +2,7 @@ from django.urls import path
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
 from rest_framework import permissions
-from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView, ContactFormView
+from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView, ContactFormView, ChatbotView
 
 app_name = 'api'
 
@@ -33,4 +33,7 @@ urlpatterns = [
 
     # Contact form
     path('contact/', ContactFormView.as_view(), name='contact-form'),
+
+    # AI Chatbot
+    path('chatbot/', ChatbotView.as_view(), name='chatbot'),
 ]
