@@ -2,10 +2,17 @@ import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/outline';
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  ExclamationTriangleIcon,
+  ArrowPathIcon,
+} from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { LoginCredentials } from '../types/auth';
+import { authService } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { toast } from 'react-hot-toast';
 
 const LoginPage: React.FC = () => {
   usePageTitle('Sign In');
@@ -14,6 +21,9 @@ const LoginPage: React.FC = () => {
   const redirectTo = searchParams.get('redirect') || '/dashboard';
   const { login, isLoading, error, clearError } = useAuthStore();
   const [showPassword, setShowPassword] = useState(false);
+  const [verificationWarning, setVerificationWarning] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [isResending, setIsResending] = useState(false);
 
   const {
     register,
@@ -21,11 +31,32 @@ const LoginPage: React.FC = () => {
     formState: { errors },
   } = useForm<LoginCredentials>();
 
+  const handleResendVerification = async () => {
+    if (!loginEmail) return;
+    setIsResending(true);
+    try {
+      await authService.resendVerificationEmail(loginEmail);
+      toast.success('Verification email sent! Check your inbox.');
+    } catch {
+      toast.error('Failed to send email. Please try again.');
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const onSubmit = async (data: LoginCredentials) => {
     try {
       clearError();
-      await login(data);
-      navigate(redirectTo);
+      setLoginEmail(data.email);
+      const response = await login(data);
+
+      if (response.needs_verification) {
+        setVerificationWarning(true);
+        // Still navigate — user can use the app, just with a reminder
+        navigate(redirectTo);
+      } else {
+        navigate(redirectTo);
+      }
     } catch (error) {
       // Error is handled in the store
     }
@@ -51,6 +82,34 @@ const LoginPage: React.FC = () => {
             className="rounded-md bg-red-50 dark:bg-red-900/30 p-4"
           >
             <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
+          </motion.div>
+        )}
+
+        {verificationWarning && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-md bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-4"
+          >
+            <div className="flex items-start gap-3">
+              <ExclamationTriangleIcon className="h-5 w-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-300">
+                  Email not verified
+                </p>
+                <p className="text-sm text-yellow-700 dark:text-yellow-400 mt-1">
+                  Please verify your email to access all features.{' '}
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={isResending}
+                    className="font-medium underline hover:no-underline"
+                  >
+                    {isResending ? 'Sending...' : 'Resend verification email'}
+                  </button>
+                </p>
+              </div>
+            </div>
           </motion.div>
         )}
 

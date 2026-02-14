@@ -2,6 +2,7 @@ from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.contrib.auth import get_user_model
@@ -23,6 +24,20 @@ from rewards.services import RewardService
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
+
+
+# ── Rate-limit throttles ──────────────────────────────────────────
+
+class PasswordResetThrottle(AnonRateThrottle):
+    """5 password reset requests per hour per IP."""
+    rate = '5/hour'
+    scope = 'password_reset'
+
+
+class ResendVerificationThrottle(AnonRateThrottle):
+    """3 verification email resends per hour per IP."""
+    rate = '3/hour'
+    scope = 'resend_verification'
 
 
 class RegisterView(generics.CreateAPIView):
@@ -49,32 +64,37 @@ class RegisterView(generics.CreateAPIView):
             except Exception as e:
                 logger.error(f"Failed to process referral: {e}")
 
+        # Invalidate any old verification tokens
+        EmailVerificationToken.objects.filter(user=user, used=False).update(used=True)
+
         # Send verification email
         token = EmailVerificationToken.objects.create(user=user)
-        self.send_verification_email(user, token)
+        self._send_verification_email(user, token)
 
         return user
 
-    def send_verification_email(self, user, token):
-        subject = 'Verify your email address'
+    def _send_verification_email(self, user, token):
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
+        verify_url = f"{frontend_url}/verify-email?token={token.token}"
+
+        subject = 'Verify your email — Montlify'
         message = render_to_string('emails/verify_email.html', {
             'user': user,
-            'token': token.token,
-            'domain': self.request.get_host(),
-            'protocol': 'https' if self.request.is_secure() else 'http'
+            'verify_url': verify_url,
         })
 
         try:
             send_mail(
                 subject,
-                message,
+                '',
                 settings.DEFAULT_FROM_EMAIL,
                 [user.email],
                 html_message=message,
                 fail_silently=False,
             )
+            logger.info(f"Verification email sent to {user.email}")
         except Exception as e:
-            logger.error(f"Failed to send verification email: {e}")
+            logger.error(f"Failed to send verification email to {user.email}: {e}")
 
     def create(self, request, *args, **kwargs):
         # Log registration attempt without sensitive data
@@ -96,7 +116,7 @@ class RegisterView(generics.CreateAPIView):
 
         user = self.perform_create(serializer)
 
-        # Generate tokens
+        # Generate tokens — user can login but will see verification reminder
         refresh = RefreshToken.for_user(user)
 
         return Response({
@@ -105,7 +125,8 @@ class RegisterView(generics.CreateAPIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
-            'message': 'Registration successful. Please check your email to verify your account.'
+            'needs_verification': True,
+            'message': 'Registration successful! Please check your email to verify your account.'
         }, status=status.HTTP_201_CREATED)
 
 
@@ -123,13 +144,20 @@ class LoginView(APIView):
 
         refresh = RefreshToken.for_user(user)
 
-        return Response({
+        response_data = {
             'user': UserSerializer(user).data,
             'tokens': {
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
-            }
-        })
+            },
+        }
+
+        # Add verification flag if not verified
+        if not user.is_verified:
+            response_data['needs_verification'] = True
+            response_data['message'] = 'Please verify your email address to unlock all features.'
+
+        return Response(response_data)
 
 
 class LogoutView(APIView):
@@ -177,44 +205,56 @@ class UsageInfoView(APIView):
 class PasswordResetRequestView(generics.GenericAPIView):
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data['email']
-        user = User.objects.get(email=email)
 
-        # Create reset token
-        token = PasswordResetToken.objects.create(user=user)
+        # Always return success to prevent email enumeration
+        try:
+            user = User.objects.get(email=email)
 
-        # Send reset email
-        self.send_reset_email(user, token)
+            # Invalidate any previous unused reset tokens
+            PasswordResetToken.objects.filter(user=user, used=False).update(used=True)
+
+            # Create fresh token
+            token = PasswordResetToken.objects.create(user=user)
+
+            # Send reset email
+            self._send_reset_email(user, token)
+        except User.DoesNotExist:
+            # Don't reveal that user doesn't exist
+            logger.info(f"Password reset requested for non-existent email: {email}")
 
         return Response({
-            'message': 'Password reset email sent. Please check your inbox.'
+            'message': 'If an account exists with this email, you will receive a password reset link shortly.'
         })
 
-    def send_reset_email(self, user, token):
-        subject = 'Reset your password'
+    def _send_reset_email(self, user, token):
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
+        reset_url = f"{frontend_url}/reset-password?token={token.token}"
+
+        subject = 'Reset your password — Montlify'
         message = render_to_string('emails/password_reset.html', {
             'user': user,
-            'token': token.token,
-            'domain': self.request.get_host(),
-            'protocol': 'https' if self.request.is_secure() else 'http'
+            'reset_url': reset_url,
         })
 
         try:
             send_mail(
                 subject,
-                message,
+                '',
                 settings.DEFAULT_FROM_EMAIL,
                 [user.email],
                 html_message=message,
                 fail_silently=False,
             )
+            logger.info(f"Password reset email sent to {user.email}")
         except Exception as e:
-            logger.error(f"Failed to send password reset email: {e}")
+            logger.error(f"Failed to send password reset email to {user.email}: {e}")
 
 
 class PasswordResetConfirmView(generics.GenericAPIView):
@@ -261,8 +301,16 @@ class EmailVerificationView(generics.GenericAPIView):
         verification_token.used = True
         verification_token.save()
 
+        # Return fresh tokens so the frontend can update the user state
+        refresh = RefreshToken.for_user(user)
+
         return Response({
-            'message': 'Email verified successfully.'
+            'message': 'Email verified successfully!',
+            'user': UserSerializer(user).data,
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            },
         })
 
 
@@ -284,42 +332,64 @@ class ChangePasswordView(generics.GenericAPIView):
 
 
 class ResendVerificationEmailView(APIView):
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [ResendVerificationThrottle]
 
     def post(self, request):
-        user = request.user
+        # Support both authenticated users and unauthenticated with email
+        user = None
+        if request.user and request.user.is_authenticated:
+            user = request.user
+        else:
+            email = request.data.get('email')
+            if email:
+                try:
+                    user = User.objects.get(email=email)
+                except User.DoesNotExist:
+                    pass
+
+        if not user:
+            # Don't reveal if email exists
+            return Response({
+                'message': 'If an account exists, a verification email has been sent.'
+            })
 
         if user.is_verified:
             return Response({
                 'message': 'Email is already verified.'
             }, status=status.HTTP_400_BAD_REQUEST)
 
+        # Invalidate old tokens
+        EmailVerificationToken.objects.filter(user=user, used=False).update(used=True)
+
         # Create new verification token
         token = EmailVerificationToken.objects.create(user=user)
 
-        # Send verification email
-        subject = 'Verify your email address'
+        # Build email
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
+        verify_url = f"{frontend_url}/verify-email?token={token.token}"
+
+        subject = 'Verify your email — Montlify'
         message = render_to_string('emails/verify_email.html', {
             'user': user,
-            'token': token.token,
-            'domain': request.get_host(),
-            'protocol': 'https' if request.is_secure() else 'http'
+            'verify_url': verify_url,
         })
 
         try:
             send_mail(
                 subject,
-                message,
+                '',
                 settings.DEFAULT_FROM_EMAIL,
                 [user.email],
                 html_message=message,
                 fail_silently=False,
             )
+            logger.info(f"Resent verification email to {user.email}")
             return Response({
-                'message': 'Verification email sent. Please check your inbox.'
+                'message': 'Verification email sent! Please check your inbox.'
             })
         except Exception as e:
-            logger.error(f"Failed to send verification email: {e}")
+            logger.error(f"Failed to resend verification email to {user.email}: {e}")
             return Response({
                 'error': 'Failed to send email. Please try again later.'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

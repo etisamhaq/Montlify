@@ -63,13 +63,13 @@ const ResetPasswordPage: React.FC = () => {
         >
           <CheckCircleIcon className="mx-auto h-16 w-16 text-green-500 mb-4" />
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-            Password Reset Successful
+            Password Reset Successful! 🎉
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            Your password has been reset. You can now sign in with your new password.
+            Your password has been updated. You can now sign in with your new password.
           </p>
           <Link to="/login" className="btn btn-primary">
-            Sign In
+            Sign In Now
           </Link>
         </motion.div>
       </div>

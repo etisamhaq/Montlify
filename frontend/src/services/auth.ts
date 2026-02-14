@@ -1,12 +1,16 @@
 import { apiClient } from './api';
 import { User, LoginCredentials, RegisterData, AuthTokens } from '../types/auth';
 
+export interface AuthResponse {
+  user: User;
+  tokens: AuthTokens;
+  message?: string;
+  needs_verification?: boolean;
+}
+
 export const authService = {
-  async login(credentials: LoginCredentials) {
-    const response = await apiClient.post<{
-      user: User;
-      tokens: AuthTokens;
-    }>('/auth/login/', credentials);
+  async login(credentials: LoginCredentials): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/login/', credentials);
 
     localStorage.setItem('access_token', response.tokens.access);
     localStorage.setItem('refresh_token', response.tokens.refresh);
@@ -14,12 +18,8 @@ export const authService = {
     return response;
   },
 
-  async register(data: RegisterData) {
-    const response = await apiClient.post<{
-      user: User;
-      tokens: AuthTokens;
-      message: string;
-    }>('/auth/register/', data);
+  async register(data: RegisterData): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/register/', data);
 
     localStorage.setItem('access_token', response.tokens.access);
     localStorage.setItem('refresh_token', response.tokens.refresh);
@@ -74,12 +74,20 @@ export const authService = {
     return apiClient.post('/auth/password/reset/confirm/', data);
   },
 
-  async verifyEmail(token: string) {
-    return apiClient.post('/auth/email/verify/', { token });
+  async verifyEmail(token: string): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/email/verify/', { token });
+
+    // Update tokens if returned (auto-login after verification)
+    if (response.tokens) {
+      localStorage.setItem('access_token', response.tokens.access);
+      localStorage.setItem('refresh_token', response.tokens.refresh);
+    }
+
+    return response;
   },
 
-  async resendVerificationEmail() {
-    return apiClient.post('/auth/email/resend-verification/');
+  async resendVerificationEmail(email?: string) {
+    return apiClient.post('/auth/email/resend-verification/', email ? { email } : {});
   },
 
   // Referral program

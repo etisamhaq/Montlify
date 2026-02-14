@@ -230,10 +230,18 @@ CHANNEL_LAYERS = {
 }
 
 # Email Configuration
-EMAIL_BACKEND = 'sendgrid_backend.SendgridBackend'
-SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+if os.getenv('SENDGRID_API_KEY'):
+    EMAIL_BACKEND = 'sendgrid_backend.SendgridBackend'
+    SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
+    SENDGRID_SANDBOX_MODE_IN_DEBUG = False
+else:
+    # Fallback to console backend for development
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com')
-SENDGRID_SANDBOX_MODE_IN_DEBUG = False
+
+# Frontend URL for email links (verification, password reset, etc.)
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 
 # Polar Configuration
 POLAR_ACCESS_TOKEN = os.getenv('POLAR_ACCESS_TOKEN', '')

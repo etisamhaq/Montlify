@@ -1,75 +1,133 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verify Your Email</title>
+    <title>Verify Your Email — Montlify</title>
     <style>
         body {
+            margin: 0;
+            padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             line-height: 1.6;
-            color: #333;
+            color: #374151;
+            background-color: #f3f4f6;
+            -webkit-text-size-adjust: 100%;
+        }
+        .wrapper {
+            width: 100%;
             max-width: 600px;
             margin: 0 auto;
-            padding: 20px;
-            background-color: #f5f5f5;
+            padding: 40px 20px;
         }
         .container {
-            background-color: white;
-            padding: 30px;
-            border-radius: 10px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
         }
         .header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            padding: 32px;
             text-align: center;
-            margin-bottom: 30px;
         }
         .header h1 {
-            color: #4a5568;
+            color: #ffffff;
             margin: 0;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+        }
+        .header p {
+            color: rgba(255, 255, 255, 0.85);
+            margin: 4px 0 0;
+            font-size: 14px;
+        }
+        .body-content {
+            padding: 32px;
+        }
+        .greeting {
+            font-size: 20px;
+            font-weight: 600;
+            color: #111827;
+            margin: 0 0 16px;
+        }
+        .text {
+            font-size: 15px;
+            color: #4b5563;
+            margin: 0 0 24px;
+        }
+        .button-wrap {
+            text-align: center;
+            margin: 28px 0;
         }
         .button {
             display: inline-block;
-            padding: 12px 30px;
-            background-color: #4f46e5;
-            color: white;
+            padding: 14px 36px;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #ffffff !important;
             text-decoration: none;
-            border-radius: 6px;
+            border-radius: 8px;
             font-weight: 600;
-            margin: 20px 0;
+            font-size: 15px;
+        }
+        .link-fallback {
+            background-color: #f9fafb;
+            border-radius: 6px;
+            padding: 12px;
+            word-break: break-all;
+            font-size: 13px;
+            color: #6b7280;
+            margin: 16px 0;
+        }
+        .expiry {
+            font-size: 13px;
+            color: #9ca3af;
+            text-align: center;
+            margin: 20px 0 0;
         }
         .footer {
-            margin-top: 30px;
+            border-top: 1px solid #f3f4f6;
+            padding: 24px 32px;
             text-align: center;
-            color: #718096;
-            font-size: 14px;
+        }
+        .footer p {
+            font-size: 12px;
+            color: #9ca3af;
+            margin: 0 0 4px;
         }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>AI Writing Platform</h1>
-        </div>
-        
-        <h2>Welcome {{ user.get_short_name }}!</h2>
-        
-        <p>Thank you for registering with AI Writing Platform. To complete your registration and start using our powerful AI writing tools, please verify your email address.</p>
-        
-        <div style="text-align: center;">
-            <a href="{{ protocol }}://{{ domain }}/verify-email?token={{ token }}" class="button">Verify Email Address</a>
-        </div>
-        
-        <p>Or copy and paste this link into your browser:</p>
-        <p style="word-break: break-all; background-color: #f7fafc; padding: 10px; border-radius: 4px;">
-            {{ protocol }}://{{ domain }}/verify-email?token={{ token }}
-        </p>
-        
-        <p>This link will expire in 24 hours.</p>
-        
-        <div class="footer">
-            <p>If you didn't create an account with us, please ignore this email.</p>
-            <p>&copy; 2024 AI Writing Platform. All rights reserved.</p>
+    <div class="wrapper">
+        <div class="container">
+            <div class="header">
+                <h1>Montlify</h1>
+                <p>AI-Powered Writing Platform</p>
+            </div>
+
+            <div class="body-content">
+                <p class="greeting">Welcome, {{ user.get_short_name }}! 👋</p>
+
+                <p class="text">
+                    Thank you for joining Montlify! To get started with our AI writing tools,
+                    please verify your email address by clicking the button below.
+                </p>
+
+                <div class="button-wrap">
+                    <a href="{{ verify_url }}" class="button">Verify Email Address</a>
+                </div>
+
+                <p style="font-size: 13px; color: #6b7280;">Or copy and paste this link into your browser:</p>
+                <div class="link-fallback">{{ verify_url }}</div>
+
+                <p class="expiry">⏱ This link will expire in 24 hours.</p>
+            </div>
+
+            <div class="footer">
+                <p>If you didn't create a Montlify account, you can safely ignore this email.</p>
+                <p>&copy; {% now "Y" %} Montlify. All rights reserved.</p>
+            </div>
         </div>
     </div>
 </body>

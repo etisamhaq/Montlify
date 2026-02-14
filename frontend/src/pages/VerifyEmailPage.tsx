@@ -5,17 +5,22 @@ import {
   CheckCircleIcon,
   ExclamationTriangleIcon,
   ArrowPathIcon,
+  EnvelopeIcon,
 } from '@heroicons/react/24/outline';
 import { authService } from '../services/auth';
+import { useAuthStore } from '../store/authStore';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { toast } from 'react-hot-toast';
 
 const VerifyEmailPage: React.FC = () => {
   usePageTitle('Verify Email');
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
+  const { setUser, user } = useAuthStore();
 
   const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'no-token'>('loading');
   const [message, setMessage] = useState('');
+  const [isResending, setIsResending] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -25,9 +30,14 @@ const VerifyEmailPage: React.FC = () => {
 
     const verify = async () => {
       try {
-        const response: any = await authService.verifyEmail(token);
+        const response = await authService.verifyEmail(token);
         setStatus('success');
-        setMessage(response?.message || 'Email verified successfully.');
+        setMessage(response?.message || 'Email verified successfully!');
+
+        // Update user state with verified user data
+        if (response.user) {
+          setUser(response.user);
+        }
       } catch (err: any) {
         setStatus('error');
         setMessage(
@@ -39,7 +49,24 @@ const VerifyEmailPage: React.FC = () => {
     };
 
     verify();
-  }, [token]);
+  }, [token, setUser]);
+
+  const handleResendEmail = async () => {
+    const email = user?.email;
+    if (!email) {
+      toast.error('Please log in first to resend verification email.');
+      return;
+    }
+    setIsResending(true);
+    try {
+      await authService.resendVerificationEmail(email);
+      toast.success('Verification email sent! Check your inbox.');
+    } catch {
+      toast.error('Failed to resend email. Please try again.');
+    } finally {
+      setIsResending(false);
+    }
+  };
 
   return (
     <div className="w-full text-center">
@@ -62,11 +89,16 @@ const VerifyEmailPage: React.FC = () => {
 
         {status === 'success' && (
           <>
-            <CheckCircleIcon className="mx-auto h-16 w-16 text-green-500 mb-4" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-4">
+              <CheckCircleIcon className="h-8 w-8 text-green-500" />
+            </div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              Email Verified!
+              Email Verified! 🎉
             </h2>
             <p className="text-gray-600 dark:text-gray-400 mb-6">{message}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+              Your account is now fully activated. Enjoy all of Montlify's features!
+            </p>
             <Link to="/dashboard" className="btn btn-primary">
               Go to Dashboard
             </Link>
@@ -75,17 +107,33 @@ const VerifyEmailPage: React.FC = () => {
 
         {status === 'error' && (
           <>
-            <ExclamationTriangleIcon className="mx-auto h-16 w-16 text-red-500 mb-4" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
+              <ExclamationTriangleIcon className="h-8 w-8 text-red-500" />
+            </div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
               Verification Failed
             </h2>
             <p className="text-gray-600 dark:text-gray-400 mb-6">{message}</p>
-            <div className="flex items-center justify-center gap-4">
-              <Link to="/login" className="btn btn-outline">
-                Sign In
-              </Link>
-              <Link to="/dashboard" className="btn btn-primary">
-                Dashboard
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={handleResendEmail}
+                disabled={isResending}
+                className="btn btn-primary inline-flex items-center gap-2"
+              >
+                {isResending ? (
+                  <>
+                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <EnvelopeIcon className="h-4 w-4" />
+                    Send new verification email
+                  </>
+                )}
+              </button>
+              <Link to="/login" className="text-sm text-primary-600 hover:text-primary-500 font-medium">
+                Back to Sign In
               </Link>
             </div>
           </>
@@ -93,17 +141,38 @@ const VerifyEmailPage: React.FC = () => {
 
         {status === 'no-token' && (
           <>
-            <ExclamationTriangleIcon className="mx-auto h-16 w-16 text-yellow-500 mb-4" />
+            <div className="mx-auto w-16 h-16 rounded-full bg-yellow-100 dark:bg-yellow-900/30 flex items-center justify-center mb-4">
+              <ExclamationTriangleIcon className="h-8 w-8 text-yellow-500" />
+            </div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
               Missing Verification Token
             </h2>
             <p className="text-gray-600 dark:text-gray-400 mb-6">
               No verification token was found. Please check your email for the
-              verification link.
+              verification link, or request a new one.
             </p>
-            <Link to="/login" className="btn btn-primary">
-              Sign In
-            </Link>
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={handleResendEmail}
+                disabled={isResending}
+                className="btn btn-primary inline-flex items-center gap-2"
+              >
+                {isResending ? (
+                  <>
+                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <EnvelopeIcon className="h-4 w-4" />
+                    Resend verification email
+                  </>
+                )}
+              </button>
+              <Link to="/login" className="text-sm text-primary-600 hover:text-primary-500 font-medium">
+                Back to Sign In
+              </Link>
+            </div>
           </>
         )}
       </motion.div>

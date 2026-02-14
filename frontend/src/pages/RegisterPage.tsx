@@ -2,11 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { EyeIcon, EyeSlashIcon, GiftIcon } from '@heroicons/react/24/outline';
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  GiftIcon,
+  EnvelopeIcon,
+  ArrowPathIcon,
+} from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { RegisterData } from '../types/auth';
 import { authService } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { toast } from 'react-hot-toast';
 
 const RegisterPage: React.FC = () => {
   usePageTitle('Create Account');
@@ -17,6 +24,9 @@ const RegisterPage: React.FC = () => {
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [referralCode, setReferralCode] = useState('');
   const [referrerName, setReferrerName] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState('');
+  const [showVerification, setShowVerification] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
   // Read referral code from URL
   useEffect(() => {
@@ -45,12 +55,104 @@ const RegisterPage: React.FC = () => {
       if (referralCode) {
         data.referral_code = referralCode;
       }
-      await registerUser(data);
-      navigate('/dashboard');
+      const response = await registerUser(data);
+      setRegisteredEmail(data.email);
+
+      if (response.needs_verification) {
+        // Show the "check your email" screen
+        setShowVerification(true);
+      } else {
+        navigate('/dashboard');
+      }
     } catch (error) {
       // Error is handled in the store
     }
   };
+
+  const handleResendEmail = async () => {
+    setIsResending(true);
+    try {
+      await authService.resendVerificationEmail(registeredEmail);
+      toast.success('Verification email sent! Check your inbox.');
+    } catch (err: any) {
+      toast.error('Failed to resend email. Please try again.');
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  // ── Verification screen after registration ──
+  if (showVerification) {
+    return (
+      <div className="w-full text-center">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="mx-auto w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mb-4">
+            <EnvelopeIcon className="h-8 w-8 text-primary-600 dark:text-primary-400" />
+          </div>
+
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+            Check your email
+          </h2>
+
+          <p className="text-gray-600 dark:text-gray-400 mb-2">
+            We've sent a verification link to
+          </p>
+          <p className="font-semibold text-gray-900 dark:text-white mb-6">
+            {registeredEmail}
+          </p>
+
+          <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-6 text-left">
+            <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-2">What to do next:</h3>
+            <ol className="text-sm text-blue-700 dark:text-blue-400 space-y-1 list-decimal list-inside">
+              <li>Open your email inbox</li>
+              <li>Look for an email from Montlify</li>
+              <li>Click the "Verify Email Address" button</li>
+              <li>You'll be redirected back — all set!</li>
+            </ol>
+          </div>
+
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            Didn't receive the email? Check your spam folder or
+          </p>
+
+          <button
+            onClick={handleResendEmail}
+            disabled={isResending}
+            className="btn btn-outline inline-flex items-center gap-2 mb-4"
+          >
+            {isResending ? (
+              <>
+                <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                Sending...
+              </>
+            ) : (
+              <>
+                <ArrowPathIcon className="h-4 w-4" />
+                Resend verification email
+              </>
+            )}
+          </button>
+
+          <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              You can also{' '}
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="font-medium text-primary-600 hover:text-primary-500"
+              >
+                continue to dashboard
+              </button>
+              {' '}and verify later.
+            </p>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">

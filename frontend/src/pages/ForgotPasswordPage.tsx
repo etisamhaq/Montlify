@@ -15,6 +15,7 @@ const ForgotPasswordPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittedEmail, setSubmittedEmail] = useState('');
 
   const {
     register,
@@ -27,10 +28,10 @@ const ForgotPasswordPage: React.FC = () => {
     setError(null);
     try {
       await authService.requestPasswordReset(data.email);
+      setSubmittedEmail(data.email);
       setIsSuccess(true);
     } catch (err: any) {
       const msg =
-        err.response?.data?.email?.[0] ||
         err.response?.data?.detail ||
         err.response?.data?.message ||
         'Failed to send reset email. Please try again.';
@@ -52,9 +53,18 @@ const ForgotPasswordPage: React.FC = () => {
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Check Your Email
           </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            We've sent a password reset link to your email address. The link will expire in 1 hour.
+          <p className="text-gray-600 dark:text-gray-400 mb-2">
+            If an account exists for
           </p>
+          <p className="font-semibold text-gray-900 dark:text-white mb-4">
+            {submittedEmail}
+          </p>
+          <p className="text-gray-600 dark:text-gray-400 mb-6">
+            you'll receive a password reset link. The link will expire in <strong>1 hour</strong>.
+          </p>
+          <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-4 mb-6 text-sm text-gray-600 dark:text-gray-400">
+            <p>💡 Don't see the email? Check your spam folder.</p>
+          </div>
           <Link to="/login" className="btn btn-primary">
             Back to Sign In
           </Link>

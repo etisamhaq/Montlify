@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { authService } from '../services/auth';
+import { authService, AuthResponse } from '../services/auth';
 import { User, LoginCredentials, RegisterData } from '../types/auth';
 import { toast } from 'react-hot-toast';
 
@@ -8,13 +8,16 @@ interface AuthStore {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
+  needsVerification: boolean;
 
-  login: (credentials: LoginCredentials) => Promise<void>;
-  register: (data: RegisterData) => Promise<void>;
+  login: (credentials: LoginCredentials) => Promise<AuthResponse>;
+  register: (data: RegisterData) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   fetchUser: () => Promise<void>;
   updateUser: (data: Partial<User>) => Promise<void>;
+  setUser: (user: User) => void;
   clearError: () => void;
+  clearVerificationFlag: () => void;
 }
 
 export const useAuthStore = create<AuthStore>((set) => ({
@@ -22,6 +25,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
   isAuthenticated: authService.isAuthenticated(),
   isLoading: false,
   error: null,
+  needsVerification: false,
 
   login: async (credentials) => {
     set({ isLoading: true, error: null });
@@ -31,11 +35,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
         user: response.user,
         isAuthenticated: true,
         isLoading: false,
+        needsVerification: response.needs_verification || false,
       });
-      toast.success('Login successful!');
+      if (!response.needs_verification) {
+        toast.success('Login successful!');
+      }
+      return response;
     } catch (error: any) {
       set({
-        error: error.response?.data?.message || 'Login failed',
+        error: error.response?.data?.message || error.response?.data?.non_field_errors?.[0] || 'Login failed',
         isLoading: false,
       });
       throw error;
@@ -50,8 +58,9 @@ export const useAuthStore = create<AuthStore>((set) => ({
         user: response.user,
         isAuthenticated: true,
         isLoading: false,
+        needsVerification: response.needs_verification || false,
       });
-      toast.success(response.message);
+      return response;
     } catch (error: any) {
       // Handle different error formats
       let errorMessage = 'Registration failed';
@@ -137,5 +146,15 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
   },
 
+  setUser: (user) => {
+    set({
+      user,
+      isAuthenticated: true,
+      needsVerification: !user.is_verified,
+    });
+  },
+
   clearError: () => set({ error: null }),
+
+  clearVerificationFlag: () => set({ needsVerification: false }),
 }));
