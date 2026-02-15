@@ -6,7 +6,6 @@ import {
   CheckIcon,
   PencilSquareIcon,
   AcademicCapIcon,
-  LanguageIcon,
   MagnifyingGlassCircleIcon,
   PhotoIcon,
   BeakerIcon,
@@ -43,10 +42,12 @@ const HomePage: React.FC = () => {
       tools: [
         'AI Paraphrasing Tool',
         'Grammar & Style Checker',
-        'Essay Generator',
-        'Content Improver',
+        'Essay Writer',
+        'Writing Improver',
         'Title Generator',
-        'Meta Description Generator'
+        'Meta Description Generator',
+        'Email Writer',
+        'Social Media Post Generator',
       ],
       count: 8
     },
@@ -59,10 +60,10 @@ const HomePage: React.FC = () => {
         'Quiz Generator',
         'Flashcard Creator',
         'Course Outline Creator',
-        'Logiforge - DSA & Discrete Math',
-        'Study Guide Maker',
         'Citation Generator',
-        'Research Assistant'
+        'Research Assistant',
+        'Text Summarizer',
+        'Content Outline Generator',
       ],
       count: 7
     },
@@ -74,40 +75,25 @@ const HomePage: React.FC = () => {
       tools: [
         'VisiSense AI Screen Analyzer',
         'Video Downloader',
-        'Image Text Extractor',
-        'Screenshot Analyzer',
-        'Visual Content Analyzer'
+        'Video Chat AI',
+        'Image Comparison Tool',
       ],
-      count: 5
+      count: 4
     },
     {
       id: 'productivity',
-      name: 'Productivity',
+      name: 'Productivity & Utility',
       icon: ChartBarIcon,
       color: 'green',
       tools: [
-        'Text Summarizer',
-        'Document Analyzer',
-        'Content Calendar',
-        'Prepza - Data Preprocessing',
-        'Outline Generator',
-        'Task Organizer'
+        'Language Translator',
+        'Code Generator',
+        'Resume Builder',
+        'Tone Analyzer',
+        'Plagiarism Checker',
+        'Content Repurposer',
       ],
       count: 6
-    },
-    {
-      id: 'language',
-      name: 'Language & Translation',
-      icon: LanguageIcon,
-      color: 'indigo',
-      tools: [
-        'Multi-language Translator',
-        'Tone Analyzer',
-        'Language Detector',
-        'Text Simplifier',
-        'Language Learning Assistant'
-      ],
-      count: 5
     },
     {
       id: 'seo',
@@ -115,13 +101,23 @@ const HomePage: React.FC = () => {
       icon: MagnifyingGlassCircleIcon,
       color: 'orange',
       tools: [
-        'SEO Content Optimizer',
-        'Keyword Generator',
-        'Meta Tag Creator',
-        'Content Analyzer',
-        'Hashtag Generator'
+        'LinkedIn Post Optimizer',
+        'Keyword Extractor',
+        'Content Calendar',
+        'Meta Description Generator',
       ],
-      count: 5
+      count: 4
+    },
+    {
+      id: 'external',
+      name: 'External Tools',
+      icon: BeakerIcon,
+      color: 'indigo',
+      tools: [
+        'PrepZa - Data Platform',
+        'LogiForge — Logic Builder',
+      ],
+      count: 2
     }
   ];
 
@@ -142,19 +138,14 @@ const HomePage: React.FC = () => {
       icon: ShieldCheckIcon,
     },
     {
-      name: 'Data Preprocessing with Prepza',
-      description: 'Clean, prepare, and analyze data with powerful ML capabilities',
-      icon: ChartBarIcon,
-    },
-    {
       name: 'Affordable Pricing',
-      description: 'All 25+ tools for just $5/month with unlimited usage',
+      description: 'All 30+ tools for just $5/month with unlimited usage',
       icon: CurrencyDollarIcon,
     },
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '25+', icon: BeakerIcon },
+    { label: 'AI Tools Available', value: '30+', icon: BeakerIcon },
     { label: 'Time Saved Daily', value: '2+ hrs', icon: ClockIcon },
     { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
@@ -162,11 +153,11 @@ const HomePage: React.FC = () => {
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform offering 25+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
+      answer: 'Montlify is an all-in-one AI platform offering 30+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Just $5/month for unlimited access to all 25+ tools. No hidden fees, no usage limits. Cancel anytime.'
+      answer: 'Just $5/month for unlimited access to all 30+ tools. No hidden fees, no usage limits. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
@@ -213,7 +204,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                25+ AI Tools in One Platform
+                30+ AI Tools in One Platform
               </span>
             </motion.div>
 
@@ -273,7 +264,7 @@ const HomePage: React.FC = () => {
           <div className="text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Comprehensive Toolkit</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              25+ Tools Organized for You
+              30+ Tools Organized for You
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               Everything you need for content creation, education, and productivity
@@ -447,14 +438,14 @@ const HomePage: React.FC = () => {
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'AI Code Assistant', description: 'Smart code generation and debugging', icon: '💻' },
               { name: 'Voice Note Transcriber', description: 'Convert audio to formatted text', icon: '🎙️' },
-              { name: 'Social Media Manager', description: 'AI-powered content scheduling', icon: '📱' },
-              { name: 'Document Analyzer Pro', description: 'Extract insights from PDFs', icon: '📄' },
-              { name: 'Email Writer AI', description: 'Professional email composition', icon: '✉️' },
               { name: 'Presentation Builder', description: 'Create slides with AI', icon: '📊' },
+              { name: 'Document Analyzer Pro', description: 'Extract insights from PDFs', icon: '📄' },
               { name: 'Legal Document Helper', description: 'Simplify legal language', icon: '⚖️' },
               { name: 'Math Problem Solver', description: 'Step-by-step solutions', icon: '🔢' },
+              { name: 'Blog Post Optimizer', description: 'SEO-optimized blog posts', icon: '📝' },
+              { name: 'Data Visualization Tool', description: 'Turn data into charts', icon: '📈' },
+              { name: 'Meeting Notes Summarizer', description: 'AI-powered meeting summaries', icon: '🗒️' },
             ].map((tool, index) => (
               <motion.div
                 key={tool.name}

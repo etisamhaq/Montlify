@@ -24,7 +24,7 @@ const FeaturesPage: React.FC = () => {
   usePageTitle('Features');
   const mainFeatures = [
     {
-      name: '25+ AI Tools',
+      name: '30+ AI Tools',
       description: 'Access a comprehensive suite of AI-powered writing tools for every content need.',
       icon: SparklesIcon,
     },
@@ -51,70 +51,60 @@ const FeaturesPage: React.FC = () => {
       icon: DocumentTextIcon,
       tools: [
         'Essay Writer',
-        'Blog Post Generator',
-        'Story Writer',
-        'Email Composer',
-        'Social Media Posts',
-        'Product Descriptions',
-        'Creative Writing',
-        'Technical Writing'
+        'AI Paraphrasing Tool',
+        'Writing Improver',
+        'Email Writer',
+        'Social Media Post Generator',
+        'Title Generator',
+        'Content Repurposer',
+        'Resume Builder'
       ]
     },
     {
-      title: 'Academic Tools',
+      title: 'Academic & Education',
       icon: AcademicCapIcon,
       tools: [
         'Research Assistant',
         'Citation Generator',
-        'Thesis Statement Creator',
-        'Literature Review',
-        'Abstract Writer',
-        'Study Guide Maker',
+        'Course Outline Creator',
+        'Text Summarizer',
         'Flashcard Creator',
         'Quiz Generator',
-        'Logiforge - DSA & Discrete Math'
+        'Content Outline Generator'
       ]
     },
     {
-      title: 'Language & Translation',
+      title: 'Language & Analysis',
       icon: GlobeAltIcon,
       tools: [
         'Language Translator',
-        'Grammar Checker',
-        'Paraphrasing Tool',
-        'Text Simplifier',
+        'Grammar & Style Checker',
         'Tone Analyzer',
-        'Writing Improver',
-        'Spell Checker',
-        'Punctuation Fixer'
+        'Plagiarism Checker',
+        'Keyword Extractor',
+        'Code Generator'
       ]
     },
     {
       title: 'SEO & Marketing',
       icon: ChartBarIcon,
       tools: [
-        'SEO Meta Generator',
-        'Keyword Research',
-        'Title Generator',
-        'Content Optimizer',
-        'Ad Copy Writer',
-        'Landing Page Copy',
-        'Email Subject Lines',
-        'Call-to-Action Generator'
+        'Meta Description Generator',
+        'LinkedIn Post Optimizer',
+        'Content Calendar',
+        'Keyword Extractor'
       ]
     },
     {
-      title: 'Data & Analytics',
-      icon: ChartBarIcon,
+      title: 'Media & Visual Tools',
+      icon: VideoCameraIcon,
       tools: [
-        'Prepza - Data Preprocessing',
-        'Data Analysis',
-        'ML Model Building',
-        'Data Cleaning',
-        'Feature Engineering',
-        'Statistical Analysis',
-        'Data Visualization',
-        'Predictive Analytics'
+        'VisiSense AI Screen Analyzer',
+        'Video Downloader',
+        'Video Chat AI',
+        'Image Comparison Tool',
+        'PrepZa - Data Platform',
+        'LogiForge — Logic Builder'
       ]
     }
   ];
@@ -237,7 +227,7 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              25+ Specialized Tools
+              30+ Specialized Tools
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               Every tool you need for any writing task, all in one platform

@@ -275,7 +275,7 @@ def create_tools():
             'is_implemented': True,
         },
         {
-            'name': 'PrepZa — AI Interview Prep',
+            'name': 'PrepZa — Data Platform',
             'slug': 'prepza',
             'description': 'AI-powered mock interviews with real-time feedback, scoring, and personalized improvement tips for any role.',
             'category': 'utility',

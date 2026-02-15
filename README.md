@@ -1,225 +1,241 @@
-# Montlify - 100+ AI Tools Platform
+# Montlify - AI Writing & Productivity Platform
 
-Montlify is a comprehensive platform offering 100+ AI tools for just $5/month with unlimited usage. Access writing, education, research, and productivity tools all in one place. Built with Django, React, and powered by Groq AI.
+Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, education, research, SEO, and productivity — all for just $5/month. Built with Django REST Framework, React 18, and powered by Groq AI (Mixtral 8x7B).
 
-## Features
+## 🚀 Features
 
-### Writing Tools
-- **AI Paraphrasing** - Multiple modes (formal, creative, simple)
-- **Grammar & Style Checker** - Fix errors and improve writing
-- **Essay Writer** - Generate structured essays on any topic
-- **Content Improver** - Enhance clarity and engagement
-- **Text Summarizer** - Condense long texts
-- **Plagiarism Checker** - Ensure content originality
-- **Writing Improver** - Enhance writing style and clarity
+### Writing & Content (8 tools)
+| Tool | Description |
+|------|-------------|
+| **AI Paraphrasing Tool** | 6 modes — standard, fluency, formal, creative, simple, academic |
+| **Grammar & Style Checker** | Fix errors, get style suggestions, corrected text output |
+| **AI Essay Writer** | 5 essay types, 4 length options, markdown output |
+| **Writing Improver** | 5 focus modes — clarity, conciseness, engagement, academic, business |
+| **Title Generator** | Generate multiple title options with selectable cards |
+| **Email Writer** | Professional email composition with subject + body |
+| **Social Media Post Generator** | Multi-platform content with hashtag suggestions |
+| **Resume Builder** | ATS score, structured preview, multi-format export |
 
-### Education Tools
-- **Citation Generator** - APA, MLA, Chicago, Harvard styles
-- **Flashcard Creator** - Convert study material to flashcards
-- **Quiz Generator** - Create multiple-choice quizzes
-- **Outline Generator** - Structure essays and reports
+### Education & Study (7 tools)
+| Tool | Description |
+|------|-------------|
+| **Text Summarizer** | Paragraph/bullet modes with compression stats |
+| **Citation Generator** | APA, MLA, Chicago, Harvard, IEEE styles |
+| **Flashcard Creator** | Card/list views with flip interaction, CSV export |
+| **Quiz Generator** | Interactive multiple-choice quizzes with scoring |
+| **Course Outline Creator** | Modules, lessons, learning objectives, assessments |
+| **Research Assistant** | Multi-source research with knowledge graph, export to PDF/Word/MD |
+| **Content Outline Generator** | 5 types — essay, article, report, story, presentation |
 
-### Research & Analysis
-- **Smart Research Assistant** 🆕 - Comprehensive multi-source research
-  - Academic paper analysis
-  - News aggregation
-  - Web content synthesis
-  - Knowledge graph generation
-  - Fact extraction with confidence scoring
-  - Export to PDF/Word/Markdown
+### Language & Analysis (6 tools)
+| Tool | Description |
+|------|-------------|
+| **Language Translator** | 20+ languages with searchable flag-emoji grid |
+| **Tone Analyzer** | Structured tone/emotion/reading-level analysis |
+| **Plagiarism Checker** | AI-powered originality scoring with suggestions |
+| **Keyword Extractor** | Relevance pills, category grouping |
+| **Code Generator** | Code/tests/usage tabs, complexity badges |
+| **Meta Description Generator** | SEO score, SERP preview, selectable descriptions |
 
-### Additional Features
-- **Language Translation** - 20+ languages
-- **Tone Analyzer** - Analyze text emotion and tone
-- **Title Generator** - Create catchy headlines
-- **Real-time Collaboration** - Work together on documents
-- **Version History** - Track document changes
-- **Voice Input** - Dictate your content
+### SEO & Marketing (4 tools)
+| Tool | Description |
+|------|-------------|
+| **LinkedIn Post Optimizer** | Hook/hashtag/CTA sections, 2-column layout |
+| **Content Calendar** | 30-day strategy with hooks, captions, posting times |
+| **Content Repurposer** | Transform content across multiple platforms |
+| **Keyword Extractor** | Extract and group keywords by relevance |
 
-## Technology Stack
+### Media & Visual (4 tools)
+| Tool | Description |
+|------|-------------|
+| **VisiSense AI** | Screen/image analysis with Q&A, translation, OCR |
+| **Video Downloader** | Download videos with format/quality selection |
+| **Video Chat AI** | Upload video and chat about its content via transcription |
+| **Image Comparison** | Side-by-side image comparison and analysis |
+
+### External Tools (2 tools)
+| Tool | Description |
+|------|-------------|
+| **PrepZa** | Data Platform |
+| **LogiForge** | DSA & discrete math logic builder |
+
+### Platform Features
+- 🔐 **JWT Authentication** — Register, login, email verification, forgot/reset password
+- 💳 **Polar Payments** — Pro subscription at $5/month with Polar integration
+- 🎯 **Gamification** — Reward coins, referral program, usage tracking
+- 📤 **Export** — Download results as Markdown, PDF, or DOCX
+- 🌙 **Dark Mode** — Full dark/light theme support
+- 📱 **Responsive** — Mobile-first design with Tailwind CSS
+- 🤖 **AI Chatbot** — In-app AI assistant
+- 📧 **Contact Form** — Backend-validated contact submissions
+- 🛡️ **Error Boundaries** — Graceful error handling across all components
+- 📊 **Django Admin** — Full admin panel for tools, usage, documents, templates
+
+## 🏗️ Technology Stack
 
 ### Backend
-- Python 3.11
-- Django 5.0
+- Python 3.11 / Django 5.2
 - Django REST Framework
-- PostgreSQL
-- Redis
-- Celery
-- Groq AI API
+- PostgreSQL / SQLite (dev)
+- Redis + Celery (async tasks)
+- Groq AI API (Mixtral 8x7B-32768)
 - Polar Payment Integration
-- BeautifulSoup4 & Newspaper3k (Web scraping)
-- NetworkX (Knowledge graphs)
+- BeautifulSoup4 & Newspaper3k (web scraping)
+- NetworkX (knowledge graphs)
 
 ### Frontend
-- React 18
-- TypeScript
-- Material-UI
-- Tailwind CSS
-- Framer Motion
-- React Query
-- Zustand State Management
+- React 18 + TypeScript
+- Tailwind CSS + Framer Motion
+- React Query (TanStack Query)
+- Zustand (state management)
+- react-hook-form + react-hot-toast
+- react-markdown + remark-gfm (rich output rendering)
+- Heroicons
+
+### Shared Components
+- **ToolOutput** — Reusable output wrapper with markdown rendering, copy, export dropdown, regenerate, word/char stats
+- **ToolInput** — Shared helpers: ToolTextArea, ToolOptionSelector, ToolHeader, ToolActions, ToolTips
 
 ### Infrastructure
 - Docker & Docker Compose
-- Nginx
+- Nginx (reverse proxy)
 - GitHub Actions CI/CD
 - Let's Encrypt SSL
+- Render / Railway / Vercel deployment configs
 
-## Quick Start
+## 📦 Quick Start
 
 ### Prerequisites
-- Docker and Docker Compose
-- Git
-- Node.js 18+ (for local development)
-- Python 3.11+ (for local development)
+- Docker and Docker Compose (recommended) OR
+- Node.js 18+, Python 3.11+, PostgreSQL/SQLite
 
-### Local Development
-
-1. Clone the repository:
+### With Docker
 ```bash
-git clone https://github.com/yourusername/ai-writing-platform.git
+git clone https://github.com/etisamhaq/Montlify-AI-Tools.git
 cd ai-writing-platform
-```
 
-2. Copy environment variables:
-```bash
+# Copy and configure environment variables
 cp .env.example .env
-# Edit .env with your configuration
-```
+# Edit .env with your GROQ_API_KEY, SECRET_KEY, etc.
 
-3. Start services with Docker:
-```bash
+# Start all services
 docker-compose -f docker-compose.dev.yml up
 ```
 
-4. Access the application:
+Access:
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:8000/api
 - Admin Panel: http://localhost:8000/admin
 
 ### Manual Setup (Without Docker)
 
-#### Backend Setup
+#### Backend
 ```bash
 cd backend
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py createsuperuser
-python init_db.py
+python init_db.py          # Seeds all 30 tools into the database
 python manage.py runserver
 ```
 
-#### Frontend Setup
+#### Frontend
 ```bash
 cd frontend
 npm install
 npm start
 ```
 
-## API Documentation
+## 🔑 Environment Variables
 
-API documentation is available at:
-- Swagger UI: http://localhost:8000/api/swagger/
-- ReDoc: http://localhost:8000/api/redoc/
+| Variable | Description |
+|----------|-------------|
+| `SECRET_KEY` | Django secret key |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | Redis connection string |
+| `GROQ_API_KEY` | Groq API key for AI features |
+| `POLAR_ACCESS_TOKEN` | Polar API token for payments |
+| `SENDGRID_API_KEY` | SendGrid API key for emails |
 
-### Authentication
-The API uses JWT authentication. Include the token in the Authorization header:
-```
-Authorization: Bearer <your-token>
-```
+See `.env.example` for the full list.
 
-### Key Endpoints
-- `POST /api/auth/register/` - User registration
-- `POST /api/auth/login/` - User login
-- `GET /api/tools/` - List all tools
-- `POST /api/tools/{tool_slug}/use/` - Use a specific tool
-- `GET /api/documents/` - List user documents
-- `POST /api/payments/subscription/create/` - Create subscription
-
-## Deployment
-
-See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed production deployment instructions.
-
-### Quick Deploy with Docker
+## 🧪 Testing
 
 ```bash
-# Build and start services
-docker-compose up -d
+# Backend tests
+cd backend && python manage.py test
 
-# Run migrations
-docker-compose exec backend python manage.py migrate
+# Frontend build check
+cd frontend && npx react-scripts build
 
-# Create superuser
-docker-compose exec backend python manage.py createsuperuser
-
-# Initialize data
-docker-compose exec backend python init_db.py
-```
-
-## Environment Variables
-
-Key environment variables (see `.env.example` for full list):
-
-- `SECRET_KEY` - Django secret key
-- `DATABASE_URL` - PostgreSQL connection string
-- `REDIS_URL` - Redis connection string
-- `GROQ_API_KEY` - Groq API key for AI features
-- `POLAR_ACCESS_TOKEN` - Polar API token for payments
-- `SENDGRID_API_KEY` - SendGrid API key for emails
-
-## Testing
-
-### System Test Suite
-```bash
-# Run comprehensive system tests
+# System tests (Docker)
 docker-compose -f docker-compose.dev.yml exec backend python test_system.py
 ```
 
-### Backend Tests
-```bash
-cd backend
-python manage.py test
-```
-
-### Frontend Tests
-```bash
-cd frontend
-npm test
-```
-
-### AI Tools Test
-```bash
-docker-compose -f docker-compose.dev.yml exec backend python test_tools.py
-```
-
-### Troubleshooting
-
-#### Clear Redis Cache (Rate Limit Issues)
-If you encounter "too many requests" errors during login/register:
-
-```bash
-# Method 1: Using Django management command
-docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache
-
-# Method 2: Clear only rate limits
-docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache --stats
-docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache  # clears only rate limits
-
-# Method 3: Clear ALL cache (use with caution)
-docker-compose -f docker-compose.dev.yml exec backend python manage.py clear_cache --all
-
-# Method 4: Direct script
-docker-compose -f docker-compose.dev.yml exec backend python clear_cache.py clear-rate-limits
-```
-
-Current rate limits:
+### Rate Limits
 - Login: 10 requests per 5 minutes
 - Register: 15 requests per hour
-- API endpoints: 100 requests per minute (default)
+- API endpoints: 100 requests per minute
 
-## Contributing
+```bash
+# Clear rate limits if needed
+cd backend && python manage.py clear_cache
+```
+
+## 📁 Project Structure
+
+```
+ai-writing-platform/
+├── backend/
+│   ├── accounts/          # User auth, profiles, referrals
+│   ├── api/               # API configuration & tests
+│   ├── core/              # Django settings, middleware, celery
+│   ├── monitoring/        # Health checks
+│   ├── payments/          # Polar payment integration
+│   ├── research/          # Research assistant module
+│   ├── tools/             # All 30 AI tool views, models, serializers, admin
+│   │   ├── admin.py       # Full admin registration for all models
+│   │   ├── ai_service.py  # Groq AI integration with client pooling & caching
+│   │   ├── models.py      # Tool, ToolUsage, Document, Template, SavedResult
+│   │   ├── views.py       # BaseToolView + all tool endpoints
+│   │   └── urls.py        # Tool routing (30+ endpoints)
+│   ├── init_db.py         # Database seeder for all tools
+│   └── manage.py
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── tools/     # 30 tool components + ToolOutput + ToolInput
+│   │   │   ├── ChatBot.tsx
+│   │   │   └── ...
+│   │   ├── pages/         # HomePage, FeaturesPage, ToolPage, WorkflowsPage, etc.
+│   │   ├── services/      # API client (axios + JWT auto-refresh)
+│   │   ├── store/         # Zustand auth store
+│   │   └── App.tsx
+│   └── package.json
+├── nginx/                 # Nginx configs
+├── scripts/               # Deployment & setup scripts
+├── systemd/               # Systemd service files
+├── docs/                  # Additional documentation
+├── docker-compose.yml
+├── docker-compose.dev.yml
+└── render.yaml
+```
+
+## 🚀 Deployment
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed production deployment instructions.
+
+```bash
+# Quick deploy with Docker
+docker-compose up -d
+docker-compose exec backend python manage.py migrate
+docker-compose exec backend python manage.py createsuperuser
+docker-compose exec backend python init_db.py
+```
+
+## 🤝 Contributing
 
 1. Fork the repository
 2. Create your feature branch (`git checkout -b feature/amazing-feature`)
@@ -228,60 +244,30 @@ Current rate limits:
 5. Open a Pull Request
 
 ### Code Style
-- Backend: Follow PEP 8, use Black formatter
-- Frontend: Follow ESLint configuration, use Prettier
+- **Backend**: PEP 8, Black formatter
+- **Frontend**: ESLint + Prettier, TypeScript strict mode
 
-## Project Structure
+## 📄 License
 
-```
-montlify/
-├── backend/
-│   ├── accounts/         # User authentication
-│   ├── api/             # API configuration
-│   ├── core/            # Django settings
-│   ├── payments/        # Polar payment integration
-│   ├── tools/           # AI tools implementation
-│   ├── research/        # Research assistant module
-│   └── manage.py
-├── frontend/
-│   ├── src/
-│   │   ├── components/  # React components
-│   │   ├── pages/       # Page components
-│   │   ├── services/    # API services
-│   │   ├── store/       # State management
-│   │   └── App.tsx
-│   └── package.json
-├── docker-compose.yml
-├── nginx/
-├── scripts/             # Deployment scripts
-└── docs/               # Documentation
-```
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
 
-## License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## Support
+## 📧 Support
 
 - Documentation: [docs/](docs/)
 - Issues: [GitHub Issues](https://github.com/etisamhaq/Montlify-AI-Tools/issues)
 - Email: support@montlify.com
 
-## Production Status
+## ✅ Production Status
 
-The system is feature-complete and ready for production deployment. See [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md) for deployment requirements and status.
-
-### Key Features Status:
-- ✅ 14 AI Writing Tools implemented
-- ✅ Smart Research Assistant with knowledge graphs
-- ✅ Payment integration with Polar
-- ✅ User authentication and authorization
-- ✅ Asynchronous task processing with Celery
-- ✅ Export functionality (PDF, Word, Markdown)
-- ✅ Comprehensive test suite
-
-## Acknowledgments
-
-- Groq for providing the AI API
-- Polar for payment processing
-- All contributors and open-source projects used
+| Area | Status |
+|------|--------|
+| 30 AI Tools | ✅ Fully implemented |
+| Research Assistant | ✅ Multi-source with knowledge graphs |
+| Payment Integration | ✅ Polar subscriptions |
+| User Auth | ✅ JWT, email verification, password reset |
+| Async Tasks | ✅ Celery + Redis |
+| Export (PDF/DOCX/MD) | ✅ All tools |
+| Django Admin | ✅ Full model registration |
+| Error Handling | ✅ ErrorBoundary + safe type checking |
+| Gamification | ✅ Reward coins + referral program |
+| Dark Mode | ✅ Full support |

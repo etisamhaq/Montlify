@@ -11,13 +11,14 @@ interface ToneAnalyzerToolProps {
 }
 
 interface ToneResult {
-  result: string;
+  result: any;
   processing_time?: number;
 }
 
 const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing, setIsProcessing }) => {
   const [text, setText] = useState('');
   const [result, setResult] = useState('');
+  const [structuredResult, setStructuredResult] = useState<any>(null);
   const [processingTime, setProcessingTime] = useState<number | undefined>();
 
   const handleAnalyze = useCallback(async () => {
@@ -36,7 +37,15 @@ const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing,
         '/tools/tone-analyzer/',
         { text }
       );
-      setResult(response.result || '');
+      // The backend may return result as a JSON object or a string
+      const raw = response.result;
+      if (typeof raw === 'object' && raw !== null) {
+        setStructuredResult(raw);
+        setResult(JSON.stringify(raw, null, 2));
+      } else {
+        setStructuredResult(null);
+        setResult(String(raw || ''));
+      }
       setProcessingTime(response.processing_time);
       toast.success('Tone analysis complete!');
     } catch (error: any) {
@@ -49,11 +58,47 @@ const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing,
   const handleReset = () => {
     setText('');
     setResult('');
+    setStructuredResult(null);
     setProcessingTime(undefined);
   };
 
-  // Try to extract tone scores from the result for visual display
+  // Build visual tone data from structured or string response
+  const buildToneDisplay = () => {
+    // If we have a structured JSON result from the backend
+    if (structuredResult && typeof structuredResult === 'object') {
+      const display: { label: string; value: string; color: string }[] = [];
+
+      if (structuredResult.primary_tone) {
+        display.push({ label: 'Primary Tone', value: structuredResult.primary_tone, color: 'bg-indigo-500' });
+      }
+      if (structuredResult.reading_level) {
+        display.push({ label: 'Reading Level', value: structuredResult.reading_level, color: 'bg-blue-500' });
+      }
+
+      return display;
+    }
+    return [];
+  };
+
+  const buildEmotions = () => {
+    if (structuredResult && Array.isArray(structuredResult.emotions)) {
+      return structuredResult.emotions as string[];
+    }
+    return [];
+  };
+
+  const buildSuggestions = () => {
+    if (structuredResult && Array.isArray(structuredResult.suggestions)) {
+      return structuredResult.suggestions as string[];
+    }
+    return [];
+  };
+
+  // Try to extract numeric tone scores from the string result for visual bars
   const parseToneScores = (content: string) => {
+    // Safety: only call .match on strings
+    if (typeof content !== 'string' || !content) return [];
+
     const toneMap: { label: string; value: number; color: string }[] = [];
     const patterns = [
       { regex: /formal(?:ity)?[:\s]*(\d+)/i, label: 'Formal', color: 'bg-blue-500' },
@@ -80,6 +125,9 @@ const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing,
   };
 
   const toneScores = result ? parseToneScores(result) : [];
+  const toneDisplay = buildToneDisplay();
+  const emotions = buildEmotions();
+  const suggestions = buildSuggestions();
 
   return (
     <div className="space-y-6">
@@ -109,7 +157,7 @@ const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing,
         </div>
       </div>
 
-      {/* Tone Score Bars (if detected) */}
+      {/* Tone Score Bars (if detected from string response) */}
       {toneScores.length > 0 && (
         <div className="card">
           <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Tone Breakdown</h3>
@@ -132,7 +180,68 @@ const ToneAnalyzerTool: React.FC<ToneAnalyzerToolProps> = ({ tool, isProcessing,
         </div>
       )}
 
-      {result && (
+      {/* Structured Result Display (from JSON response) */}
+      {structuredResult && (
+        <div className="card space-y-5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Tone Analysis</h3>
+            {processingTime && (
+              <span className="inline-flex items-center rounded-full bg-green-100 dark:bg-green-900/30 px-2.5 py-0.5 text-xs font-medium text-green-700 dark:text-green-400">
+                {processingTime.toFixed(1)}s
+              </span>
+            )}
+          </div>
+
+          {/* Primary Tone & Reading Level */}
+          {toneDisplay.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {toneDisplay.map((item) => (
+                <div key={item.label} className="bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-1">
+                    {item.label}
+                  </p>
+                  <p className="text-lg font-bold text-gray-900 dark:text-white capitalize">{item.value}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Emotions */}
+          {emotions.length > 0 && (
+            <div>
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Detected Emotions</p>
+              <div className="flex flex-wrap gap-2">
+                {emotions.map((emotion, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex items-center rounded-full bg-purple-100 dark:bg-purple-900/30 px-3 py-1 text-sm font-medium text-purple-700 dark:text-purple-300 capitalize"
+                  >
+                    {emotion}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Suggestions */}
+          {suggestions.length > 0 && (
+            <div>
+              <p className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Suggestions</p>
+              <ul className="space-y-2">
+                {suggestions.map((suggestion, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-gray-600 dark:text-gray-400">
+                    <span className="text-primary-500 mt-0.5">•</span>
+                    <span>{suggestion}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Raw/string result fallback (only if no structured result) */}
+      {result && !structuredResult && (
         <ToolOutput
           content={result}
           title="Tone Analysis"

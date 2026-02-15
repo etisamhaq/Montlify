@@ -163,7 +163,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-purple-600 dark:text-purple-300">
-                ⭐ Premium
+                ⭐ Pro
               </span>
               <Link to="/tools/visisense-ai" className="btn bg-purple-600 text-white hover:bg-purple-700">
                 Try Now
@@ -207,14 +207,14 @@ const ToolsPage: React.FC = () => {
 
           <div className="card bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900 dark:to-blue-800 border-blue-200 dark:border-blue-700">
             <h3 className="text-xl font-semibold text-blue-900 dark:text-blue-100 mb-2">
-              Prepza - Data Preprocessing & ML
+              Prepza - Data Platform
             </h3>
             <p className="text-blue-700 dark:text-blue-200 mb-4">
               Prepare, clean, and analyze your data with powerful machine learning capabilities.
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-blue-600 dark:text-blue-300">
-                🆓 Free
+                ⭐ Pro
               </span>
               <Link to="/tools/prepza" className="btn bg-blue-600 text-white hover:bg-blue-700">
                 Try Now
@@ -231,7 +231,7 @@ const ToolsPage: React.FC = () => {
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-indigo-600 dark:text-indigo-300">
-                🆓 Free
+                ⭐ Pro
               </span>
               <Link to="/tools/logiforge" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
                 Try Now
