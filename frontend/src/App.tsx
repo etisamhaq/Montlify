@@ -29,6 +29,7 @@ import ReferralPage from './pages/ReferralPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
+import WorkflowsPage from './pages/WorkflowsPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -98,6 +99,7 @@ function App() {
               <Route path="/blog" element={<BlogPage />} />
               <Route path="/blog/:slug" element={<BlogPostPage />} />
               <Route path="/features" element={<FeaturesPage />} />
+              <Route path="/workflows" element={<WorkflowsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/terms" element={<TermsPage />} />
             </Route>

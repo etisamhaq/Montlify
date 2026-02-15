@@ -38,6 +38,7 @@ import SocialMediaGeneratorTool from '../components/tools/SocialMediaGeneratorTo
 import ResumeBuilderTool from '../components/tools/ResumeBuilderTool';
 import CodeGeneratorTool from '../components/tools/CodeGeneratorTool';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
+import ToolHistory from '../components/tools/ToolHistory';
 
 interface Tool {
   id: string;
@@ -255,6 +256,9 @@ const ToolPage: React.FC = () => {
       )}
 
       <ToolComponent tool={tool} isProcessing={isProcessing} setIsProcessing={setIsProcessing} />
+
+      {/* Per-tool usage history */}
+      <ToolHistory toolId={tool.id} toolSlug={tool.slug} />
     </motion.div>
   );
 };

@@ -7,6 +7,7 @@ const Footer: React.FC = () => {
   const footerLinks = {
     Product: [
       { name: 'Features', href: '/features' },
+      { name: 'Workflows', href: '/workflows' },
       { name: 'Tools', href: '/tools' },
       { name: 'Pricing', href: '/pricing' },
     ],
