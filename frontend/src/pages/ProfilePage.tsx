@@ -411,29 +411,13 @@ const PreferencesTab: React.FC = () => {
   const { user, updateUser } = useAuthStore();
   const { darkMode, toggleDarkMode } = useTheme();
   const [emailNotifications, setEmailNotifications] = useState(user?.email_notifications ?? true);
-  const [preferredLanguage, setPreferredLanguage] = useState(user?.preferred_language || 'en');
   const [isSaving, setIsSaving] = useState(false);
-
-  const languages = [
-    { value: 'en', label: 'English' },
-    { value: 'es', label: 'Spanish' },
-    { value: 'fr', label: 'French' },
-    { value: 'de', label: 'German' },
-    { value: 'pt', label: 'Portuguese' },
-    { value: 'zh', label: 'Chinese' },
-    { value: 'ja', label: 'Japanese' },
-    { value: 'ko', label: 'Korean' },
-    { value: 'ar', label: 'Arabic' },
-    { value: 'hi', label: 'Hindi' },
-    { value: 'ur', label: 'Urdu' },
-  ];
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const updated = await authService.updateProfile({
         email_notifications: emailNotifications,
-        preferred_language: preferredLanguage,
         dark_mode: darkMode,
       } as any);
       updateUser(updated);
@@ -497,25 +481,6 @@ const PreferencesTab: React.FC = () => {
                 }`}
               />
             </button>
-          </div>
-
-          {/* Preferred Language */}
-          <div>
-            <label className="block text-sm font-medium text-gray-900 dark:text-white mb-1">
-              Preferred Language
-            </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-              Default language for AI-generated content
-            </p>
-            <select
-              className="input w-full sm:w-64"
-              value={preferredLanguage}
-              onChange={(e) => setPreferredLanguage(e.target.value)}
-            >
-              {languages.map((lang) => (
-                <option key={lang.value} value={lang.value}>{lang.label}</option>
-              ))}
-            </select>
           </div>
 
           <div className="flex justify-end pt-2">
