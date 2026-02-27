@@ -3,6 +3,12 @@ Test settings — overrides for running pytest with SQLite and no external servi
 """
 from .settings import *  # noqa: F401,F403
 
+# Ensure DEBUG-like behaviour so SecurityMiddleware doesn't redirect to HTTPS
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_HSTS_SECONDS = 0
+
 # Use SQLite for fast, isolated test runs
 DATABASES = {
     'default': {
