@@ -92,7 +92,7 @@ class ResearchProjectViewSet(ModelViewSet):
     def export(self, request, pk=None):
         """Export research project in various formats"""
         project = self.get_object()
-        format_type = request.query_params.get('format', 'pdf').lower()
+        format_type = request.query_params.get('export_format', request.query_params.get('format', 'pdf')).lower()
         
         if project.status != 'completed':
             return Response(

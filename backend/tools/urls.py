@@ -70,9 +70,9 @@ urlpatterns = [
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),
 
-    # Tool detail (must come after specific endpoints)
-    path('<slug:slug>/', views.ToolDetailView.as_view(), name='tool_detail'),
-
-    # Include router URLs
+    # Include router URLs (must come before slug catch-all)
     path('', include(router.urls)),
+
+    # Tool detail (must come after all specific endpoints and router URLs)
+    path('<slug:slug>/', views.ToolDetailView.as_view(), name='tool_detail'),
 ]

@@ -67,11 +67,14 @@ class TemplateSerializer(serializers.ModelSerializer):
 
 class SavedResultSerializer(serializers.ModelSerializer):
     tool_usage = ToolUsageSerializer(read_only=True)
+    tool_usage_id = serializers.PrimaryKeyRelatedField(
+        queryset=ToolUsage.objects.all(), source='tool_usage', write_only=True,
+    )
 
     class Meta:
         model = SavedResult
         fields = [
-            'id', 'tool_usage', 'title', 'notes',
+            'id', 'tool_usage', 'tool_usage_id', 'title', 'notes',
             'is_favorite', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']

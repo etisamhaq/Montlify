@@ -9,6 +9,11 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        # Remove the old index before renaming the field (avoids SQLite RenameIndex issue)
+        migrations.RemoveIndex(
+            model_name='user',
+            name='users_stripe__0fdd23_idx',
+        ),
         migrations.RenameField(
             model_name='user',
             old_name='stripe_customer_id',
@@ -19,9 +24,10 @@ class Migration(migrations.Migration):
             old_name='stripe_subscription_id',
             new_name='polar_subscription_id',
         ),
-        migrations.RenameIndex(
+        migrations.AddIndex(
             model_name='user',
-            new_name='users_polar_c_0fdd23_idx',
-            old_name='users_stripe__0fdd23_idx',
+            index=models.Index(
+                fields=['polar_customer_id'], name='users_polar_c_0fdd23_idx'
+            ),
         ),
     ]
