@@ -107,7 +107,7 @@ class TestCreateCheckoutSession:
 class TestListProducts:
     url = "/api/payments/products/"
 
-    @patch("payments.views.PolarService")
+    @patch("payments.polar_service.PolarService")
     def test_list_products(self, MockPolar, api_client):
         mock_ps = MockPolar.return_value
         mock_ps.list_products.return_value = [{"id": "prod_1", "name": "Pro"}]
