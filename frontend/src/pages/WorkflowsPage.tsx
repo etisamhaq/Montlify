@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useAuthStore } from '../store/authStore';
 import {
   MegaphoneIcon,
   CodeBracketIcon,
@@ -203,6 +204,8 @@ const FlowArrow: React.FC = () => (
 
 const WorkflowsPage: React.FC = () => {
   usePageTitle('Workflows & Guide');
+  const { isAuthenticated } = useAuthStore();
+  const ctaLink = isAuthenticated ? '/dashboard' : '/register';
   const [expandedPipeline, setExpandedPipeline] = useState<string | null>('repurpose');
 
   return (
@@ -244,10 +247,10 @@ const WorkflowsPage: React.FC = () => {
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link
-                to="/register"
+                to={ctaLink}
                 className="rounded-md bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 transition-colors"
               >
-                Start Building Workflows
+                {isAuthenticated ? 'Go to Dashboard' : 'Start Building Workflows'}
               </Link>
               <a
                 href="#pipelines"
@@ -607,10 +610,10 @@ const WorkflowsPage: React.FC = () => {
 
               <div className="mt-10">
                 <Link
-                  to="/register"
+                  to={ctaLink}
                   className="inline-flex items-center rounded-xl bg-white px-6 py-3.5 text-sm font-bold text-primary-700 shadow-lg hover:bg-primary-50 transition-colors"
                 >
-                  Start Saving Time Today
+                  {isAuthenticated ? 'Go to Dashboard' : 'Start Saving Time Today'}
                   <ArrowRightIcon className="ml-2 h-4 w-4" />
                 </Link>
               </div>
@@ -637,10 +640,10 @@ const WorkflowsPage: React.FC = () => {
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link
-                to="/register"
+                to={ctaLink}
                 className="rounded-md bg-white px-5 py-3 text-sm font-semibold text-primary-600 shadow-sm hover:bg-primary-50 transition-colors"
               >
-                Get Started Free
+                {isAuthenticated ? 'Go to Dashboard' : 'Get Started Free'}
               </Link>
               <Link
                 to="/features"

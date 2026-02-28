@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useAuthStore } from '../store/authStore';
 import {
   CheckIcon,
   PencilSquareIcon,
@@ -30,7 +31,9 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 
 const HomePage: React.FC = () => {
   usePageTitle();
+  const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const ctaLink = isAuthenticated ? '/dashboard' : '/register';
 
   // Tool categories with their tools
   const toolCategories = [
@@ -223,11 +226,11 @@ const HomePage: React.FC = () => {
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
-                to="/register"
+                to={ctaLink}
                 className="group relative px-8 py-4 bg-gradient-to-r from-primary-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
               >
                 <span className="flex items-center gap-2">
-                  Start Free Trial
+                  {isAuthenticated ? 'Go to Dashboard' : 'Start Free Trial'}
                   <ArrowRightIcon className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </span>
               </Link>
@@ -525,10 +528,10 @@ const HomePage: React.FC = () => {
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
           <Link
-            to="/register"
+            to={ctaLink}
             className="rounded-xl bg-white px-8 py-4 text-base font-semibold text-primary-600 shadow-lg hover:bg-gray-100 transform hover:-translate-y-0.5 transition-all duration-200"
           >
-            Start Your Free Trial
+            {isAuthenticated ? 'Go to Dashboard' : 'Start Your Free Trial'}
           </Link>
           <Link
             to="/pricing"

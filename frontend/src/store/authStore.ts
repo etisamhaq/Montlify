@@ -54,12 +54,16 @@ export const useAuthStore = create<AuthStore>((set) => ({
     set({ isLoading: true, error: null });
     try {
       const response = await authService.register(data);
+      // Don't auto-authenticate — user should sign in after registration
       set({
-        user: response.user,
-        isAuthenticated: true,
+        user: null,
+        isAuthenticated: false,
         isLoading: false,
         needsVerification: response.needs_verification || false,
       });
+      // Clean up tokens saved by authService.register so user signs in fresh
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('refresh_token');
       return response;
     } catch (error: any) {
       // Handle different error formats

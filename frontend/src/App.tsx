@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
@@ -44,10 +44,11 @@ import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
 
 function App() {
-  const { fetchUser, isLoading, user } = useAuthStore();
+  const { fetchUser, user } = useAuthStore();
+  const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    fetchUser();
+    fetchUser().finally(() => setIsInitialized(true));
   }, [fetchUser]);
 
   useEffect(() => {
@@ -57,7 +58,7 @@ function App() {
     }
   }, [user]);
 
-  if (isLoading) {
+  if (!isInitialized) {
     return <LoadingScreen />;
   }
 

@@ -62,7 +62,8 @@ const RegisterPage: React.FC = () => {
         // Show the "check your email" screen
         setShowVerification(true);
       } else {
-        navigate('/dashboard');
+        toast.success('Account created successfully! Please sign in.');
+        navigate('/login');
       }
     } catch (error) {
       // Error is handled in the store
@@ -139,14 +140,13 @@ const RegisterPage: React.FC = () => {
 
           <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
             <p className="text-sm text-gray-500 dark:text-gray-400">
-              You can also{' '}
+              Already verified?{' '}
               <button
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate('/login')}
                 className="font-medium text-primary-600 hover:text-primary-500"
               >
-                continue to dashboard
+                Go to Sign In
               </button>
-              {' '}and verify later.
             </p>
           </div>
         </motion.div>

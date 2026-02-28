@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
+import { authService } from '../services/auth';
 
 interface ThemeContextType {
   darkMode: boolean;
@@ -18,7 +19,8 @@ export const useTheme = () => {
 };
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuthStore();
+  const { user, isAuthenticated } = useAuthStore();
+  const hasLocalPreference = useRef(localStorage.getItem('theme') !== null);
 
   // Initialize from localStorage immediately to prevent flash
   const [darkMode, setDarkModeState] = useState(() => {
@@ -37,9 +39,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
-  // Sync with user preference when user logs in
+  // Sync with user preference when user logs in, but only if
+  // user has no local preference already set
   useEffect(() => {
-    if (user?.dark_mode !== undefined) {
+    if (user?.dark_mode !== undefined && !hasLocalPreference.current) {
       setDarkModeState(user.dark_mode);
       applyTheme(user.dark_mode);
     }
@@ -59,11 +62,25 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const newValue = !darkMode;
     setDarkModeState(newValue);
     applyTheme(newValue);
+    hasLocalPreference.current = true;
+
+    // Persist to server if authenticated
+    if (isAuthenticated) {
+      authService.updateProfile({ dark_mode: newValue }).catch(() => {
+        // Silently fail — localStorage is the source of truth
+      });
+    }
   };
 
   const setDarkMode = (value: boolean) => {
     setDarkModeState(value);
     applyTheme(value);
+    hasLocalPreference.current = true;
+
+    // Persist to server if authenticated
+    if (isAuthenticated) {
+      authService.updateProfile({ dark_mode: value }).catch(() => {});
+    }
   };
 
   return (
