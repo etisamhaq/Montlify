@@ -8,8 +8,6 @@ import { analytics, usePageTracking } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { queryClient } from './services/queryClient';
 
-const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
-
 // Pages
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
@@ -45,6 +43,8 @@ import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
+
+const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
 function App() {
   const { fetchUser, user } = useAuthStore();
