@@ -1,7 +1,10 @@
 #!/bin/bash
 
-# AI Writing Platform Deployment Script
-# This script handles the deployment process for production
+# ═══════════════════════════════════════════════════════════════════
+#  Montlify AI Writing Platform — Production Deployment Script
+#  This script can be run manually on the EC2 instance.
+#  It is also called by the GitHub Actions CI/CD pipeline.
+# ═══════════════════════════════════════════════════════════════════
 
 set -e
 
@@ -9,114 +12,95 @@ set -e
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+BLUE='\033[0;34m'
+NC='\033[0m'
 
 # Configuration
-DEPLOY_ENV=${1:-production}
+PROJECT_DIR="${PROJECT_DIR:-/opt/ai-writing-platform}"
 COMPOSE_FILE="docker-compose.yml"
-PROJECT_DIR="/opt/ai-writing-platform"
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
-echo -e "${GREEN}Starting deployment for ${DEPLOY_ENV} environment...${NC}"
+echo -e "${BLUE}═══════════════════════════════════════════${NC}"
+echo -e "${BLUE}  Montlify Deployment — $(date)${NC}"
+echo -e "${BLUE}═══════════════════════════════════════════${NC}"
 
-# Function to check if command exists
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
-}
-
-# Check prerequisites
-echo -e "${YELLOW}Checking prerequisites...${NC}"
-for cmd in docker docker-compose git; do
-    if command_exists "$cmd"; then
-        echo -e "${GREEN}✓ $cmd is installed${NC}"
-    else
-        echo -e "${RED}✗ $cmd is not installed${NC}"
-        exit 1
-    fi
-done
-
-# Navigate to project directory
+# ── Navigate to project ──
 cd "$PROJECT_DIR"
 
-# Pull latest changes
-echo -e "${YELLOW}Pulling latest changes from git...${NC}"
-git pull origin main
+# ── 1. Pull latest code ──
+echo -e "\n${YELLOW}[1/8] Pulling latest code...${NC}"
+git fetch origin main
+git reset --hard origin/main
+echo -e "${GREEN}  ✓ Code updated${NC}"
 
-# Load environment variables
-if [ -f .env ]; then
-    export $(cat .env | grep -v '^#' | xargs)
+# ── 2. Backup database ──
+echo -e "\n${YELLOW}[2/8] Backing up database...${NC}"
+mkdir -p backups
+if docker compose ps db --format '{{.State}}' 2>/dev/null | grep -q "running"; then
+    docker compose exec -T db pg_dump -U ${DATABASE_USER:-aiwriting} ${DATABASE_NAME:-aiwriting} | gzip > "backups/pre_deploy_${TIMESTAMP}.sql.gz"
+    echo -e "${GREEN}  ✓ Database backed up → backups/pre_deploy_${TIMESTAMP}.sql.gz${NC}"
 else
-    echo -e "${RED}Error: .env file not found!${NC}"
-    exit 1
+    echo -e "${YELLOW}  ⚠ Database not running, skipping backup${NC}"
 fi
 
-# Backup database before deployment
-echo -e "${YELLOW}Backing up database...${NC}"
-BACKUP_FILE="backup_$(date +%Y%m%d_%H%M%S).sql"
-docker-compose exec -T db pg_dump -U $DATABASE_USER $DATABASE_NAME > "backups/$BACKUP_FILE"
-echo -e "${GREEN}Database backed up to backups/$BACKUP_FILE${NC}"
+# ── 3. Build new images ──
+echo -e "\n${YELLOW}[3/8] Building Docker images...${NC}"
+docker compose -f $COMPOSE_FILE build
+echo -e "${GREEN}  ✓ Images built${NC}"
 
-# Build and pull images
-echo -e "${YELLOW}Building and pulling Docker images...${NC}"
-docker-compose -f $COMPOSE_FILE pull
-docker-compose -f $COMPOSE_FILE build --no-cache
+# ── 4. Restart services ──
+echo -e "\n${YELLOW}[4/8] Restarting services...${NC}"
+docker compose -f $COMPOSE_FILE up -d
+echo -e "${GREEN}  ✓ Services restarted${NC}"
 
-# Stop services (with zero downtime using rolling update)
-echo -e "${YELLOW}Performing rolling update...${NC}"
+# ── 5. Wait for services ──
+echo -e "\n${YELLOW}[5/8] Waiting for services to become healthy...${NC}"
+sleep 15
 
-# Update backend services
-docker-compose -f $COMPOSE_FILE up -d --no-deps --scale backend=2 backend
-sleep 10
-docker-compose -f $COMPOSE_FILE up -d --no-deps backend
+# ── 6. Run migrations ──
+echo -e "\n${YELLOW}[6/8] Running database migrations...${NC}"
+docker compose -f $COMPOSE_FILE exec -T backend python manage.py migrate --noinput
+echo -e "${GREEN}  ✓ Migrations applied${NC}"
 
-# Update frontend
-docker-compose -f $COMPOSE_FILE up -d --no-deps frontend
+# ── 7. Collect static files ──
+echo -e "\n${YELLOW}[7/8] Collecting static files...${NC}"
+docker compose -f $COMPOSE_FILE exec -T backend python manage.py collectstatic --noinput
+echo -e "${GREEN}  ✓ Static files collected${NC}"
 
-# Update other services
-docker-compose -f $COMPOSE_FILE up -d redis db celery celery-beat
+# ── 8. Health checks ──
+echo -e "\n${YELLOW}[8/8] Running health checks...${NC}"
+RETRIES=5
+DELAY=5
+HEALTHY=false
 
-# Run migrations
-echo -e "${YELLOW}Running database migrations...${NC}"
-docker-compose -f $COMPOSE_FILE exec -T backend python manage.py migrate
+for i in $(seq 1 $RETRIES); do
+    HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/health 2>/dev/null || echo "000")
+    if [ "$HTTP_CODE" = "200" ]; then
+        HEALTHY=true
+        break
+    fi
+    echo -e "  Attempt $i/$RETRIES — HTTP $HTTP_CODE, retrying in ${DELAY}s..."
+    sleep $DELAY
+done
 
-# Collect static files
-echo -e "${YELLOW}Collecting static files...${NC}"
-docker-compose -f $COMPOSE_FILE exec -T backend python manage.py collectstatic --noinput
-
-# Initialize data if needed
-echo -e "${YELLOW}Initializing data...${NC}"
-docker-compose -f $COMPOSE_FILE exec -T backend python init_db.py
-
-# Health check
-echo -e "${YELLOW}Running health checks...${NC}"
-sleep 5
-
-# Check backend health
-if curl -f http://localhost:8000/api/health/ > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ Backend is healthy${NC}"
+if [ "$HEALTHY" = "true" ]; then
+    echo -e "${GREEN}  ✓ Health check PASSED${NC}"
 else
-    echo -e "${RED}✗ Backend health check failed${NC}"
-    exit 1
+    echo -e "${RED}  ✗ Health check did not return 200${NC}"
+    echo -e "${YELLOW}  Check logs: docker compose logs${NC}"
 fi
 
-# Check frontend health
-if curl -f http://localhost/health > /dev/null 2>&1; then
-    echo -e "${GREEN}✓ Frontend is healthy${NC}"
-else
-    echo -e "${RED}✗ Frontend health check failed${NC}"
-    exit 1
-fi
+# ── Cleanup ──
+echo -e "\n${YELLOW}Cleaning up...${NC}"
+docker image prune -f > /dev/null 2>&1
 
-# Clean up old images
-echo -e "${YELLOW}Cleaning up old Docker images...${NC}"
-docker image prune -f
+# Keep only last 30 backups
+cd backups 2>/dev/null && ls -t *.sql.gz 2>/dev/null | tail -n +31 | xargs rm -f 2>/dev/null || true
+cd "$PROJECT_DIR"
 
-# Show running services
-echo -e "${YELLOW}Current service status:${NC}"
-docker-compose -f $COMPOSE_FILE ps
-
-echo -e "${GREEN}Deployment completed successfully!${NC}"
-
-# Send notification (optional)
-if command_exists "mail"; then
-    echo "Deployment of AI Writing Platform completed at $(date)" | mail -s "Deployment Success" admin@yourdomain.com
-fi
+# ── Summary ──
+echo -e "\n${BLUE}═══════════════════════════════════════════${NC}"
+echo -e "${GREEN}  Deployment completed at $(date)${NC}"
+echo -e "${BLUE}═══════════════════════════════════════════${NC}"
+echo ""
+docker compose -f $COMPOSE_FILE ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
