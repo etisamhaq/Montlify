@@ -25,4 +25,7 @@ urlpatterns = [
     # Email verification
     path('email/verify/', views.EmailVerificationView.as_view(), name='email_verify'),
     path('email/resend-verification/', views.ResendVerificationEmailView.as_view(), name='resend_verification'),
+
+    # Social / OAuth
+    path('google/', views.GoogleAuthView.as_view(), name='google_auth'),
 ]

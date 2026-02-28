@@ -12,6 +12,7 @@ interface AuthStore {
 
   login: (credentials: LoginCredentials) => Promise<AuthResponse>;
   register: (data: RegisterData) => Promise<AuthResponse>;
+  googleLogin: (credential: string) => Promise<AuthResponse & { is_new_user?: boolean }>;
   logout: () => Promise<void>;
   fetchUser: () => Promise<void>;
   updateUser: (data: Partial<User>) => Promise<void>;
@@ -44,6 +45,31 @@ export const useAuthStore = create<AuthStore>((set) => ({
     } catch (error: any) {
       set({
         error: error.response?.data?.message || error.response?.data?.non_field_errors?.[0] || 'Login failed',
+        isLoading: false,
+      });
+      throw error;
+    }
+  },
+
+  googleLogin: async (credential) => {
+    set({ isLoading: true, error: null });
+    try {
+      const response = await authService.googleAuth(credential);
+      set({
+        user: response.user,
+        isAuthenticated: true,
+        isLoading: false,
+        needsVerification: false,
+      });
+      if (response.is_new_user) {
+        toast.success('Welcome to Montlify! Account created with Google.');
+      } else {
+        toast.success('Signed in with Google!');
+      }
+      return response;
+    } catch (error: any) {
+      set({
+        error: error.response?.data?.error || 'Google sign-in failed. Please try again.',
         isLoading: false,
       });
       throw error;

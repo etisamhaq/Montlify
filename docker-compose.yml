@@ -56,6 +56,7 @@ services:
       - ALLOWED_HOSTS=montlify.com,www.montlify.com,13.48.92.184,localhost,127.0.0.1
       - CORS_ALLOW_ALL_ORIGINS=True
       - DEBUG=False
+      - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
     depends_on:
       db:
         condition: service_healthy
@@ -128,6 +129,8 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        REACT_APP_GOOGLE_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
     volumes:
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     expose:

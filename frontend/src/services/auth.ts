@@ -90,6 +90,18 @@ export const authService = {
     return apiClient.post('/auth/email/resend-verification/', email ? { email } : {});
   },
 
+  async googleAuth(credential: string): Promise<AuthResponse & { is_new_user?: boolean }> {
+    const response = await apiClient.post<AuthResponse & { is_new_user?: boolean }>(
+      '/auth/google/',
+      { credential }
+    );
+
+    localStorage.setItem('access_token', response.tokens.access);
+    localStorage.setItem('refresh_token', response.tokens.refresh);
+
+    return response;
+  },
+
   // Referral program
   async getReferralStats() {
     return apiClient.get('/rewards/referrals/');

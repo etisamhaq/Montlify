@@ -16,6 +16,10 @@ COPY . .
 # Set API URL to relative path (frontend nginx proxies /api to backend)
 ENV REACT_APP_API_URL=/api
 
+# Google OAuth client ID (build arg — passed from docker-compose)
+ARG REACT_APP_GOOGLE_CLIENT_ID=""
+ENV REACT_APP_GOOGLE_CLIENT_ID=$REACT_APP_GOOGLE_CLIENT_ID
+
 # Build the application
 RUN npm run build
 

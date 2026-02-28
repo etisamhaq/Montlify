@@ -69,6 +69,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     email_notifications = models.BooleanField(default=True)
     dark_mode = models.BooleanField(default=False)
 
+    # OAuth
+    google_id = models.CharField(max_length=255, blank=True, null=True, unique=True, db_index=True)
+
     # Referral program
     referral_code = models.CharField(max_length=12, unique=True, null=True, blank=True, db_index=True)
     referred_by = models.ForeignKey(

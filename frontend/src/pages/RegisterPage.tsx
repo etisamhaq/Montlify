@@ -14,6 +14,7 @@ import { RegisterData } from '../types/auth';
 import { authService } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { toast } from 'react-hot-toast';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 const RegisterPage: React.FC = () => {
   usePageTitle('Create Account');
@@ -166,7 +167,23 @@ const RegisterPage: React.FC = () => {
         </Link>
       </p>
 
-      <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
+      {/* Google Sign Up */}
+      <div className="mt-8">
+        <GoogleSignInButton redirectTo="/dashboard" mode="signup" />
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 dark:text-gray-400">
+              or register with email
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
         {referrerName && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}

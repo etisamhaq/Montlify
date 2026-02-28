@@ -13,6 +13,7 @@ import { LoginCredentials } from '../types/auth';
 import { authService } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { toast } from 'react-hot-toast';
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 const LoginPage: React.FC = () => {
   usePageTitle('Sign In');
@@ -74,7 +75,23 @@ const LoginPage: React.FC = () => {
         </Link>
       </p>
 
-      <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
+      {/* Google Sign In */}
+      <div className="mt-8">
+        <GoogleSignInButton redirectTo={redirectTo} mode="signin" />
+
+        <div className="relative my-6">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-gray-300 dark:border-gray-600" />
+          </div>
+          <div className="relative flex justify-center text-sm">
+            <span className="bg-white dark:bg-gray-800 px-4 text-gray-500 dark:text-gray-400">
+              or sign in with email
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <form className="space-y-6" onSubmit={handleSubmit(onSubmit)}>
         {error && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}

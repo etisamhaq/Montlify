@@ -12,6 +12,9 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 import logging
 
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
+
 from .serializers import (
     UserSerializer, UserCreateSerializer, LoginSerializer,
     TokenSerializer, PasswordResetRequestSerializer,
@@ -393,3 +396,119 @@ class ResendVerificationEmailView(APIView):
             return Response({
                 'error': 'Failed to send email. Please try again later.'
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class GoogleAuthView(APIView):
+    """
+    Handle Google OAuth sign-in / sign-up.
+    Accepts a Google ID token (credential) from the frontend, verifies it
+    with Google, and either logs in an existing user or creates a new one.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        credential = request.data.get('credential')
+        if not credential:
+            return Response(
+                {'error': 'Google credential is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Verify the Google ID token
+        client_id = settings.GOOGLE_OAUTH_CLIENT_ID
+        if not client_id:
+            logger.error("GOOGLE_OAUTH_CLIENT_ID is not configured")
+            return Response(
+                {'error': 'Google authentication is not configured on the server.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        try:
+            idinfo = google_id_token.verify_oauth2_token(
+                credential,
+                google_requests.Request(),
+                client_id,
+            )
+        except ValueError as e:
+            logger.warning(f"Google token verification failed: {e}")
+            return Response(
+                {'error': 'Invalid Google token. Please try again.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Extract user info from verified token
+        google_user_id = idinfo['sub']
+        email = idinfo.get('email')
+        email_verified = idinfo.get('email_verified', False)
+        first_name = idinfo.get('given_name', '')
+        last_name = idinfo.get('family_name', '')
+        avatar_url = idinfo.get('picture', '')
+
+        if not email:
+            return Response(
+                {'error': 'Email not provided by Google. Please use an account with an email.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Try to find existing user by google_id or email
+        user = None
+        is_new_user = False
+
+        # First check by google_id
+        try:
+            user = User.objects.get(google_id=google_user_id)
+        except User.DoesNotExist:
+            pass
+
+        # Then check by email
+        if not user:
+            try:
+                user = User.objects.get(email=email)
+                # Link Google account to existing email-based account
+                user.google_id = google_user_id
+                if email_verified and not user.is_verified:
+                    user.is_verified = True
+                user.save(update_fields=['google_id', 'is_verified'])
+                logger.info(f"Linked Google account to existing user: {email}")
+            except User.DoesNotExist:
+                pass
+
+        # Create new user if not found
+        if not user:
+            is_new_user = True
+            user = User.objects.create_user(
+                email=email,
+                password=None,  # No password for OAuth users
+                first_name=first_name,
+                last_name=last_name,
+                google_id=google_user_id,
+                is_verified=email_verified,
+            )
+            logger.info(f"Created new user via Google OAuth: {email}")
+
+            # Create usage quota for new user
+            UsageQuota.objects.create(user=user)
+
+            # Grant signup bonus coins
+            try:
+                RewardService.grant_signup_bonus(user)
+            except Exception as e:
+                logger.error(f"Failed to grant signup bonus for Google user: {e}")
+
+        # Update last login
+        user.last_login = timezone.now()
+        user.save(update_fields=['last_login'])
+
+        # Generate JWT tokens
+        refresh = RefreshToken.for_user(user)
+
+        response_data = {
+            'user': UserSerializer(user).data,
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            },
+            'is_new_user': is_new_user,
+        }
+
+        return Response(response_data, status=status.HTTP_200_OK)
