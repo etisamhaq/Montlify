@@ -323,6 +323,15 @@ PREMIUM_TOOL_SLUGS = [
     'code-generator',
 ]
 
+# Tell Django to trust X-Forwarded-Proto from nginx reverse proxy
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+CSRF_TRUSTED_ORIGINS = [
+    'https://montlify.com',
+    'https://www.montlify.com',
+    'http://montlify.com',
+    'http://www.montlify.com',
+]
+
 # Security Settings (for production)
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
