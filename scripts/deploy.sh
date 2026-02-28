@@ -16,7 +16,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # Configuration
-PROJECT_DIR="${PROJECT_DIR:-/opt/ai-writing-platform}"
+PROJECT_DIR="${PROJECT_DIR:-/home/ubuntu/Montlify-AI-Tools}"
 COMPOSE_FILE="docker-compose.yml"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 
@@ -28,13 +28,13 @@ echo -e "${BLUE}═════════════════════�
 cd "$PROJECT_DIR"
 
 # ── 1. Pull latest code ──
-echo -e "\n${YELLOW}[1/8] Pulling latest code...${NC}"
+echo -e "\n${YELLOW}[1/9] Pulling latest code...${NC}"
 git fetch origin main
 git reset --hard origin/main
 echo -e "${GREEN}  ✓ Code updated${NC}"
 
 # ── 2. Backup database ──
-echo -e "\n${YELLOW}[2/8] Backing up database...${NC}"
+echo -e "\n${YELLOW}[2/9] Backing up database...${NC}"
 mkdir -p backups
 if docker compose ps db --format '{{.State}}' 2>/dev/null | grep -q "running"; then
     docker compose exec -T db pg_dump -U ${DATABASE_USER:-aiwriting} ${DATABASE_NAME:-aiwriting} | gzip > "backups/pre_deploy_${TIMESTAMP}.sql.gz"
@@ -44,31 +44,37 @@ else
 fi
 
 # ── 3. Build new images ──
-echo -e "\n${YELLOW}[3/8] Building Docker images...${NC}"
+echo -e "\n${YELLOW}[3/9] Building Docker images...${NC}"
 docker compose -f $COMPOSE_FILE build
 echo -e "${GREEN}  ✓ Images built${NC}"
 
 # ── 4. Restart services ──
-echo -e "\n${YELLOW}[4/8] Restarting services...${NC}"
+echo -e "\n${YELLOW}[4/9] Restarting services...${NC}"
 docker compose -f $COMPOSE_FILE up -d
 echo -e "${GREEN}  ✓ Services restarted${NC}"
 
-# ── 5. Wait for services ──
-echo -e "\n${YELLOW}[5/8] Waiting for services to become healthy...${NC}"
-sleep 15
+# ── 5. Restart nginx (pick up new container IPs) ──
+echo -e "\n${YELLOW}[5/9] Restarting nginx to pick up new container IPs...${NC}"
+sleep 10
+docker compose -f $COMPOSE_FILE restart nginx
+echo -e "${GREEN}  ✓ Nginx restarted${NC}"
 
-# ── 6. Run migrations ──
-echo -e "\n${YELLOW}[6/8] Running database migrations...${NC}"
+# ── 6. Wait for services ──
+echo -e "\n${YELLOW}[6/9] Waiting for services to stabilize...${NC}"
+sleep 10
+
+# ── 7. Run migrations ──
+echo -e "\n${YELLOW}[7/9] Running database migrations...${NC}"
 docker compose -f $COMPOSE_FILE exec -T backend python manage.py migrate --noinput
 echo -e "${GREEN}  ✓ Migrations applied${NC}"
 
-# ── 7. Collect static files ──
-echo -e "\n${YELLOW}[7/8] Collecting static files...${NC}"
+# ── 8. Collect static files ──
+echo -e "\n${YELLOW}[8/9] Collecting static files...${NC}"
 docker compose -f $COMPOSE_FILE exec -T backend python manage.py collectstatic --noinput
 echo -e "${GREEN}  ✓ Static files collected${NC}"
 
-# ── 8. Health checks ──
-echo -e "\n${YELLOW}[8/8] Running health checks...${NC}"
+# ── 9. Health checks ──
+echo -e "\n${YELLOW}[9/9] Running health checks...${NC}"
 RETRIES=5
 DELAY=5
 HEALTHY=false

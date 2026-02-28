@@ -116,9 +116,14 @@ jobs:
             echo ">>> Restarting services..."
             docker compose -f $COMPOSE_FILE up -d
 
-            # ── 5. Wait for backend to be ready ──
+            # ── 5. Restart nginx to pick up new container IPs ──
+            echo ">>> Restarting nginx..."
+            sleep 10
+            docker compose -f $COMPOSE_FILE restart nginx
+
+            # ── Wait for everything to stabilize ──
             echo ">>> Waiting for services to become healthy..."
-            sleep 15
+            sleep 10
 
             # ── 6. Run migrations ──
             echo ">>> Running database migrations..."
@@ -135,7 +140,7 @@ jobs:
             HEALTHY=false
 
             for i in $(seq 1 $RETRIES); do
-              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/health 2>/dev/null || echo "000")
+              HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L -k https://localhost/health 2>/dev/null || curl -s -o /dev/null -w "%{http_code}" http://localhost/health 2>/dev/null || echo "000")
               if [ "$HTTP_CODE" = "200" ]; then
                 HEALTHY=true
                 break
