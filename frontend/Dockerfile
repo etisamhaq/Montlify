@@ -13,6 +13,9 @@ RUN npm ci
 # Copy project files
 COPY . .
 
+# Set API URL to relative path (frontend nginx proxies /api to backend)
+ENV REACT_APP_API_URL=/api
+
 # Build the application
 RUN npm run build
 
