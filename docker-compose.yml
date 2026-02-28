@@ -55,7 +55,7 @@ services:
       - REDIS_PORT=6379
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
-      - ALLOWED_HOSTS=montlify.com,www.montlify.com,localhost,127.0.0.1
+      - ALLOWED_HOSTS=montlify.com,www.montlify.com,13.48.92.184,localhost,127.0.0.1
       - CORS_ALLOW_ALL_ORIGINS=True
       - DEBUG=False
     depends_on:
