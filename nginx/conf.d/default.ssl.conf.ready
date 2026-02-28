@@ -71,15 +71,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Static files
-    location /static/ {
+    # Django static files (admin panel only)
+    location /staticfiles/ {
         alias /static/;
         expires 1y;
         add_header Cache-Control "public, immutable";
     }
 
-    # Media files
-    location /media/ {
+    # Media files (user uploads)
+    location /mediafiles/ {
         alias /media/;
         expires 1y;
         add_header Cache-Control "public";
