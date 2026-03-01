@@ -8,6 +8,8 @@ services:
       - POSTGRES_DB=${DATABASE_NAME:-aiwriting}
       - POSTGRES_USER=${DATABASE_USER:-aiwriting}
       - POSTGRES_PASSWORD=${DATABASE_PASSWORD:-admin123}
+    ports:
+      - "127.0.0.1:5432:5432"   # Only accessible from localhost (secure)
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USER:-aiwriting}"]
       interval: 10s
