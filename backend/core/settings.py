@@ -304,6 +304,9 @@ FREE_TOOL_SLUGS = [
     'keyword-extractor',
     'linkedin-post-optimizer',
     'video-downloader',
+    'roadmap-builder',
+    'decision-matrix-builder',
+    'itinerary-planner',
 ]
 
 # Premium-only tool slugs - require Pro subscription

@@ -38,6 +38,15 @@ urlpatterns = [
     path('social-media-generator/', views.SocialMediaGeneratorView.as_view(), name='social_media_generator'),
     path('resume-builder/', views.ResumeBuilderView.as_view(), name='resume_builder'),
     path('code-generator/', views.CodeGeneratorView.as_view(), name='code_generator'),
+    path('roadmap-builder/', views.RoadmapBuilderView.as_view(), name='roadmap_builder'),
+    path('roadmap-builder/saved/', views.SavedRoadmapListView.as_view(), name='saved_roadmap_list'),
+    path('roadmap-builder/saved/<uuid:pk>/', views.SavedRoadmapDetailView.as_view(), name='saved_roadmap_detail'),
+    path('decision-matrix-builder/', views.DecisionMatrixBuilderView.as_view(), name='decision_matrix_builder'),
+    path('decision-matrix-builder/saved/', views.SavedDecisionMatrixListView.as_view(), name='saved_decision_matrix_list'),
+    path('decision-matrix-builder/saved/<uuid:pk>/', views.SavedDecisionMatrixDetailView.as_view(), name='saved_decision_matrix_detail'),
+    path('itinerary-planner/', views.ItineraryPlannerView.as_view(), name='itinerary_planner'),
+    path('itinerary-planner/saved/', views.SavedItineraryListView.as_view(), name='saved_itinerary_list'),
+    path('itinerary-planner/saved/<uuid:pk>/', views.SavedItineraryDetailView.as_view(), name='saved_itinerary_detail'),
     path('export/', views.DocumentExportView.as_view(), name='document_export'),
 
     # VisiSense AI endpoints

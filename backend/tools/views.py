@@ -11,7 +11,7 @@ import os
 import time
 import logging
 
-from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .models import Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary
 from .serializers import (
     ToolSerializer, ToolUsageSerializer, DocumentSerializer,
     TemplateSerializer, SavedResultSerializer,
@@ -2227,6 +2227,538 @@ class CodeGeneratorView(BaseToolView):
                 error_message=str(e),
             )
             return self.handle_ai_error(e, "Code Generator")
+
+
+# ==================================================================
+#  Roadmap Builder View
+# ==================================================================
+
+class RoadmapBuilderView(BaseToolView):
+    """Generate structured learning roadmaps"""
+    tool_slug = 'roadmap-builder'
+
+    def post(self, request):
+        from rest_framework import serializers as drf_serializers
+
+        class RoadmapSerializer(drf_serializers.Serializer):
+            goal = drf_serializers.CharField(
+                required=True,
+                max_length=500,
+                help_text="What the user wants to learn"
+            )
+            skill_level = drf_serializers.ChoiceField(
+                choices=['beginner', 'intermediate', 'advanced'],
+                required=True,
+            )
+            hours_per_week = drf_serializers.IntegerField(
+                required=True,
+                min_value=1,
+                max_value=80,
+            )
+            preferred_style = drf_serializers.ChoiceField(
+                choices=['videos', 'books', 'projects', 'mixed'],
+                required=True,
+            )
+            timeline = drf_serializers.CharField(
+                required=False,
+                allow_blank=True,
+                max_length=200,
+                help_text="Desired timeline (e.g., '3 months', '1 year')"
+            )
+            constraints = drf_serializers.CharField(
+                required=False,
+                allow_blank=True,
+                max_length=1000,
+                help_text="Budget constraints, specific focus areas, etc."
+            )
+
+        serializer = RoadmapSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+        start_time = time.time()
+
+        try:
+            result = ai_service.generate_learning_roadmap(
+                goal=serializer.validated_data['goal'],
+                skill_level=serializer.validated_data['skill_level'],
+                hours_per_week=serializer.validated_data['hours_per_week'],
+                preferred_style=serializer.validated_data['preferred_style'],
+                timeline=serializer.validated_data.get('timeline', ''),
+                constraints=serializer.validated_data.get('constraints', ''),
+            )
+
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Roadmap Builder")
+
+
+class SavedRoadmapListView(APIView):
+    """List and create saved roadmaps for the current user"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        """List all saved roadmaps for the current user"""
+        roadmaps = SavedRoadmap.objects.filter(user=request.user)
+        data = []
+        for rm in roadmaps:
+            data.append({
+                'id': str(rm.id),
+                'title': rm.title,
+                'goal': rm.goal,
+                'skill_level': rm.skill_level,
+                'total_phases': rm.total_phases,
+                'completed_phases': rm.completed_phases,
+                'is_favorite': rm.is_favorite,
+                'created_at': rm.created_at.isoformat(),
+                'updated_at': rm.updated_at.isoformat(),
+            })
+        return Response(data)
+
+    def post(self, request):
+        """Save a new roadmap"""
+        roadmap_data = request.data.get('roadmap_data')
+        if not roadmap_data:
+            return Response({'error': 'roadmap_data is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        title = roadmap_data.get('title', 'Untitled Roadmap')
+        phases = roadmap_data.get('phases', [])
+
+        roadmap = SavedRoadmap.objects.create(
+            user=request.user,
+            title=title,
+            goal=roadmap_data.get('overview', ''),
+            skill_level=roadmap_data.get('skillLevel', ''),
+            roadmap_data=roadmap_data,
+            total_phases=len(phases),
+            completed_phases=0,
+        )
+
+        return Response({
+            'id': str(roadmap.id),
+            'title': roadmap.title,
+            'message': 'Roadmap saved successfully',
+        }, status=status.HTTP_201_CREATED)
+
+
+class SavedRoadmapDetailView(APIView):
+    """Get, update or delete a saved roadmap"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        roadmap = get_object_or_404(SavedRoadmap, pk=pk, user=request.user)
+        return Response({
+            'id': str(roadmap.id),
+            'title': roadmap.title,
+            'goal': roadmap.goal,
+            'skill_level': roadmap.skill_level,
+            'roadmap_data': roadmap.roadmap_data,
+            'total_phases': roadmap.total_phases,
+            'completed_phases': roadmap.completed_phases,
+            'phase_progress': roadmap.phase_progress,
+            'is_favorite': roadmap.is_favorite,
+            'created_at': roadmap.created_at.isoformat(),
+            'updated_at': roadmap.updated_at.isoformat(),
+        })
+
+    def patch(self, request, pk):
+        roadmap = get_object_or_404(SavedRoadmap, pk=pk, user=request.user)
+
+        if 'is_favorite' in request.data:
+            roadmap.is_favorite = request.data['is_favorite']
+        if 'completed_phases' in request.data:
+            roadmap.completed_phases = min(
+                int(request.data['completed_phases']), roadmap.total_phases
+            )
+        if 'phase_progress' in request.data:
+            roadmap.phase_progress = request.data['phase_progress']
+        if 'title' in request.data:
+            roadmap.title = request.data['title']
+
+        roadmap.save()
+        return Response({'message': 'Roadmap updated successfully'})
+
+    def delete(self, request, pk):
+        roadmap = get_object_or_404(SavedRoadmap, pk=pk, user=request.user)
+        roadmap.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ==================================================================
+#  Decision Matrix Builder Views
+# ==================================================================
+
+class DecisionMatrixBuilderView(BaseToolView):
+    """Generate a comprehensive AI-powered decision matrix"""
+    tool_slug = 'decision-matrix-builder'
+
+    def post(self, request):
+        from rest_framework import serializers as drf_serializers
+
+        class DecisionMatrixSerializer(drf_serializers.Serializer):
+            topic = drf_serializers.CharField(
+                required=True,
+                max_length=500,
+                help_text="The decision topic"
+            )
+            options = drf_serializers.ListField(
+                child=drf_serializers.CharField(max_length=200),
+                min_length=2,
+                max_length=8,
+                help_text="List of options to compare"
+            )
+            criteria = drf_serializers.ListField(
+                child=drf_serializers.CharField(max_length=200),
+                min_length=2,
+                max_length=10,
+                help_text="List of evaluation criteria"
+            )
+            weights = drf_serializers.ListField(
+                child=drf_serializers.IntegerField(min_value=1, max_value=10),
+                min_length=2,
+                max_length=10,
+                help_text="Weights for each criterion (1-10)"
+            )
+            context = drf_serializers.CharField(
+                required=False,
+                allow_blank=True,
+                max_length=1000,
+                help_text="Additional context or constraints"
+            )
+
+            def validate(self, data):
+                if len(data['criteria']) != len(data['weights']):
+                    raise drf_serializers.ValidationError(
+                        "Number of criteria must match number of weights."
+                    )
+                return data
+
+        serializer = DecisionMatrixSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+        start_time = time.time()
+
+        try:
+            result = ai_service.generate_decision_matrix(
+                topic=serializer.validated_data['topic'],
+                options=serializer.validated_data['options'],
+                criteria=serializer.validated_data['criteria'],
+                weights=serializer.validated_data['weights'],
+                context=serializer.validated_data.get('context', ''),
+            )
+
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Decision Matrix Builder")
+
+
+class SavedDecisionMatrixListView(APIView):
+    """List and create saved decision matrices"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        matrices = SavedDecisionMatrix.objects.filter(user=request.user)
+        data = []
+        for m in matrices:
+            data.append({
+                'id': str(m.id),
+                'title': m.title,
+                'topic': m.topic,
+                'winner': m.winner,
+                'options_count': m.options_count,
+                'criteria_count': m.criteria_count,
+                'is_favorite': m.is_favorite,
+                'created_at': m.created_at.isoformat(),
+                'updated_at': m.updated_at.isoformat(),
+            })
+        return Response(data)
+
+    def post(self, request):
+        matrix_data = request.data.get('matrix_data')
+        if not matrix_data:
+            return Response({'error': 'matrix_data is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        title = matrix_data.get('title', 'Untitled Decision')
+        recommendation = matrix_data.get('recommendation', {})
+
+        matrix = SavedDecisionMatrix.objects.create(
+            user=request.user,
+            title=title,
+            topic=matrix_data.get('overview', ''),
+            matrix_data=matrix_data,
+            winner=recommendation.get('winner', ''),
+            options_count=len(matrix_data.get('options', [])),
+            criteria_count=len(matrix_data.get('criteria', [])),
+        )
+
+        return Response({
+            'id': str(matrix.id),
+            'title': matrix.title,
+            'message': 'Decision matrix saved successfully',
+        }, status=status.HTTP_201_CREATED)
+
+
+class SavedDecisionMatrixDetailView(APIView):
+    """Get, update or delete a saved decision matrix"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        matrix = get_object_or_404(SavedDecisionMatrix, pk=pk, user=request.user)
+        return Response({
+            'id': str(matrix.id),
+            'title': matrix.title,
+            'topic': matrix.topic,
+            'matrix_data': matrix.matrix_data,
+            'winner': matrix.winner,
+            'options_count': matrix.options_count,
+            'criteria_count': matrix.criteria_count,
+            'is_favorite': matrix.is_favorite,
+            'notes': matrix.notes,
+            'created_at': matrix.created_at.isoformat(),
+            'updated_at': matrix.updated_at.isoformat(),
+        })
+
+    def patch(self, request, pk):
+        matrix = get_object_or_404(SavedDecisionMatrix, pk=pk, user=request.user)
+
+        if 'is_favorite' in request.data:
+            matrix.is_favorite = request.data['is_favorite']
+        if 'notes' in request.data:
+            matrix.notes = request.data['notes']
+        if 'title' in request.data:
+            matrix.title = request.data['title']
+
+        matrix.save()
+        return Response({'message': 'Decision matrix updated successfully'})
+
+    def delete(self, request, pk):
+        matrix = get_object_or_404(SavedDecisionMatrix, pk=pk, user=request.user)
+        matrix.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ==================================================================
+#  Itinerary Planner Views
+# ==================================================================
+
+class ItineraryPlannerView(BaseToolView):
+    """Generate a comprehensive AI-powered travel itinerary"""
+    tool_slug = 'itinerary-planner'
+
+    def post(self, request):
+        from rest_framework import serializers as drf_serializers
+
+        class ItinerarySerializer(drf_serializers.Serializer):
+            destination = drf_serializers.CharField(
+                required=True,
+                max_length=300,
+                help_text="Travel destination"
+            )
+            duration = drf_serializers.CharField(
+                required=True,
+                max_length=50,
+                help_text="Trip duration e.g. '5 days'"
+            )
+            budget = drf_serializers.CharField(
+                required=True,
+                max_length=100,
+                help_text="Budget level e.g. 'Budget ($50/day)', 'Mid-range', 'Luxury'"
+            )
+            interests = drf_serializers.ListField(
+                child=drf_serializers.CharField(max_length=100),
+                min_length=1,
+                max_length=10,
+                help_text="List of interests/activities"
+            )
+            group_size = drf_serializers.CharField(
+                required=True,
+                max_length=50,
+                help_text="Group size e.g. 'Solo', '2 people', 'Family of 4'"
+            )
+            travel_style = drf_serializers.CharField(
+                required=False,
+                allow_blank=True,
+                max_length=200,
+                help_text="Travel style preferences"
+            )
+            special_requirements = drf_serializers.CharField(
+                required=False,
+                allow_blank=True,
+                max_length=500,
+                help_text="Special requirements or notes"
+            )
+
+        serializer = ItinerarySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+        start_time = time.time()
+
+        try:
+            result = ai_service.generate_itinerary(
+                destination=serializer.validated_data['destination'],
+                duration=serializer.validated_data['duration'],
+                budget=serializer.validated_data['budget'],
+                interests=serializer.validated_data['interests'],
+                group_size=serializer.validated_data['group_size'],
+                travel_style=serializer.validated_data.get('travel_style', ''),
+                special_requirements=serializer.validated_data.get('special_requirements', ''),
+            )
+
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user,
+                tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Itinerary Planner")
+
+
+class SavedItineraryListView(APIView):
+    """List and create saved itineraries"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        itineraries = SavedItinerary.objects.filter(user=request.user)
+        data = []
+        for it in itineraries:
+            data.append({
+                'id': str(it.id),
+                'title': it.title,
+                'destination': it.destination,
+                'duration': it.duration,
+                'budget': it.budget,
+                'total_days': it.total_days,
+                'is_favorite': it.is_favorite,
+                'created_at': it.created_at.isoformat(),
+                'updated_at': it.updated_at.isoformat(),
+            })
+        return Response(data)
+
+    def post(self, request):
+        itinerary_data = request.data.get('itinerary_data')
+        if not itinerary_data:
+            return Response({'error': 'itinerary_data is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+        title = itinerary_data.get('title', 'Untitled Itinerary')
+        daily_plans = itinerary_data.get('dailyPlans', [])
+
+        itinerary = SavedItinerary.objects.create(
+            user=request.user,
+            title=title,
+            destination=itinerary_data.get('destination', ''),
+            itinerary_data=itinerary_data,
+            duration=itinerary_data.get('duration', ''),
+            budget=str(itinerary_data.get('totalEstimatedBudget', {}).get('min', '')) + '-' +
+                   str(itinerary_data.get('totalEstimatedBudget', {}).get('max', '')) + ' ' +
+                   str(itinerary_data.get('totalEstimatedBudget', {}).get('currency', 'USD')),
+            total_days=len(daily_plans),
+        )
+
+        return Response({
+            'id': str(itinerary.id),
+            'title': itinerary.title,
+            'message': 'Itinerary saved successfully',
+        }, status=status.HTTP_201_CREATED)
+
+
+class SavedItineraryDetailView(APIView):
+    """Get, update or delete a saved itinerary"""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        itinerary = get_object_or_404(SavedItinerary, pk=pk, user=request.user)
+        return Response({
+            'id': str(itinerary.id),
+            'title': itinerary.title,
+            'destination': itinerary.destination,
+            'itinerary_data': itinerary.itinerary_data,
+            'duration': itinerary.duration,
+            'budget': itinerary.budget,
+            'total_days': itinerary.total_days,
+            'is_favorite': itinerary.is_favorite,
+            'notes': itinerary.notes,
+            'created_at': itinerary.created_at.isoformat(),
+            'updated_at': itinerary.updated_at.isoformat(),
+        })
+
+    def patch(self, request, pk):
+        itinerary = get_object_or_404(SavedItinerary, pk=pk, user=request.user)
+
+        if 'is_favorite' in request.data:
+            itinerary.is_favorite = request.data['is_favorite']
+        if 'notes' in request.data:
+            itinerary.notes = request.data['notes']
+        if 'title' in request.data:
+            itinerary.title = request.data['title']
+
+        itinerary.save()
+        return Response({'message': 'Itinerary updated successfully'})
+
+    def delete(self, request, pk):
+        itinerary = get_object_or_404(SavedItinerary, pk=pk, user=request.user)
+        itinerary.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 # ==================================================================

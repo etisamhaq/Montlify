@@ -1616,3 +1616,427 @@ Return ONLY a valid JSON object with this structure:
                 "dependencies": [],
                 "notes": [],
             }
+
+    def generate_learning_roadmap(self, goal: str, skill_level: str, hours_per_week: int,
+                                   preferred_style: str, constraints: str = "",
+                                   timeline: str = "") -> Dict:
+        """Generate a structured learning roadmap"""
+        messages = [
+            {"role": "system", "content": """You are an expert learning coach and curriculum designer. Create a detailed, actionable learning roadmap based on the learner's profile.
+
+IMPORTANT: Return ONLY valid JSON, no markdown formatting, no code blocks.
+
+JSON structure:
+{
+  "title": "Learning Roadmap: <goal>",
+  "overview": "A motivating 2-3 sentence summary of the roadmap and what the learner will achieve.",
+  "estimatedDuration": "e.g. 6 months",
+  "totalHours": 240,
+  "skillLevel": "beginner/intermediate/advanced",
+  "phases": [
+    {
+      "phaseNumber": 1,
+      "title": "Phase title",
+      "duration": "e.g. 4 weeks",
+      "hours": 40,
+      "description": "What this phase covers and why it matters.",
+      "learningObjectives": ["objective 1", "objective 2", "objective 3"],
+      "topics": [
+        {
+          "name": "Topic name",
+          "description": "Brief description",
+          "estimatedHours": 8,
+          "priority": "essential/recommended/optional",
+          "resources": [
+            {
+              "title": "Resource name",
+              "type": "video/book/article/course/project/documentation",
+              "url": "",
+              "description": "Why this resource is helpful",
+              "isFree": true
+            }
+          ]
+        }
+      ],
+      "milestoneProject": {
+        "title": "Project title",
+        "description": "What to build/do to prove you've mastered this phase",
+        "skills": ["skill1", "skill2"]
+      },
+      "checkpoints": ["Can you do X?", "Can you explain Y?", "Have you built Z?"]
+    }
+  ],
+  "weeklySchedule": {
+    "hoursPerWeek": 10,
+    "suggestedBreakdown": [
+      {"activity": "Watch tutorials / Read material", "hours": 3},
+      {"activity": "Hands-on practice / Coding", "hours": 4},
+      {"activity": "Project work", "hours": 2},
+      {"activity": "Review & reflection", "hours": 1}
+    ]
+  },
+  "tips": [
+    "Practical tip 1",
+    "Practical tip 2",
+    "Practical tip 3",
+    "Practical tip 4",
+    "Practical tip 5"
+  ],
+  "potentialChallenges": [
+    {
+      "challenge": "Common challenge",
+      "solution": "How to overcome it"
+    }
+  ],
+  "careerOutlook": {
+    "roles": ["Role 1", "Role 2"],
+    "salaryRange": "$X - $Y",
+    "demand": "High/Medium/Low",
+    "description": "Brief career outlook paragraph"
+  }
+}
+
+Guidelines:
+- Tailor difficulty and pace to the stated skill level
+- Prioritize the preferred learning style (videos/books/projects) in resource recommendations
+- Be specific with resource recommendations - include real, well-known resources
+- Create 3-6 phases depending on scope
+- Each phase should have 3-6 topics
+- Include a mix of free and paid resources
+- Make milestone projects progressively harder
+- Account for any constraints the learner mentions
+- Weekly schedule should match the stated hours_per_week"""},
+            {"role": "user", "content": f"""Create a comprehensive learning roadmap for:
+
+Learning Goal: {goal}
+Current Skill Level: {skill_level}
+Available Time: {hours_per_week} hours per week
+Preferred Learning Style: {preferred_style}
+{f'Timeline Preference: {timeline}' if timeline else ''}
+{f'Constraints/Notes: {constraints}' if constraints else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=8000)
+
+            try:
+                cleaned_response = response.strip()
+                if cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
+
+                cleaned_response = cleaned_response.strip()
+                roadmap_data = json.loads(cleaned_response)
+
+                # Validate the structure
+                if 'phases' in roadmap_data and isinstance(roadmap_data['phases'], list):
+                    logger.info(f"Successfully generated roadmap with {len(roadmap_data['phases'])} phases")
+                    return roadmap_data
+                else:
+                    raise ValueError("Invalid roadmap structure - missing phases")
+
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error(f"Failed to parse roadmap JSON: {e}")
+                logger.error(f"Raw response: {response[:500]}...")
+
+                return {
+                    "error": "Failed to generate roadmap. Please try again.",
+                    "goal": goal,
+                    "phases": []
+                }
+
+        except Exception as e:
+            logger.error(f"Roadmap generation error: {e}")
+            raise
+
+    def generate_decision_matrix(self, topic: str, options: List[str], criteria: List[str],
+                                  weights: List[int], context: str = "") -> Dict:
+        """Generate a comprehensive decision matrix with AI analysis"""
+        options_str = ", ".join(options)
+        criteria_str = ", ".join(criteria)
+        weights_map = {c: w for c, w in zip(criteria, weights)}
+        weights_str = ", ".join([f"{c}: {w}" for c, w in weights_map.items()])
+
+        messages = [
+            {"role": "system", "content": """You are an expert decision analyst and strategic advisor. Build a comprehensive, data-driven decision matrix based on the user's inputs.
+
+IMPORTANT: Return ONLY valid JSON, no markdown formatting, no code blocks.
+
+For scoring: rate each option on every criterion from 1-10. Compute weighted scores accurately using the user-supplied weights (each weight is 1-10). The weighted score for an option on a criterion = raw_score * weight. The total weighted score for an option = sum of all its weighted criterion scores.
+
+JSON structure:
+{
+  "title": "Decision Matrix: <topic>",
+  "overview": "2-3 sentence summary of the decision context and approach.",
+  "options": ["Option A", "Option B", "Option C"],
+  "criteria": ["Criterion 1", "Criterion 2", "Criterion 3"],
+  "weights": {"Criterion 1": 8, "Criterion 2": 6, "Criterion 3": 9},
+  "matrix": [
+    {
+      "option": "Option A",
+      "scores": {
+        "Criterion 1": {"score": 7, "reasoning": "Short explanation"},
+        "Criterion 2": {"score": 5, "reasoning": "Short explanation"},
+        "Criterion 3": {"score": 8, "reasoning": "Short explanation"}
+      },
+      "totalWeighted": 189,
+      "normalizedScore": 82
+    }
+  ],
+  "recommendation": {
+    "winner": "Option A",
+    "confidence": "High/Medium/Low",
+    "summary": "Clear 2-3 sentence recommendation explaining why this option won.",
+    "runnerUp": "Option B",
+    "runnerUpGap": 15
+  },
+  "analysis": {
+    "strengths": [
+      {"option": "Option A", "strength": "Best at criterion X because..."},
+      {"option": "Option B", "strength": "Excels at criterion Y because..."}
+    ],
+    "weaknesses": [
+      {"option": "Option A", "weakness": "Falls short on criterion Z because..."}
+    ],
+    "tradeoffs": [
+      "If you value X more, Option B becomes competitive because...",
+      "Option C is the budget pick if cost is the primary concern."
+    ]
+  },
+  "sensitivityAnalysis": [
+    {
+      "scenario": "If <Criterion> weight increases to 10",
+      "newWinner": "Option B",
+      "insight": "Brief explanation of what changes"
+    }
+  ],
+  "prosAndCons": [
+    {
+      "option": "Option A",
+      "pros": ["Pro 1", "Pro 2", "Pro 3"],
+      "cons": ["Con 1", "Con 2"]
+    }
+  ],
+  "tips": [
+    "Practical decision-making tip 1",
+    "Practical decision-making tip 2",
+    "Practical decision-making tip 3"
+  ]
+}
+
+Guidelines:
+- Be objective and analytical
+- Scores must be realistic and well-justified (1-10 scale)
+- Weighted total = sum of (score × weight) for all criteria
+- NormalizedScore = (totalWeighted / maxPossibleWeighted) × 100, rounded
+- Provide at least 2 sensitivity scenarios
+- Include 3-5 tradeoff insights
+- Tips should help the user make better decisions in general"""},
+            {"role": "user", "content": f"""Build a decision matrix for:
+
+Topic: {topic}
+Options: {options_str}
+Criteria: {criteria_str}
+Weights (1-10): {weights_str}
+{f'Additional context: {context}' if context else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.5, max_tokens=6000)
+
+            try:
+                cleaned_response = response.strip()
+                if cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
+
+                cleaned_response = cleaned_response.strip()
+                matrix_data = json.loads(cleaned_response)
+
+                # Validate the structure
+                if 'matrix' in matrix_data and isinstance(matrix_data['matrix'], list):
+                    logger.info(f"Successfully generated decision matrix with {len(matrix_data['matrix'])} options")
+                    return matrix_data
+                else:
+                    raise ValueError("Invalid matrix structure - missing matrix array")
+
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error(f"Failed to parse decision matrix JSON: {e}")
+                logger.error(f"Raw response: {response[:500]}...")
+
+                return {
+                    "error": "Failed to generate decision matrix. Please try again.",
+                    "topic": topic,
+                    "matrix": []
+                }
+
+        except Exception as e:
+            logger.error(f"Decision matrix generation error: {e}")
+            raise
+
+    def generate_itinerary(self, destination: str, duration: str, budget: str,
+                           interests: List[str], group_size: str,
+                           travel_style: str = "", special_requirements: str = "") -> Dict:
+        """Generate a comprehensive AI-powered travel itinerary"""
+        interests_str = ", ".join(interests)
+
+        messages = [
+            {"role": "system", "content": """You are an expert travel planner with deep knowledge of destinations worldwide. Create a comprehensive, practical travel itinerary based on the user's inputs.
+
+IMPORTANT: Return ONLY valid JSON, no markdown formatting, no code blocks. Provide the most current, up-to-date information you can — recommend places and experiences that are popular and available today.
+
+JSON structure:
+{
+  "title": "Your Trip to <Destination>",
+  "overview": "2-4 sentence engaging summary of the trip highlighting what makes this destination special.",
+  "destination": "Destination Name",
+  "duration": "X days",
+  "totalEstimatedBudget": {
+    "min": 1000,
+    "max": 1500,
+    "currency": "USD",
+    "perPerson": true,
+    "breakdown": {
+      "accommodation": {"min": 400, "max": 600},
+      "food": {"min": 200, "max": 350},
+      "activities": {"min": 150, "max": 250},
+      "transport": {"min": 100, "max": 150},
+      "misc": {"min": 50, "max": 100}
+    }
+  },
+  "dailyPlans": [
+    {
+      "day": 1,
+      "title": "Catchy Day Title",
+      "theme": "Short theme (e.g., Cultural Exploration)",
+      "activities": [
+        {
+          "time": "09:00 AM",
+          "activity": "Activity name",
+          "description": "2-3 sentences about what to do and why it's great.",
+          "location": "Specific place name and area",
+          "duration": "2 hours",
+          "estimatedCost": "$20-30",
+          "tips": "Practical tip for this activity",
+          "category": "sightseeing|food|adventure|culture|relaxation|shopping|transport"
+        }
+      ],
+      "meals": {
+        "breakfast": {"place": "Restaurant Name", "cuisine": "Type", "budget": "$10-15", "tip": "Try the..."},
+        "lunch": {"place": "Restaurant Name", "cuisine": "Type", "budget": "$15-20", "tip": "Must try..."},
+        "dinner": {"place": "Restaurant Name", "cuisine": "Type", "budget": "$20-35", "tip": "Reserve ahead"}
+      },
+      "accommodation": {
+        "suggestion": "Hotel/Hostel/Airbnb name or type",
+        "area": "Neighborhood",
+        "budget": "$80-120 per night",
+        "tip": "Booking tip"
+      }
+    }
+  ],
+  "highlights": [
+    {
+      "title": "Must-See Highlight",
+      "description": "Why this is unmissable",
+      "category": "culture|nature|food|adventure|landmark"
+    }
+  ],
+  "packingList": [
+    {"item": "Item name", "reason": "Why you need it", "priority": "essential|recommended|optional"}
+  ],
+  "localTips": [
+    {
+      "category": "transport|money|safety|culture|food|language",
+      "tip": "Practical local insider tip"
+    }
+  ],
+  "bestTimeToVisit": {
+    "recommended": "Month(s)",
+    "weather": "Expected weather description",
+    "peakSeason": "Peak tourist season info",
+    "note": "Any timing-related advice"
+  },
+  "emergencyInfo": {
+    "emergencyNumber": "Local emergency number",
+    "embassy": "Nearest embassy/consulate info if abroad",
+    "hospitals": "Nearby hospital recommendation",
+    "notes": "Safety notes"
+  },
+  "transportGuide": {
+    "gettingThere": "How to reach the destination",
+    "localTransport": "Best ways to get around",
+    "tips": ["Transport tip 1", "Transport tip 2"]
+  },
+  "budgetTips": [
+    "Money-saving tip 1",
+    "Money-saving tip 2",
+    "Money-saving tip 3"
+  ],
+  "tags": ["beach", "culture", "adventure"]
+}
+
+Guidelines:
+- Tailor the itinerary to the stated budget level (budget/mid-range/luxury)
+- Match activities to the stated interests
+- Consider group size for restaurant and activity recommendations
+- Be specific with place names, neighborhoods, and costs
+- Include a mix of popular and off-the-beaten-path experiences
+- Provide realistic time estimates and travel times between activities
+- Recommend specific restaurants, not generic food types
+- Include practical tips that only a local would know
+- Account for travel style preferences
+- Make the itinerary flow logically geographically to minimize transit
+- Ensure cost estimates match the stated budget level
+- Each day should have 3-5 main activities plus meal recommendations"""},
+            {"role": "user", "content": f"""Create a comprehensive travel itinerary for:
+
+Destination: {destination}
+Duration: {duration}
+Budget: {budget}
+Interests: {interests_str}
+Group Size: {group_size}
+{f'Travel Style: {travel_style}' if travel_style else ''}
+{f'Special Requirements: {special_requirements}' if special_requirements else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=8000)
+
+            try:
+                cleaned_response = response.strip()
+                if cleaned_response.startswith('```'):
+                    cleaned_response = cleaned_response[cleaned_response.find('\n')+1:]
+                if cleaned_response.endswith('```'):
+                    cleaned_response = cleaned_response[:cleaned_response.rfind('```')]
+
+                cleaned_response = cleaned_response.strip()
+                itinerary_data = json.loads(cleaned_response)
+
+                # Validate the structure
+                if 'dailyPlans' in itinerary_data and isinstance(itinerary_data['dailyPlans'], list):
+                    logger.info(f"Successfully generated itinerary with {len(itinerary_data['dailyPlans'])} days")
+                    return itinerary_data
+                else:
+                    raise ValueError("Invalid itinerary structure - missing dailyPlans")
+
+            except (json.JSONDecodeError, ValueError) as e:
+                logger.error(f"Failed to parse itinerary JSON: {e}")
+                logger.error(f"Raw response: {response[:500]}...")
+
+                return {
+                    "error": "Failed to generate itinerary. Please try again.",
+                    "destination": destination,
+                    "dailyPlans": []
+                }
+
+        except Exception as e:
+            logger.error(f"Itinerary generation error: {e}")
+            raise

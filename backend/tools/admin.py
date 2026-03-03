@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .models import Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary
 
 
 @admin.register(Tool)
@@ -56,3 +56,33 @@ class SavedResultAdmin(admin.ModelAdmin):
     readonly_fields = ('id', 'created_at')
     date_hierarchy = 'created_at'
     ordering = ('-created_at',)
+
+
+@admin.register(SavedRoadmap)
+class SavedRoadmapAdmin(admin.ModelAdmin):
+    list_display = ('title', 'user', 'skill_level', 'total_phases', 'completed_phases', 'is_favorite', 'updated_at')
+    list_filter = ('skill_level', 'is_favorite', 'created_at')
+    search_fields = ('title', 'user__email', 'goal')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+    date_hierarchy = 'created_at'
+    ordering = ('-updated_at',)
+
+
+@admin.register(SavedDecisionMatrix)
+class SavedDecisionMatrixAdmin(admin.ModelAdmin):
+    list_display = ('title', 'user', 'winner', 'options_count', 'criteria_count', 'is_favorite', 'updated_at')
+    list_filter = ('is_favorite', 'created_at')
+    search_fields = ('title', 'user__email', 'topic', 'winner')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+    date_hierarchy = 'created_at'
+    ordering = ('-updated_at',)
+
+
+@admin.register(SavedItinerary)
+class SavedItineraryAdmin(admin.ModelAdmin):
+    list_display = ('title', 'user', 'destination', 'duration', 'total_days', 'is_favorite', 'updated_at')
+    list_filter = ('is_favorite', 'created_at')
+    search_fields = ('title', 'user__email', 'destination')
+    readonly_fields = ('id', 'created_at', 'updated_at')
+    date_hierarchy = 'created_at'
+    ordering = ('-updated_at',)

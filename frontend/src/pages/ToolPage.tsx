@@ -37,6 +37,9 @@ import EmailWriterTool from '../components/tools/EmailWriterTool';
 import SocialMediaGeneratorTool from '../components/tools/SocialMediaGeneratorTool';
 import ResumeBuilderTool from '../components/tools/ResumeBuilderTool';
 import CodeGeneratorTool from '../components/tools/CodeGeneratorTool';
+import RoadmapBuilder from '../components/tools/RoadmapBuilder';
+import DecisionMatrixBuilder from '../components/tools/DecisionMatrixBuilder';
+import ItineraryPlanner from '../components/tools/ItineraryPlanner';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
@@ -81,6 +84,9 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'social-media-generator': SocialMediaGeneratorTool,
   'resume-builder': ResumeBuilderTool,
   'code-generator': CodeGeneratorTool,
+  'roadmap-builder': RoadmapBuilder,
+  'decision-matrix-builder': DecisionMatrixBuilder,
+  'itinerary-planner': ItineraryPlanner,
   'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
   'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };

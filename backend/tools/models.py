@@ -206,4 +206,100 @@ class SavedResult(models.Model):
         return f"{self.title} - {self.user.email}"
 
 
+class SavedRoadmap(models.Model):
+    """Saved learning roadmaps that users can track progress on"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_roadmaps')
 
+    title = models.CharField(max_length=500)
+    goal = models.TextField(blank=True)
+    skill_level = models.CharField(max_length=20, blank=True)
+    roadmap_data = models.JSONField(default=dict, help_text="Full roadmap JSON data")
+
+    # Progress tracking
+    total_phases = models.IntegerField(default=0)
+    completed_phases = models.IntegerField(default=0)
+    phase_progress = models.JSONField(default=dict, blank=True, help_text="Per-phase completion status")
+
+    is_favorite = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'saved_roadmaps'
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['user', 'updated_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.user.email}"
+
+    @property
+    def progress_percentage(self):
+        if self.total_phases == 0:
+            return 0
+        return int((self.completed_phases / self.total_phases) * 100)
+
+
+class SavedDecisionMatrix(models.Model):
+    """Saved decision matrices that users can revisit and compare"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_matrices')
+
+    title = models.CharField(max_length=500)
+    topic = models.TextField(blank=True)
+    matrix_data = models.JSONField(default=dict, help_text="Full decision matrix JSON data")
+
+    # Quick-access metadata
+    winner = models.CharField(max_length=300, blank=True)
+    options_count = models.IntegerField(default=0)
+    criteria_count = models.IntegerField(default=0)
+
+    is_favorite = models.BooleanField(default=False)
+    notes = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'saved_decision_matrices'
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['user', 'updated_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.user.email}"
+
+
+class SavedItinerary(models.Model):
+    """Saved travel itineraries that users can revisit and share"""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_itineraries')
+
+    title = models.CharField(max_length=500)
+    destination = models.CharField(max_length=300, blank=True)
+    itinerary_data = models.JSONField(default=dict, help_text="Full itinerary JSON data")
+
+    # Quick-access metadata
+    duration = models.CharField(max_length=50, blank=True)
+    budget = models.CharField(max_length=100, blank=True)
+    total_days = models.IntegerField(default=0)
+
+    is_favorite = models.BooleanField(default=False)
+    notes = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'saved_itineraries'
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['user', 'updated_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} - {self.user.email}"
