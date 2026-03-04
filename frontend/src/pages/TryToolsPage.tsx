@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useAuthStore } from '../store/authStore';
 import {
   SparklesIcon,
   ArrowPathIcon,
-  DocumentTextIcon,
   CheckCircleIcon,
   LockOpenIcon,
+  ExclamationTriangleIcon,
+  LightBulbIcon,
+  ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline';
 
 const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
@@ -29,12 +32,23 @@ interface ToolConfig {
 
 const TryToolsPage: React.FC = () => {
   usePageTitle('Try Free AI Tools', 'Try Montlify AI tools for free — no signup required. Paraphrase, check grammar, and summarize text instantly.');
+  const { isAuthenticated } = useAuthStore();
+  const navigate = useNavigate();
   const [activeTool, setActiveTool] = useState<ToolId>('paraphrase');
   const [inputText, setInputText] = useState('');
   const [result, setResult] = useState('');
+  const [grammarResult, setGrammarResult] = useState<{ corrected_text: string; errors: string[]; suggestions: string[] } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [paraphraseMode, setParaphraseMode] = useState('standard');
   const [summaryLength, setSummaryLength] = useState('medium');
+  const [copied, setCopied] = useState(false);
+
+  // Redirect logged-in users to the full tools page
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate('/tools', { replace: true });
+    }
+  }, [isAuthenticated, navigate]);
 
   const tools: ToolConfig[] = [
     {
@@ -76,13 +90,15 @@ const TryToolsPage: React.FC = () => {
       toast.error('Please enter some text first.');
       return;
     }
-    if (inputText.trim().length < 10) {
-      toast.error('Text must be at least 10 characters.');
+    const minLen = activeTool === 'summarizer' ? 50 : 10;
+    if (inputText.trim().length < minLen) {
+      toast.error(`Text must be at least ${minLen} characters.`);
       return;
     }
 
     setIsProcessing(true);
     setResult('');
+    setGrammarResult(null);
 
     try {
       const body: any = { text: inputText };
@@ -107,14 +123,19 @@ const TryToolsPage: React.FC = () => {
 
       const data = await res.json();
 
-      // Grammar check returns an object; other tools return a string
+      // Grammar check returns a structured object { corrected_text, errors, suggestions }
       if (activeTool === 'grammar-check') {
         const r = data.result;
-        setResult(
-          typeof r === 'string'
-            ? r
-            : r?.corrected_text || r?.result || JSON.stringify(r, null, 2)
-        );
+        if (r && typeof r === 'object' && r.corrected_text) {
+          setGrammarResult({
+            corrected_text: r.corrected_text || inputText,
+            errors: Array.isArray(r.errors) ? r.errors : [],
+            suggestions: Array.isArray(r.suggestions) ? r.suggestions : [],
+          });
+        } else {
+          // Fallback if result is a string
+          setResult(typeof r === 'string' ? r : JSON.stringify(r, null, 2));
+        }
       } else {
         setResult(typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2));
       }
@@ -173,6 +194,7 @@ const TryToolsPage: React.FC = () => {
               onClick={() => {
                 setActiveTool(tool.id);
                 setResult('');
+                setGrammarResult(null);
               }}
               className={`px-5 py-3 rounded-xl font-medium transition-all text-sm flex items-center gap-2 ${
                 activeTool === tool.id
@@ -290,30 +312,123 @@ const TryToolsPage: React.FC = () => {
           </button>
 
           {/* Result */}
-          {result && (
+          {(result || grammarResult) && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="mt-6"
             >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-                  <CheckCircleIcon className="h-4 w-4 text-green-500" />
-                  Result
-                </h3>
-                <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(result);
-                    toast.success('Copied to clipboard!');
-                  }}
-                  className="text-xs text-primary-600 hover:underline"
-                >
-                  Copy
-                </button>
-              </div>
-              <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 border border-gray-200 dark:border-gray-700 whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed max-h-96 overflow-y-auto">
-                {result}
-              </div>
+              {/* Grammar check structured result */}
+              {grammarResult ? (
+                <div className="space-y-4">
+                  {/* Corrected Text */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                        <CheckCircleIcon className="h-4 w-4 text-green-500" />
+                        Corrected Text
+                      </h3>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(grammarResult.corrected_text);
+                          setCopied(true);
+                          toast.success('Copied to clipboard!');
+                          setTimeout(() => setCopied(false), 2000);
+                        }}
+                        className="text-xs text-primary-600 hover:underline flex items-center gap-1"
+                      >
+                        <ClipboardDocumentIcon className="h-3.5 w-3.5" />
+                        {copied ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                    <div className="bg-green-50 dark:bg-green-900/20 rounded-xl p-4 border border-green-200 dark:border-green-800 text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap">
+                      {grammarResult.corrected_text}
+                    </div>
+                  </div>
+
+                  {/* Errors Found */}
+                  {grammarResult.errors.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 mb-2">
+                        <ExclamationTriangleIcon className="h-4 w-4 text-red-500" />
+                        Errors Found ({grammarResult.errors.length})
+                      </h3>
+                      <div className="bg-red-50 dark:bg-red-900/20 rounded-xl p-4 border border-red-200 dark:border-red-800">
+                        <ul className="space-y-2">
+                          {grammarResult.errors.map((err, i) => (
+                            <li key={i} className="flex items-start gap-2 text-sm text-red-700 dark:text-red-300">
+                              <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-red-200 dark:bg-red-800 text-xs font-bold text-red-800 dark:text-red-200 flex-shrink-0 mt-0.5">
+                                {i + 1}
+                              </span>
+                              {err}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Suggestions */}
+                  {grammarResult.suggestions.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 mb-2">
+                        <LightBulbIcon className="h-4 w-4 text-yellow-500" />
+                        Suggestions ({grammarResult.suggestions.length})
+                      </h3>
+                      <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded-xl p-4 border border-yellow-200 dark:border-yellow-800">
+                        <ul className="space-y-2">
+                          {grammarResult.suggestions.map((sug, i) => (
+                            <li key={i} className="flex items-start gap-2 text-sm text-yellow-700 dark:text-yellow-300">
+                              <LightBulbIcon className="h-4 w-4 flex-shrink-0 mt-0.5" />
+                              {sug}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* No errors state */}
+                  {grammarResult.errors.length === 0 && (
+                    <div className="bg-green-50 dark:bg-green-900/20 rounded-xl p-4 border border-green-200 dark:border-green-800 text-center">
+                      <CheckCircleIcon className="h-8 w-8 text-green-500 mx-auto mb-2" />
+                      <p className="text-sm font-medium text-green-700 dark:text-green-300">
+                        No grammar errors found! Your text looks great.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : result ? (
+                /* Paraphrase / Summarizer result */
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
+                      <CheckCircleIcon className="h-4 w-4 text-green-500" />
+                      {activeTool === 'paraphrase' ? 'Paraphrased Text' : 'Summary'}
+                    </h3>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-400">
+                        {result.trim().split(/\s+/).filter(Boolean).length} words
+                      </span>
+                      <button
+                        onClick={() => {
+                          navigator.clipboard.writeText(result);
+                          setCopied(true);
+                          toast.success('Copied to clipboard!');
+                          setTimeout(() => setCopied(false), 2000);
+                        }}
+                        className="text-xs text-primary-600 hover:underline flex items-center gap-1"
+                      >
+                        <ClipboardDocumentIcon className="h-3.5 w-3.5" />
+                        {copied ? 'Copied!' : 'Copy'}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="bg-gray-50 dark:bg-gray-900 rounded-xl p-4 border border-gray-200 dark:border-gray-700 whitespace-pre-wrap text-gray-800 dark:text-gray-200 leading-relaxed max-h-96 overflow-y-auto">
+                    {result}
+                  </div>
+                </div>
+              ) : null}
             </motion.div>
           )}
         </motion.div>

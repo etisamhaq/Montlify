@@ -13,15 +13,15 @@ const Header: React.FC = () => {
   const { darkMode, toggleDarkMode } = useTheme();
 
   const navigation = [
-    { name: 'Home', href: '/', auth: false },
-    { name: 'Features', href: '/features', auth: false },
-    { name: 'Try Free', href: '/try-tools', auth: false },
-    { name: 'Workflows', href: '/workflows', auth: false },
-    { name: 'Tools', href: '/tools', auth: true },
-    { name: 'Dashboard', href: '/dashboard', auth: true },
-    { name: 'Library', href: '/history', auth: true },
-    { name: 'Referrals', href: '/referrals', auth: true },
-    { name: 'Pricing', href: '/pricing', auth: false },
+    { name: 'Home', href: '/', auth: false, guestOnly: false },
+    { name: 'Features', href: '/features', auth: false, guestOnly: false },
+    { name: 'Try Free', href: '/try-tools', auth: false, guestOnly: true },
+    { name: 'Workflows', href: '/workflows', auth: false, guestOnly: false },
+    { name: 'Tools', href: '/tools', auth: true, guestOnly: false },
+    { name: 'Dashboard', href: '/dashboard', auth: true, guestOnly: false },
+    { name: 'Library', href: '/history', auth: true, guestOnly: false },
+    { name: 'Referrals', href: '/referrals', auth: true, guestOnly: false },
+    { name: 'Pricing', href: '/pricing', auth: false, guestOnly: false },
   ];
 
   const handleLogout = async () => {
@@ -48,7 +48,7 @@ const Header: React.FC = () => {
                 </Link>
                 <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
                   {navigation
-                    .filter((item) => !item.auth || isAuthenticated)
+                    .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
                     .map((item) => {
                       const isActive =
                         item.href === '/'
@@ -187,7 +187,7 @@ const Header: React.FC = () => {
           <Disclosure.Panel className="sm:hidden">
             <div className="space-y-1 pb-3 pt-2">
               {navigation
-                .filter((item) => !item.auth || isAuthenticated)
+                .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
                 .map((item) => {
                   const isActive =
                     item.href === '/'
