@@ -99,14 +99,19 @@ const ToolPage: React.FC = () => {
   const { data: tool, isLoading, error } = useQuery<Tool>({
     queryKey: ['tool', slug],
     queryFn: async () => {
-      // Get from the tools list
-      const toolsResponse = await apiClient.get('/tools/');
-      const toolsList = Array.isArray(toolsResponse) ? toolsResponse : (toolsResponse as any).results || [];
-      const foundTool = toolsList.find((t: any) => t.slug === slug);
-      if (foundTool) {
-        return foundTool as Tool;
+      try {
+        // Try fetching individual tool first
+        return await apiClient.get(`/tools/${slug}/`);
+      } catch {
+        // Fallback: find from tools list
+        const toolsResponse = await apiClient.get('/tools/');
+        const toolsList = Array.isArray(toolsResponse) ? toolsResponse : (toolsResponse as any).results || [];
+        const foundTool = toolsList.find((t: any) => t.slug === slug);
+        if (foundTool) {
+          return foundTool as Tool;
+        }
+        throw new Error('Tool not found');
       }
-      throw new Error('Tool not found');
     },
     enabled: !!slug,
   });

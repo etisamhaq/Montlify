@@ -55,7 +55,7 @@ const TermsPage: React.FC = () => {
         {
           subtitle: 'Subscription Plans:',
           items: [
-            'Free Plan: Limited to 100 uses per month',
+            'Free Plan: Limited to 50 uses per month',
             'Pro Plan: $5/month for unlimited access',
             'Payments are processed securely through our payment partners',
             'Subscriptions auto-renew unless cancelled',
@@ -99,7 +99,7 @@ const TermsPage: React.FC = () => {
     },
     {
       title: '12. Governing Law',
-      content: `These Terms shall be governed by and construed in accordance with the laws of the State of California, without regard to its conflict of law provisions.`
+      content: `These Terms shall be governed by and construed in accordance with the laws of Pakistan. Any disputes shall be subject to the exclusive jurisdiction of the courts in Lahore, Pakistan.`
     },
     {
       title: '13. Changes to Terms',

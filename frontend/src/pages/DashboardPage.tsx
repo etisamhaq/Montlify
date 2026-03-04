@@ -100,12 +100,12 @@ interface AnalyticsData {
 }
 
 const DashboardPage: React.FC = () => {
-  usePageTitle('Dashboard');
+  usePageTitle('Dashboard', 'View your Montlify writing activity, usage analytics, and most-used AI tools.');
   const { user } = useAuthStore();
   const [analyticsPeriod, setAnalyticsPeriod] = useState('7d');
 
   // Fetch dashboard stats
-  const { data: dashboardData, isLoading, refetch } = useQuery<DashboardData>({
+  const { data: dashboardData, isLoading, error: dashboardError, refetch } = useQuery<DashboardData>({
     queryKey: ['dashboard-stats'],
     queryFn: () => apiClient.get('/dashboard/stats/'),
     refetchInterval: 300000, // Refresh every 5 minutes
@@ -148,7 +148,7 @@ const DashboardPage: React.FC = () => {
   const statsCards = [
     {
       name: 'Monthly Usage',
-      value: `${dashboardData?.stats.monthly_usage.current || 0} / ${dashboardData?.stats.monthly_usage.limit || 100}`,
+      value: `${dashboardData?.stats.monthly_usage.current || 0} / ${dashboardData?.stats.monthly_usage.limit || 50}`,
       icon: ChartBarIcon,
       change: dashboardData?.stats.monthly_usage.change || '0%',
       changeType: dashboardData?.stats.monthly_usage.changeType || 'neutral',
@@ -169,6 +169,29 @@ const DashboardPage: React.FC = () => {
       changeType: dashboardData?.stats.time_saved.changeType || 'neutral',
     },
   ];
+
+  if (dashboardError) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+        <div className="text-center py-16">
+          <ChartBarIcon className="mx-auto h-12 w-12 text-red-400" />
+          <h3 className="mt-4 text-lg font-medium text-gray-900 dark:text-white">
+            Unable to load dashboard
+          </h3>
+          <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+            Something went wrong while fetching your dashboard data.
+          </p>
+          <button
+            onClick={() => refetch()}
+            className="mt-4 btn btn-primary inline-flex items-center"
+          >
+            <ArrowPathIcon className="h-4 w-4 mr-2" />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -422,6 +445,7 @@ const DashboardPage: React.FC = () => {
               value={analyticsPeriod}
               onChange={(e) => setAnalyticsPeriod(e.target.value)}
               className="text-sm input py-1"
+              aria-label="Select analytics period"
             >
               <option value="7d">Last 7 days</option>
               <option value="30d">Last 30 days</option>

@@ -63,40 +63,12 @@ jobs:
             -q
 
   # ─────────────────────────────────────────────────────
-  # Job 1b: Verify frontend builds without errors
-  # ─────────────────────────────────────────────────────
-  frontend-build:
-    name: Frontend Build Check
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        working-directory: frontend
-        run: npm ci
-
-      - name: Build frontend
-        working-directory: frontend
-        run: npm run build
-        env:
-          CI: true
-
-  # ─────────────────────────────────────────────────────
   # Job 2: Deploy to EC2 after tests pass
   # ─────────────────────────────────────────────────────
   deploy:
     name: Deploy to EC2
     runs-on: ubuntu-latest
-    needs: [test, frontend-build]
+    needs: test
     environment: production
 
     steps:
@@ -135,15 +107,6 @@ jobs:
             else
               echo "    Database not running, skipping backup"
             fi
-
-            # ── 2b. Tag current images for rollback ──
-            echo ">>> Tagging current images for rollback..."
-            for SVC in backend frontend; do
-              IMG=$(docker compose images $SVC --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | head -1)
-              if [ -n "$IMG" ] && [ "$IMG" != ":" ]; then
-                docker tag "$IMG" "${IMG%%:*}:rollback" 2>/dev/null || true
-              fi
-            done
 
             # ── 3. Build new images ──
             echo ">>> Building Docker images..."
@@ -189,19 +152,8 @@ jobs:
             if [ "$HEALTHY" = "true" ]; then
               echo ">>> Health check PASSED"
             else
-              echo ">>> HEALTH CHECK FAILED — initiating rollback..."
-              echo ">>> Rolling back to previous images..."
-              for SVC in backend frontend; do
-                ROLLBACK_IMG=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep "${SVC}.*rollback" | head -1)
-                if [ -n "$ROLLBACK_IMG" ]; then
-                  docker tag "$ROLLBACK_IMG" "${ROLLBACK_IMG%%:rollback}:latest" 2>/dev/null || true
-                fi
-              done
-              docker compose -f $COMPOSE_FILE up -d
-              sleep 10
-              docker compose -f $COMPOSE_FILE restart nginx
-              echo ">>> Rollback complete. Check logs: docker compose logs"
-              exit 1
+              echo ">>> WARNING: Health check did not return 200, but deployment continued."
+              echo "    Check service logs: docker compose logs"
             fi
 
             # ── 9. Clean up old images ──

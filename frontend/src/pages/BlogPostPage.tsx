@@ -9,9 +9,9 @@ export const blogPostsData = [
     id: 1,
     slug: 'transform-your-writing-with-montlify-ai-tools',
     title: "Transform Your Writing with Montlify's AI-Powered Tools",
-    excerpt: "Discover how Montlify's suite of 26+ AI tools can revolutionize your content creation workflow.",
+    excerpt: "Discover how Montlify's suite of 33+ AI tools can revolutionize your content creation workflow.",
     author: 'Montlify Team',
-    date: '2024-03-15',
+    date: '2026-02-15',
     readTime: '6 min read',
     category: 'Features',
     image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=1200',
@@ -20,9 +20,9 @@ export const blogPostsData = [
 
 In today's fast-paced digital world, content creation has become more demanding than ever. Whether you're a blogger, marketer, student, or business professional, the pressure to produce high-quality content consistently can be overwhelming. That's where Montlify comes in – your all-in-one AI-powered writing companion.
 
-## The Power of 26+ AI Tools at Your Fingertips
+## The Power of 33+ AI Tools at Your Fingertips
 
-Montlify isn't just another writing tool; it's a comprehensive platform that brings together over 26 specialized AI tools designed to cover every aspect of content creation. Here's what makes our platform stand out:
+Montlify isn't just another writing tool; it's a comprehensive platform that brings together over 33 specialized AI tools designed to cover every aspect of content creation. Here's what makes our platform stand out:
 
 ### 1. Article Writer
 Our flagship tool that helps you generate well-structured, engaging articles on any topic. Simply provide a title or topic, and watch as our AI creates compelling content that maintains your unique voice and style.
@@ -70,8 +70,8 @@ Since launching Montlify, we've seen incredible results from our users:
 
 We believe powerful AI tools should be accessible to everyone. That's why we offer:
 
-- **Free Tier**: 10 tool uses per day
-- **Pro Plan**: Unlimited access for just $5/month
+- **Free Tier**: 50 tool uses per month
+- **Pro Plan**: 2,000 uses per month for just $5/month
 - **Team Plans**: Custom pricing for businesses
 
 ## Conclusion
@@ -87,7 +87,7 @@ Ready to transform your writing? [Get started with Montlify today](/register) an
     title: 'Introducing Video Chat AI: Your Personal Research Companion',
     excerpt: "Say goodbye to hours of manual video analysis! Montlify's Video Chat AI uses advanced speech recognition.",
     author: 'Montlify Team',
-    date: '2024-03-12',
+    date: '2026-02-10',
     readTime: '5 min read',
     category: 'New Feature',
     image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=1200',
@@ -205,7 +205,7 @@ Video Chat AI represents a paradigm shift in how we interact with video content.
     title: 'Why Montlify is the All-in-One Platform for Content Creators',
     excerpt: 'Stop juggling multiple tools and subscriptions. Montlify brings everything you need under one roof.',
     author: 'Montlify Team',
-    date: '2024-03-10',
+    date: '2026-02-05',
     readTime: '7 min read',
     category: 'Platform',
     image: 'https://images.unsplash.com/photo-1552664730-d307ca884978?w=1200',
@@ -233,7 +233,7 @@ Each tool comes with:
 
 We built Montlify with one mission: **bring every content creation tool you need into a single, affordable platform.**
 
-### 26+ Tools, One Platform
+### 33+ Tools, One Platform
 
 Here's what you get with Montlify:
 
@@ -365,13 +365,13 @@ We're constantly:
 ## Pricing That Makes Sense
 
 ### Free Tier
-- 10 tool uses per day
-- Access to all tools
+- 50 tool uses per month
+- Access to all free tools
 - Basic features
 - Perfect for trying out
 
 ### Pro Plan - $5/month
-- **Unlimited** tool uses
+- **2,000** tool uses per month
 - Priority processing
 - Advanced features
 - Email support
@@ -386,7 +386,7 @@ We believe AI tools should be accessible to everyone, not just those with big bu
 Ready to simplify your content creation workflow?
 
 1. **[Sign up for free](/register)** - No credit card required
-2. **Explore the tools** - Try any of our 26+ tools
+2. **Explore the tools** - Try any of our 33+ tools
 3. **Upgrade when ready** - Go Pro for unlimited access
 
 ## Conclusion

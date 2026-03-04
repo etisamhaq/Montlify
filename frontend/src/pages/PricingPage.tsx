@@ -50,7 +50,7 @@ const plans = [
 ];
 
 const PricingPage: React.FC = () => {
-  usePageTitle('Pricing');
+  usePageTitle('Pricing', 'Simple, transparent pricing for Montlify. Free tier with 50 uses/month or Pro at $5/month for 2,000 uses across all 33+ AI tools.');
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);

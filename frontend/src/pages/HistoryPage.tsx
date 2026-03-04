@@ -135,24 +135,13 @@ const HistoryPage: React.FC = () => {
     }
 
     try {
-      const response = await fetch(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:8000/api'}/tools/export/`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('access_token')}`,
-          },
-          body: JSON.stringify({
-            format,
-            title: `${record.tool_name} — ${new Date(record.created_at).toLocaleDateString()}`,
-            content,
-            sections,
-          }),
-        }
-      );
-      if (!response.ok) throw new Error('Export failed');
-      const blob = await response.blob();
+      const response = await apiClient.post('/tools/export/', {
+        format,
+        title: `${record.tool_name} — ${new Date(record.created_at).toLocaleDateString()}`,
+        content,
+        sections,
+      }, { responseType: 'blob' });
+      const blob = response instanceof Blob ? response : new Blob([JSON.stringify(response)]);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -242,6 +231,7 @@ const HistoryPage: React.FC = () => {
             placeholder="Search your content..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search content history"
           />
           {searchQuery && (
             <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -254,6 +244,7 @@ const HistoryPage: React.FC = () => {
             className="input"
             value={selectedTool}
             onChange={(e) => setSelectedTool(e.target.value)}
+            aria-label="Filter by tool"
           >
             <option value="all">All Tools</option>
             {toolNames.map((name) => (

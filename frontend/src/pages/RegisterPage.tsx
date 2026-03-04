@@ -269,6 +269,7 @@ const RegisterPage: React.FC = () => {
               autoComplete="username"
               className="input mt-1"
               {...register('username', {
+                required: 'Username is required',
                 minLength: {
                   value: 3,
                   message: 'Username must be at least 3 characters',
@@ -380,8 +381,8 @@ const RegisterPage: React.FC = () => {
         </button>
 
         <div className="text-center text-sm text-gray-600 dark:text-gray-400">
-          By signing up, you'll get access to 100 free uses per month.
-          Upgrade to Pro for unlimited access.
+          By signing up, you'll get access to 50 free uses per month.
+          Upgrade to Pro for more.
         </div>
       </form>
     </div>

@@ -5,9 +5,10 @@ import { toast } from 'react-hot-toast';
 import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { blogPostsData } from './BlogPostPage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { apiClient } from '../services/api';
 
 const BlogPage: React.FC = () => {
-  usePageTitle('Blog');
+  usePageTitle('Blog', 'Insights, tips, and stories from the world of AI-powered content creation at Montlify.');
   const blogPosts = blogPostsData;
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -24,12 +25,16 @@ const BlogPage: React.FC = () => {
     if (!newsletterEmail.trim()) return;
     setIsSubscribing(true);
     try {
-      // Simulate subscription - replace with real API when available
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await apiClient.post('/newsletter/subscribe/', { email: newsletterEmail });
       toast.success('Thanks for subscribing! You\'ll receive our latest updates.');
       setNewsletterEmail('');
-    } catch {
-      toast.error('Failed to subscribe. Please try again.');
+    } catch (error: any) {
+      if (error.response?.status === 409) {
+        toast.success('You\'re already subscribed!');
+        setNewsletterEmail('');
+      } else {
+        toast.error('Failed to subscribe. Please try again.');
+      }
     } finally {
       setIsSubscribing(false);
     }

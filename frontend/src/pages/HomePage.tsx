@@ -30,7 +30,7 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 };
 
 const HomePage: React.FC = () => {
-  usePageTitle();
+  usePageTitle(undefined, 'Montlify — Your AI-powered creative assistant. 33+ tools for writing, education, and productivity. All for just $5/month.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';

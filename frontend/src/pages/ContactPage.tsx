@@ -14,7 +14,7 @@ interface ContactFormData {
 }
 
 const ContactPage: React.FC = () => {
-  usePageTitle('Contact');
+  usePageTitle('Contact', 'Get in touch with the Montlify team. We\'d love to hear from you — send us a message and we\'ll respond within 24 hours.');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { register, handleSubmit, reset, formState: { errors } } = useForm<ContactFormData>();
 
@@ -69,7 +69,7 @@ const ContactPage: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.2 }}
-            className="mb-12 grid grid-cols-1 gap-6 sm:grid-cols-3"
+            className="mb-12 grid grid-cols-1 gap-6 sm:grid-cols-2"
           >
             {contactInfo.map((item, index) => (
               <motion.div

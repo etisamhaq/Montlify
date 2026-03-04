@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import ToolCard from '../components/ToolCard';
-import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
+import { MagnifyingGlassIcon, FunnelIcon } from '@heroicons/react/24/outline';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -36,9 +36,10 @@ const categories = [
 ];
 
 const ToolsPage: React.FC = () => {
-  usePageTitle('Tools');
+  usePageTitle('AI Writing Tools', 'Browse 33+ AI-powered writing, education, and productivity tools. Filter by category, search, or choose free and pro tools.');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [accessFilter, setAccessFilter] = useState<'all' | 'free' | 'pro'>('all');
 
   const { data: toolsData, isLoading, error } = useQuery<ToolsResponse>({
     queryKey: ['tools', selectedCategory],
@@ -50,10 +51,19 @@ const ToolsPage: React.FC = () => {
 
   const tools = Array.isArray(toolsData) ? toolsData : (toolsData?.results || []);
 
-  const filteredTools = tools?.filter(tool =>
-    tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    tool.description.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTools = tools?.filter(tool => {
+    const matchesSearch =
+      tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      tool.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesAccess =
+      accessFilter === 'all' ||
+      (accessFilter === 'free' && !tool.is_premium) ||
+      (accessFilter === 'pro' && tool.is_premium);
+    return matchesSearch && matchesAccess;
+  });
+
+  const freeCount = tools?.filter(t => !t.is_premium).length || 0;
+  const proCount = tools?.filter(t => t.is_premium).length || 0;
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
@@ -69,7 +79,7 @@ const ToolsPage: React.FC = () => {
       </div>
 
       {/* Search and Filter */}
-      <div className="mb-8">
+      <div className="mb-6">
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search */}
           <div className="flex-1">
@@ -83,6 +93,7 @@ const ToolsPage: React.FC = () => {
                 className="input pl-10"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search tools"
               />
             </div>
           </div>
@@ -93,6 +104,7 @@ const ToolsPage: React.FC = () => {
               className="input"
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
+              aria-label="Filter by category"
             >
               {categories.map((category) => (
                 <option key={category.value} value={category.value}>
@@ -102,6 +114,41 @@ const ToolsPage: React.FC = () => {
             </select>
           </div>
         </div>
+      </div>
+
+      {/* Access Filter Buttons (Free / Pro) */}
+      <div className="mb-8 flex flex-wrap items-center gap-2">
+        <FunnelIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+        <button
+          onClick={() => setAccessFilter('all')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            accessFilter === 'all'
+              ? 'bg-primary-600 text-white shadow-sm'
+              : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+          }`}
+        >
+          All Tools ({tools?.length || 0})
+        </button>
+        <button
+          onClick={() => setAccessFilter('free')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+            accessFilter === 'free'
+              ? 'bg-green-600 text-white shadow-sm'
+              : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+          }`}
+        >
+          🆓 Free ({freeCount})
+        </button>
+        <button
+          onClick={() => setAccessFilter('pro')}
+          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+            accessFilter === 'pro'
+              ? 'bg-yellow-600 text-white shadow-sm'
+              : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+          }`}
+        >
+          ⭐ Pro ({proCount})
+        </button>
       </div>
 
       {/* Tools Grid */}

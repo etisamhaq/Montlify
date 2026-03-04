@@ -45,12 +45,12 @@ const AuthLayout: React.FC = () => {
               </p>
               <div className="mt-8 flex justify-center space-x-8">
                 <div className="text-center">
-                  <div className="text-3xl font-bold">100+</div>
-                  <div className="text-sm opacity-75">Tools</div>
+                  <div className="text-3xl font-bold">33+</div>
+                  <div className="text-sm opacity-75">AI Tools</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-3xl font-bold">99%</div>
-                  <div className="text-sm opacity-75">Satisfaction</div>
+                  <div className="text-3xl font-bold">20+</div>
+                  <div className="text-sm opacity-75">Languages</div>
                 </div>
               </div>
             </div>

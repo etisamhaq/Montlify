@@ -22,7 +22,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
-  usePageTitle('Features');
+  usePageTitle('Features', 'Discover Montlify\'s 33+ AI-powered tools for writing, education, research, SEO, and productivity. Lightning fast, private, and affordable.');
   const { isAuthenticated } = useAuthStore();
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
   const mainFeatures = [

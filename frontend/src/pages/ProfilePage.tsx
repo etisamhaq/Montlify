@@ -341,13 +341,13 @@ const SubscriptionTab: React.FC = () => {
           <div className="mb-4">
             <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 mb-1">
               <span>{usage?.current_usage || 0} used</span>
-              <span>{usage?.monthly_limit || 100} limit</span>
+              <span>{usage?.monthly_limit || 50} limit</span>
             </div>
             <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
               <div
                 className="bg-primary-600 h-2.5 rounded-full"
                 style={{
-                  width: `${Math.min((usage?.current_usage || 0) / (usage?.monthly_limit || 100) * 100, 100)}%`
+                  width: `${Math.min((usage?.current_usage || 0) / (usage?.monthly_limit || 50) * 100, 100)}%`
                 }}
               ></div>
             </div>
