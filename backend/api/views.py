@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.utils import timezone
 from django.db.models import Count, Sum, Q, F, Avg
+from django.db.models.functions import TruncDate, ExtractHour
 from django.core.mail import send_mail
 from django.conf import settings as django_settings
 from datetime import datetime, timedelta
@@ -86,19 +87,26 @@ class DashboardStatsView(APIView):
                     'usageCount': tool['usage_count'],
                 })
 
-            # Get usage trend for last 7 days
+            # Get usage trend for last 7 days (single aggregated query)
+            seven_days_ago = today - timedelta(days=6)
+            trend_qs = ToolUsage.objects.filter(
+                user=user,
+                created_at__date__gte=seven_days_ago.date()
+            ).annotate(
+                day=TruncDate('created_at')
+            ).values('day').annotate(
+                count=Count('id')
+            ).order_by('day')
+
+            # Build a complete 7-day list (fill gaps with 0)
+            trend_map = {item['day']: item['count'] for item in trend_qs}
             usage_trend = []
             for i in range(7):
-                date = today - timedelta(days=i)
-                count = ToolUsage.objects.filter(
-                    user=user,
-                    created_at__date=date.date()
-                ).count()
+                date = (seven_days_ago + timedelta(days=i)).date()
                 usage_trend.append({
                     'date': date.strftime('%Y-%m-%d'),
-                    'count': count
+                    'count': trend_map.get(date, 0)
                 })
-            usage_trend.reverse()
 
             # Get tool usage by category
             tool_categories = ToolUsage.objects.filter(user=user).values(
@@ -209,17 +217,24 @@ class ToolUsageAnalyticsView(APIView):
         else:
             start_date = end_date - timedelta(days=7)
 
-        # Get usage by date
+        # Get usage by date (single aggregated query)
+        date_qs = ToolUsage.objects.filter(
+            user=user,
+            created_at__gte=start_date
+        ).annotate(
+            day=TruncDate('created_at')
+        ).values('day').annotate(
+            count=Count('id')
+        ).order_by('day')
+
+        # Build a complete day list filling gaps with 0
+        date_map = {item['day']: item['count'] for item in date_qs}
         usage_by_date = []
         current_date = start_date.date()
         while current_date <= end_date.date():
-            count = ToolUsage.objects.filter(
-                user=user,
-                created_at__date=current_date
-            ).count()
             usage_by_date.append({
                 'date': current_date.strftime('%Y-%m-%d'),
-                'count': count,
+                'count': date_map.get(current_date, 0),
             })
             current_date += timedelta(days=1)
 
@@ -234,18 +249,21 @@ class ToolUsageAnalyticsView(APIView):
             avg_processing_time=Avg('processing_time')
         ).order_by('-count')[:10]
 
-        # Get usage by time of day
-        usage_by_hour = []
-        for hour in range(24):
-            count = ToolUsage.objects.filter(
-                user=user,
-                created_at__gte=start_date,
-                created_at__hour=hour
-            ).count()
-            usage_by_hour.append({
-                'hour': hour,
-                'count': count,
-            })
+        # Get usage by time of day (single aggregated query)
+        hour_qs = ToolUsage.objects.filter(
+            user=user,
+            created_at__gte=start_date
+        ).annotate(
+            hr=ExtractHour('created_at')
+        ).values('hr').annotate(
+            count=Count('id')
+        ).order_by('hr')
+
+        hour_map = {item['hr']: item['count'] for item in hour_qs}
+        usage_by_hour = [
+            {'hour': h, 'count': hour_map.get(h, 0)}
+            for h in range(24)
+        ]
 
         # Calculate success rate
         total_usage = ToolUsage.objects.filter(

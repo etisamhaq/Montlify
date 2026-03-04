@@ -351,7 +351,7 @@ class PolarWebhookView(APIView):
 
             # Update usage quota
             usage_quota, _ = UsageQuota.objects.get_or_create(user=user)
-            usage_quota.monthly_limit = 10000  # Pro limit
+            usage_quota.monthly_limit = settings.USAGE_LIMIT_PRO  # 2000
             usage_quota.save()
 
             logger.info(f"Subscription created for user {user.email}")
@@ -377,10 +377,31 @@ class PolarWebhookView(APIView):
             if subscription.status == 'active':
                 user.subscription_tier = 'pro'
                 user.subscription_end_date = sub.current_period_end
+                user.save(update_fields=['subscription_tier', 'subscription_end_date'])
             else:
-                user.subscription_tier = 'free'
-                user.subscription_end_date = None
-            user.save()
+                # Only downgrade to free if the paid period has actually ended.
+                # If cancel_at_period_end is set and the period hasn't ended yet,
+                # keep Pro access until the period expires.
+                period_ended = (
+                    sub.current_period_end
+                    and sub.current_period_end <= timezone.now()
+                )
+                if period_ended:
+                    user.subscription_tier = 'free'
+                    user.subscription_end_date = None
+                    user.save(update_fields=['subscription_tier', 'subscription_end_date'])
+
+                    # Reset usage quota to free tier limit
+                    try:
+                        usage_quota = user.usage_quota
+                        usage_quota.monthly_limit = settings.USAGE_LIMIT_FREE
+                        usage_quota.save(update_fields=['monthly_limit'])
+                    except UsageQuota.DoesNotExist:
+                        pass
+                else:
+                    # Period still active — keep Pro but mark the end date
+                    user.subscription_end_date = sub.current_period_end
+                    user.save(update_fields=['subscription_end_date'])
 
             logger.info(f"Subscription updated for user {user.email}")
 
@@ -409,7 +430,7 @@ class PolarWebhookView(APIView):
                 # Reset usage quota to free tier
                 try:
                     usage_quota = user.usage_quota
-                    usage_quota.monthly_limit = 100
+                    usage_quota.monthly_limit = settings.USAGE_LIMIT_FREE
                     usage_quota.save()
                 except UsageQuota.DoesNotExist:
                     pass

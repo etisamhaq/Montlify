@@ -1,4 +1,4 @@
-# Backend Dockerfile - Optimized for Render
+# Backend Dockerfile - Production (EC2 / Docker Compose)
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -6,12 +6,23 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install only essential packages
+# Install system dependencies (must match Dockerfile.dev for feature parity)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     postgresql-client \
     libpq-dev \
     curl \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-ara \
+    tesseract-ocr-urd \
+    ffmpeg \
+    libgl1 \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender-dev \
+    libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
@@ -22,14 +33,17 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copy project
 COPY . .
 
-# Create directories
-RUN mkdir -p staticfiles mediafiles
+# Create directories and set ownership
+RUN mkdir -p staticfiles mediafiles logs \
+    && addgroup --system app \
+    && adduser --system --ingroup app app \
+    && chown -R app:app /app
 
 # Try to collect static files (ignore errors if settings not ready)
 RUN python manage.py collectstatic --noinput || true
 
-# Run migrations and start gunicorn
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000"]
+# Run as non-root user
+USER app
 
-# Run gunicorn
+# Start gunicorn
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--threads", "2", "--timeout", "120", "core.wsgi:application"]

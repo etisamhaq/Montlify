@@ -7,7 +7,7 @@ services:
     environment:
       - POSTGRES_DB=${DATABASE_NAME:-aiwriting}
       - POSTGRES_USER=${DATABASE_USER:-aiwriting}
-      - POSTGRES_PASSWORD=${DATABASE_PASSWORD:-admin123}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
     ports:
       - "127.0.0.1:5432:5432"   # Only accessible from localhost (secure)
     healthcheck:
@@ -20,11 +20,11 @@ services:
   # Redis Cache
   redis:
     image: redis:7-alpine
-    command: sh -c 'redis-server --requirepass "${REDIS_PASSWORD:-admin123}"'
+    command: sh -c 'redis-server --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD:-admin123} ping | grep PONG"]
+      test: ["CMD-SHELL", "redis-cli -a ${REDIS_PASSWORD} ping | grep PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,11 +36,10 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     volumes:
-      - ./backend:/app
       - static_volume:/app/staticfiles
       - media_volume:/app/mediafiles
-    ports:
-      - "8000:8000"
+    expose:
+      - "8000"
     env_file:
       - ./backend/.env
     environment:
@@ -49,14 +48,14 @@ services:
       - DB_PORT=5432
       - DB_NAME=${DATABASE_NAME:-aiwriting}
       - DB_USER=${DATABASE_USER:-aiwriting}
-      - DB_PASSWORD=${DATABASE_PASSWORD:-admin123}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - DB_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@redis:6379/0
       - ALLOWED_HOSTS=montlify.com,www.montlify.com,13.48.92.184,localhost,127.0.0.1
-      - CORS_ALLOW_ALL_ORIGINS=True
+      - CORS_ALLOWED_ORIGINS=https://montlify.com,https://www.montlify.com
       - DEBUG=False
       - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
     depends_on:
@@ -77,8 +76,6 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    volumes:
-      - ./backend:/app
     env_file:
       - ./backend/.env
     environment:
@@ -87,12 +84,12 @@ services:
       - DB_PORT=5432
       - DB_NAME=${DATABASE_NAME:-aiwriting}
       - DB_USER=${DATABASE_USER:-aiwriting}
-      - DB_PASSWORD=${DATABASE_PASSWORD:-admin123}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - DB_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@redis:6379/0
     depends_on:
       - backend
       - redis
@@ -104,8 +101,6 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    volumes:
-      - ./backend:/app
     env_file:
       - ./backend/.env
     environment:
@@ -114,12 +109,12 @@ services:
       - DB_PORT=5432
       - DB_NAME=${DATABASE_NAME:-aiwriting}
       - DB_USER=${DATABASE_USER:-aiwriting}
-      - DB_PASSWORD=${DATABASE_PASSWORD:-admin123}
-      - REDIS_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - DB_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
       - REDIS_HOST=redis
       - REDIS_PORT=6379
-      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
-      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
+      - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD}@redis:6379/0
     depends_on:
       - backend
       - redis

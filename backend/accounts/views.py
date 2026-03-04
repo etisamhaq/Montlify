@@ -24,6 +24,7 @@ from .serializers import (
 from .models import PasswordResetToken, EmailVerificationToken
 from payments.models import UsageQuota
 from rewards.services import RewardService
+from .tasks import send_welcome_email, send_verification_email as send_verification_email_task, send_password_reset_email as send_password_reset_email_task
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -74,9 +75,26 @@ class RegisterView(generics.CreateAPIView):
         token = EmailVerificationToken.objects.create(user=user)
         self._send_verification_email(user, token)
 
+        # Queue welcome email via Celery
+        try:
+            send_welcome_email.delay(user.id)
+        except Exception as e:
+            logger.error(f"Failed to queue welcome email: {e}")
+
         return user
 
     def _send_verification_email(self, user, token):
+        """Queue verification email via Celery for async delivery."""
+        try:
+            send_verification_email_task.delay(user.id, str(token.token))
+            logger.info(f"Queued verification email for {user.email}")
+        except Exception as e:
+            logger.error(f"Failed to queue verification email for {user.email}: {e}")
+            # Fallback: send synchronously if Celery is down
+            self._send_verification_email_sync(user, token)
+
+    def _send_verification_email_sync(self, user, token):
+        """Synchronous fallback for verification email."""
         frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
         verify_url = f"{frontend_url}/verify-email?token={token.token}"
 
@@ -95,7 +113,7 @@ class RegisterView(generics.CreateAPIView):
                 html_message=message,
                 fail_silently=False,
             )
-            logger.info(f"Verification email sent to {user.email}")
+            logger.info(f"Verification email sent (sync) to {user.email}")
         except Exception as e:
             logger.error(f"Failed to send verification email to {user.email}: {e}")
 
@@ -237,6 +255,17 @@ class PasswordResetRequestView(generics.GenericAPIView):
         })
 
     def _send_reset_email(self, user, token):
+        """Queue password reset email via Celery for async delivery."""
+        try:
+            send_password_reset_email_task.delay(user.id, str(token.token))
+            logger.info(f"Queued password reset email for {user.email}")
+        except Exception as e:
+            logger.error(f"Failed to queue reset email for {user.email}: {e}")
+            # Fallback: send synchronously if Celery is down
+            self._send_reset_email_sync(user, token)
+
+    def _send_reset_email_sync(self, user, token):
+        """Synchronous fallback for password reset email."""
         frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
         reset_url = f"{frontend_url}/reset-password?token={token.token}"
 
@@ -255,7 +284,7 @@ class PasswordResetRequestView(generics.GenericAPIView):
                 html_message=message,
                 fail_silently=False,
             )
-            logger.info(f"Password reset email sent to {user.email}")
+            logger.info(f"Password reset email sent (sync) to {user.email}")
         except Exception as e:
             logger.error(f"Failed to send password reset email to {user.email}: {e}")
 
