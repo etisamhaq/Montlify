@@ -43,8 +43,21 @@ export const useAuthStore = create<AuthStore>((set) => ({
       }
       return response;
     } catch (error: any) {
+      let errorMessage = 'Login failed';
+      if (error.response?.status === 429) {
+        const detail = error.response?.data?.detail || '';
+        const match = detail.match(/(\d+)\s*second/);
+        if (match) {
+          const mins = Math.ceil(parseInt(match[1], 10) / 60);
+          errorMessage = `Too many attempts. Please try again in ${mins} minute${mins > 1 ? 's' : ''}.`;
+        } else {
+          errorMessage = 'Too many attempts. Please wait a moment and try again.';
+        }
+      } else {
+        errorMessage = error.response?.data?.message || error.response?.data?.non_field_errors?.[0] || 'Login failed';
+      }
       set({
-        error: error.response?.data?.message || error.response?.data?.non_field_errors?.[0] || 'Login failed',
+        error: errorMessage,
         isLoading: false,
       });
       throw error;
@@ -68,8 +81,21 @@ export const useAuthStore = create<AuthStore>((set) => ({
       }
       return response;
     } catch (error: any) {
+      let errorMessage = 'Google sign-in failed. Please try again.';
+      if (error.response?.status === 429) {
+        const detail = error.response?.data?.detail || '';
+        const match = detail.match(/(\d+)\s*second/);
+        if (match) {
+          const mins = Math.ceil(parseInt(match[1], 10) / 60);
+          errorMessage = `Too many attempts. Please try again in ${mins} minute${mins > 1 ? 's' : ''}.`;
+        } else {
+          errorMessage = 'Too many attempts. Please wait a moment and try again.';
+        }
+      } else if (error.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      }
       set({
-        error: error.response?.data?.error || 'Google sign-in failed. Please try again.',
+        error: errorMessage,
         isLoading: false,
       });
       throw error;
@@ -95,7 +121,16 @@ export const useAuthStore = create<AuthStore>((set) => ({
       // Handle different error formats
       let errorMessage = 'Registration failed';
 
-      if (error.response?.data) {
+      if (error.response?.status === 429) {
+        const detail = error.response?.data?.detail || '';
+        const match = detail.match(/(\d+)\s*second/);
+        if (match) {
+          const mins = Math.ceil(parseInt(match[1], 10) / 60);
+          errorMessage = `Too many attempts. Please try again in ${mins} minute${mins > 1 ? 's' : ''}.`;
+        } else {
+          errorMessage = 'Too many attempts. Please wait a moment and try again.';
+        }
+      } else if (error.response?.data) {
         const data = error.response.data;
 
         // Check if it's a field-specific error

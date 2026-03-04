@@ -187,6 +187,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '200/hour',  # Increased from 100
         'user': '2000/hour',  # Increased from 1000
+        'public_tools': '5/day',  # Anonymous tool usage limit
     }
 }
 

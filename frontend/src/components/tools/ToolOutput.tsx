@@ -10,6 +10,7 @@ import {
   ArrowPathIcon,
   DocumentTextIcon,
   ChevronDownIcon,
+  ShareIcon,
 } from '@heroicons/react/24/outline';
 import { apiClient } from '../../services/api';
 
@@ -51,9 +52,35 @@ const ToolOutput: React.FC<ToolOutputProps> = ({
   const [copied, setCopied] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const [isSharing, setIsSharing] = useState(false);
 
   const wordCount = content ? content.trim().split(/\s+/).filter(Boolean).length : 0;
   const charCount = content ? content.length : 0;
+
+  const shareResult = async () => {
+    if (shareUrl) {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success('Share link copied!');
+      return;
+    }
+    setIsSharing(true);
+    try {
+      const data = await apiClient.post<{ share_url: string; share_id: string }>('/tools/share/', {
+        title: title || 'Montlify Result',
+        tool_name: title || 'AI Tool',
+        content,
+      });
+      const url = `${window.location.origin}/shared/${data.share_id}`;
+      setShareUrl(url);
+      await navigator.clipboard.writeText(url);
+      toast.success('Share link copied to clipboard!');
+    } catch {
+      toast.error('Failed to create share link');
+    } finally {
+      setIsSharing(false);
+    }
+  };
 
   const copyToClipboard = async () => {
     try {
@@ -158,6 +185,17 @@ const ToolOutput: React.FC<ToolOutputProps> = ({
               <ClipboardDocumentIcon className="h-4 w-4" />
             )}
             {copied ? 'Copied!' : 'Copy'}
+          </button>
+
+          {/* Share */}
+          <button
+            onClick={shareResult}
+            disabled={isSharing}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+            title="Share result via public link"
+          >
+            <ShareIcon className={`h-4 w-4 ${isSharing ? 'animate-spin' : ''}`} />
+            {shareUrl ? 'Link Copied' : 'Share'}
           </button>
 
           {/* Download */}

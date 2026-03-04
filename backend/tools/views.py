@@ -3,6 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
+from rest_framework.throttling import AnonRateThrottle
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db.models import Q
@@ -2897,3 +2898,150 @@ class DocumentExportView(APIView):
         )
         response['Content-Disposition'] = f'attachment; filename="{title.replace(" ", "_")}.docx"'
         return response
+
+
+# ── Public (anonymous) tool endpoints ─────────────────────────────
+
+class PublicToolThrottle(AnonRateThrottle):
+    """Limit anonymous users to 5 tool uses per day."""
+    rate = '5/day'
+    scope = 'public_tools'
+
+
+class PublicToolView(APIView):
+    """Base view for public (no-login) AI tool endpoints."""
+    permission_classes = [permissions.AllowAny]
+    throttle_classes = [PublicToolThrottle]
+    tool_slug = None
+
+    def get_tool(self):
+        return get_object_or_404(Tool, slug=self.tool_slug, is_active=True)
+
+
+class PublicParaphraseView(PublicToolView):
+    """Public paraphrase — limited to 5 per day for anonymous users."""
+    tool_slug = 'paraphrase'
+
+    def post(self, request):
+        serializer = ParaphraseSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ai_service = AIService()
+        start_time = time.time()
+        try:
+            result = ai_service.paraphrase(
+                text=serializer.validated_data['text'],
+                mode=serializer.validated_data['mode'],
+            )
+            processing_time = time.time() - start_time
+            return Response({
+                'result': result,
+                'processing_time': processing_time,
+            })
+        except Exception as e:
+            return Response(
+                {'error': 'Failed to paraphrase text. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class PublicGrammarCheckView(PublicToolView):
+    """Public grammar check — limited to 5 per day for anonymous users."""
+    tool_slug = 'grammar-check'
+
+    def post(self, request):
+        serializer = GrammarCheckSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ai_service = AIService()
+        start_time = time.time()
+        try:
+            result = ai_service.check_grammar(
+                text=serializer.validated_data['text'],
+            )
+            processing_time = time.time() - start_time
+            return Response({
+                'result': result,
+                'processing_time': processing_time,
+            })
+        except Exception as e:
+            return Response(
+                {'error': 'Failed to check grammar. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class PublicSummarizerView(PublicToolView):
+    """Public summarizer — limited to 5 per day for anonymous users."""
+    tool_slug = 'summarizer'
+
+    def post(self, request):
+        serializer = SummarizerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ai_service = AIService()
+        start_time = time.time()
+        try:
+            result = ai_service.summarize(
+                text=serializer.validated_data['text'],
+                length=serializer.validated_data['length'],
+            )
+            processing_time = time.time() - start_time
+            return Response({
+                'result': result,
+                'processing_time': processing_time,
+            })
+        except Exception as e:
+            return Response(
+                {'error': 'Failed to summarize text. Please try again.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+# ── Shareable results ─────────────────────────────────────────────
+
+class ShareResultView(APIView):
+    """Create a shareable public link for a tool result."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .models import SharedResult
+        content = request.data.get('content', '')
+        title = request.data.get('title', 'Montlify Result')
+        tool_name = request.data.get('tool_name', '')
+
+        if not content:
+            return Response({'error': 'Content is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        shared = SharedResult.objects.create(
+            user=request.user,
+            title=title,
+            tool_name=tool_name,
+            content=content,
+        )
+        share_url = f"{getattr(settings, 'FRONTEND_URL', 'https://montlify.com')}/shared/{shared.share_id}"
+        return Response({
+            'share_id': str(shared.share_id),
+            'share_url': share_url,
+        }, status=status.HTTP_201_CREATED)
+
+
+class SharedResultDetailView(APIView):
+    """Retrieve a shared result by its public share_id."""
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, share_id):
+        from .models import SharedResult
+        shared = get_object_or_404(SharedResult, share_id=share_id)
+        shared.view_count += 1
+        shared.save(update_fields=['view_count'])
+
+        return Response({
+            'share_id': str(shared.share_id),
+            'title': shared.title,
+            'tool_name': shared.tool_name,
+            'content': shared.content,
+            'created_at': shared.created_at,
+            'author': shared.user.get_short_name(),
+            'view_count': shared.view_count,
+        })

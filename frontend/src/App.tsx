@@ -31,6 +31,8 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import WorkflowsPage from './pages/WorkflowsPage';
+import TryToolsPage from './pages/TryToolsPage';
+import SharedResultPage from './pages/SharedResultPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -115,6 +117,8 @@ function App() {
               <Route path="/workflows" element={<WorkflowsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/terms" element={<TermsPage />} />
+              <Route path="/try-tools" element={<TryToolsPage />} />
+              <Route path="/shared/:shareId" element={<SharedResultPage />} />
             </Route>
 
             {/* Auth routes */}

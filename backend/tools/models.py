@@ -303,3 +303,27 @@ class SavedItinerary(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.user.email}"
+
+
+class SharedResult(models.Model):
+    """Publicly shareable tool results via a unique URL."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    share_id = models.UUIDField(default=uuid.uuid4, unique=True, db_index=True, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='shared_results')
+
+    title = models.CharField(max_length=500, default='Montlify Result')
+    tool_name = models.CharField(max_length=200, blank=True)
+    content = models.TextField()
+    view_count = models.IntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'shared_results'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['share_id']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} — shared by {self.user.email}"

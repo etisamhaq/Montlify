@@ -66,7 +66,17 @@ class ApiClient {
           }
         }
 
-        if (error.response?.status === 403) {
+        if (error.response?.status === 429) {
+          const detail = (error.response?.data as any)?.detail || '';
+          const match = detail.match(/(\d+)\s*second/);
+          if (match) {
+            const secs = parseInt(match[1], 10);
+            const mins = Math.ceil(secs / 60);
+            toast.error(`Too many requests. Please try again in ${mins > 1 ? mins + ' minutes' : secs + ' seconds'}.`);
+          } else {
+            toast.error('Too many requests. Please wait a moment and try again.');
+          }
+        } else if (error.response?.status === 403) {
           const detail = (error.response?.data as any)?.detail || '';
           if (detail.includes('usage limit') || detail.includes('monthly limit')) {
             toast.error('Monthly usage limit reached. Upgrade to Pro for more.');

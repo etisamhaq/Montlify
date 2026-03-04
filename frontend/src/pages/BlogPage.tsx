@@ -14,7 +14,7 @@ const BlogPage: React.FC = () => {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [isSubscribing, setIsSubscribing] = useState(false);
 
-  const categories = ['All', 'Features', 'New Feature', 'Platform'];
+  const categories = ['All', 'Features', 'New Feature', 'Platform', 'Guide', 'SEO'];
 
   const filteredPosts = selectedCategory === 'All'
     ? blogPosts

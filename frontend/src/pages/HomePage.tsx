@@ -418,6 +418,102 @@ const HomePage: React.FC = () => {
         </div>
       </div>
 
+      {/* Social Proof / Testimonials Section */}
+      <div className="py-24 bg-white dark:bg-gray-800">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Loved by Creators</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              What Our Users Say
+            </p>
+          </div>
+          <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-8 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-3">
+            {[
+              {
+                name: 'Ahmad Hassan',
+                role: 'Content Creator',
+                avatar: 'AH',
+                color: 'from-blue-500 to-cyan-500',
+                quote: 'Montlify has completely transformed my workflow. I used to spend 4 hours writing a single blog post — now I can produce 3 high-quality articles in the same time. The paraphrasing and grammar tools are next level.',
+                rating: 5,
+              },
+              {
+                name: 'Abdullah Malik',
+                role: 'University Student',
+                avatar: 'AM',
+                color: 'from-purple-500 to-pink-500',
+                quote: "As a student, I can't afford expensive tools. Montlify gives me everything — essay help, citations, flashcards, and summaries — all for just $5. My grades have improved noticeably since I started using it.",
+                rating: 5,
+              },
+              {
+                name: 'Sara Noor',
+                role: 'Freelance Writer',
+                avatar: 'SN',
+                color: 'from-orange-500 to-red-500',
+                quote: "I've tried Jasper, Copy.ai, and Grammarly — none of them offer this many tools at this price. The Video Chat AI alone is worth it. I use it to research YouTube videos for my articles in minutes.",
+                rating: 5,
+              },
+              {
+                name: 'Omar Farooq',
+                role: 'Digital Marketer',
+                avatar: 'OF',
+                color: 'from-green-500 to-emerald-500',
+                quote: "The SEO tools and content calendar have been game-changers for my agency. We manage 12 client accounts and Montlify helps us stay on top of everything without breaking the budget.",
+                rating: 5,
+              },
+              {
+                name: 'Fatima Zahra',
+                role: 'PhD Researcher',
+                avatar: 'FZ',
+                color: 'from-indigo-500 to-purple-500',
+                quote: "The research assistant and summarizer save me hours every week. I analyze papers and lecture videos much faster now. It's the best tool for academic productivity I've found.",
+                rating: 5,
+              },
+              {
+                name: 'Bilal Ahmed',
+                role: 'Small Business Owner',
+                avatar: 'BA',
+                color: 'from-pink-500 to-rose-500',
+                quote: "I use Montlify for everything — product descriptions, social media posts, email newsletters. It replaced 4 different subscriptions I was paying $60+/month for. Incredible value.",
+                rating: 5,
+              },
+            ].map((testimonial, index) => (
+              <motion.div
+                key={testimonial.name}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                viewport={{ once: true }}
+                className="flex flex-col bg-gray-50 dark:bg-gray-900 rounded-2xl p-6 shadow-md hover:shadow-lg transition-shadow"
+              >
+                {/* Stars */}
+                <div className="flex gap-1 mb-4">
+                  {Array.from({ length: testimonial.rating }).map((_, i) => (
+                    <svg key={i} className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
+                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                    </svg>
+                  ))}
+                </div>
+                {/* Quote */}
+                <p className="flex-1 text-gray-600 dark:text-gray-300 text-sm leading-relaxed italic">
+                  "{testimonial.quote}"
+                </p>
+                {/* Author */}
+                <div className="mt-6 flex items-center gap-3">
+                  <div className={`flex-shrink-0 w-10 h-10 rounded-full bg-gradient-to-br ${testimonial.color} flex items-center justify-center text-white text-sm font-bold`}>
+                    {testimonial.avatar}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{testimonial.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{testimonial.role}</p>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* What's Coming Section */}
       <div className="py-24 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">

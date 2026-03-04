@@ -82,6 +82,15 @@ urlpatterns = [
     # Include router URLs (must come before slug catch-all)
     path('', include(router.urls)),
 
+    # Public (no-login) tool endpoints
+    path('public/paraphrase/', views.PublicParaphraseView.as_view(), name='public_paraphrase'),
+    path('public/grammar-check/', views.PublicGrammarCheckView.as_view(), name='public_grammar_check'),
+    path('public/summarizer/', views.PublicSummarizerView.as_view(), name='public_summarizer'),
+
+    # Shareable results
+    path('share/', views.ShareResultView.as_view(), name='share_result'),
+    path('shared/<uuid:share_id>/', views.SharedResultDetailView.as_view(), name='shared_result_detail'),
+
     # Tool detail (must come after all specific endpoints and router URLs)
     path('<slug:slug>/', views.ToolDetailView.as_view(), name='tool_detail'),
 ]

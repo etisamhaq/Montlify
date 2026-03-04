@@ -15,6 +15,7 @@ const Header: React.FC = () => {
   const navigation = [
     { name: 'Home', href: '/', auth: false },
     { name: 'Features', href: '/features', auth: false },
+    { name: 'Try Free', href: '/try-tools', auth: false },
     { name: 'Workflows', href: '/workflows', auth: false },
     { name: 'Tools', href: '/tools', auth: true },
     { name: 'Dashboard', href: '/dashboard', auth: true },
