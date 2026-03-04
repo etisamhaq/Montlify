@@ -363,10 +363,17 @@ const SubscriptionTab: React.FC = () => {
           <div className="space-y-4">
             <button
               className="btn btn-outline w-full"
-              onClick={() => {
-                toast.success('Redirecting to payment portal...');
-                // Polar handles payment method updates via their portal
-                window.open('https://polar.sh/settings', '_blank');
+              onClick={async () => {
+                try {
+                  const response = await apiClient.get('/payments/customer-portal/') as any;
+                  if (response?.url) {
+                    window.open(response.url, '_blank');
+                  } else {
+                    toast('To update your payment method, please contact us at montlify.tech@gmail.com', { icon: 'ℹ️' });
+                  }
+                } catch {
+                  toast('To update your payment method, please contact us at montlify.tech@gmail.com', { icon: 'ℹ️' });
+                }
               }}
             >
               Update Payment Method
@@ -506,15 +513,20 @@ interface SecurityFormData {
 }
 
 const SecurityTab: React.FC = () => {
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<SecurityFormData>();
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<SecurityFormData>();
   const newPassword = watch('new_password');
 
   const onSubmit = async (data: any) => {
     try {
       await authService.changePassword(data);
       toast.success('Password changed successfully');
-    } catch (error) {
-      toast.error('Failed to change password');
+      reset();
+    } catch (error: any) {
+      const message = error?.response?.data?.detail
+        || error?.response?.data?.old_password?.[0]
+        || error?.response?.data?.new_password?.[0]
+        || 'Failed to change password. Please check your current password and try again.';
+      toast.error(message);
     }
   };
 

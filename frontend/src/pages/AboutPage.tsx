@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { SparklesIcon, LightBulbIcon, UserGroupIcon, RocketLaunchIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -169,18 +170,18 @@ const AboutPage: React.FC = () => {
             Ready to Transform Your Content Creation?
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-gray-600 dark:text-gray-300">
-            Join thousands of writers who are already using Montlify to create amazing content.
+            Join our growing community of creators who use Montlify to produce amazing content.
           </p>
           <div className="mt-10 flex items-center justify-center gap-x-6">
-            <a
-              href="/register"
+            <Link
+              to="/register"
               className="rounded-md bg-primary-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600"
             >
               Get started for free
-            </a>
-            <a href="/features" className="text-sm font-semibold leading-6 text-gray-900 dark:text-white">
+            </Link>
+            <Link to="/features" className="text-sm font-semibold leading-6 text-gray-900 dark:text-white">
               Learn more <span aria-hidden="true">→</span>
-            </a>
+            </Link>
           </div>
         </div>
       </motion.div>

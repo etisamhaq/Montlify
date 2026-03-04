@@ -63,7 +63,7 @@ const ToolsPage: React.FC = () => {
           AI-Powered Writing Tools
         </h1>
         <p className="mt-4 text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-          Access 25+ AI-powered tools to enhance your writing, improve grammar,
+          Access 33+ AI-powered tools to enhance your writing, improve grammar,
           and create compelling content with the power of AI.
         </p>
       </div>

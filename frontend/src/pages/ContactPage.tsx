@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
-import { EnvelopeIcon, PhoneIcon, MapPinIcon } from '@heroicons/react/24/outline';
+import { EnvelopeIcon, MapPinIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { apiClient } from '../services/api';
 
@@ -37,12 +37,6 @@ const ContactPage: React.FC = () => {
       title: 'Email',
       details: 'montlify.tech@gmail.com',
       link: 'mailto:montlify.tech@gmail.com'
-    },
-    {
-      icon: PhoneIcon,
-      title: 'Phone',
-      details: '+92 300 1234567',
-      link: 'tel:+923001234567'
     },
     {
       icon: MapPinIcon,
@@ -219,10 +213,10 @@ const ContactPage: React.FC = () => {
               </div>
               <div>
                 <dt className="text-base font-semibold text-gray-900 dark:text-white">
-                  Do you offer phone support?
+                  Do you offer live support?
                 </dt>
                 <dd className="mt-2 text-base text-gray-600 dark:text-gray-300">
-                  Yes, phone support is available for Pro subscribers during business hours (9 AM - 5 PM PST).
+                  Yes, email support is available for all users. Pro subscribers get priority support with responses within a few hours during business days.
                 </dd>
               </div>
               <div>

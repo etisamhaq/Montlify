@@ -91,7 +91,7 @@ const Header: React.FC = () => {
                 {isAuthenticated ? (
                   <Menu as="div" className="relative ml-3">
                     <div>
-                      <Menu.Button className="flex rounded-full bg-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                      <Menu.Button className="flex rounded-full bg-white dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
                         <span className="sr-only">Open user menu</span>
                         {user?.avatar ? (
                           <img
@@ -257,6 +257,12 @@ const Header: React.FC = () => {
                       className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
                     >
                       Your Profile
+                    </Link>
+                    <Link
+                      to="/referrals"
+                      className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                    >
+                      🎁 Refer a Friend
                     </Link>
                     <button
                       onClick={handleLogout}

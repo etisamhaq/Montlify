@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -45,6 +45,14 @@ import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
+
+// Hide ChatBot on auth pages where it's irrelevant
+const ConditionalChatBot: React.FC = () => {
+  const location = useLocation();
+  const authPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
+  if (authPaths.some(path => location.pathname.startsWith(path))) return null;
+  return <ChatBot />;
+};
 
 function App() {
   const { fetchUser, user } = useAuthStore();
@@ -135,7 +143,7 @@ function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
-          <ChatBot />
+          <ConditionalChatBot />
           </div>
           </ErrorBoundary>
           </AppWithAnalytics>

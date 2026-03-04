@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { toast } from 'react-hot-toast';
 import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { blogPostsData } from './BlogPostPage';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -8,8 +9,31 @@ import { usePageTitle } from '../hooks/usePageTitle';
 const BlogPage: React.FC = () => {
   usePageTitle('Blog');
   const blogPosts = blogPostsData;
+  const [selectedCategory, setSelectedCategory] = useState('All');
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [isSubscribing, setIsSubscribing] = useState(false);
 
   const categories = ['All', 'Features', 'New Feature', 'Platform'];
+
+  const filteredPosts = selectedCategory === 'All'
+    ? blogPosts
+    : blogPosts.filter(post => post.category === selectedCategory);
+
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    setIsSubscribing(true);
+    try {
+      // Simulate subscription - replace with real API when available
+      await new Promise(resolve => setTimeout(resolve, 800));
+      toast.success('Thanks for subscribing! You\'ll receive our latest updates.');
+      setNewsletterEmail('');
+    } catch {
+      toast.error('Failed to subscribe. Please try again.');
+    } finally {
+      setIsSubscribing(false);
+    }
+  };
 
   return (
     <div className="bg-white dark:bg-gray-900">
@@ -39,8 +63,9 @@ const BlogPage: React.FC = () => {
           {categories.map((category) => (
             <button
               key={category}
+              onClick={() => setSelectedCategory(category)}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                category === 'All'
+                selectedCategory === category
                   ? 'bg-primary-600 text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
               }`}
@@ -51,8 +76,19 @@ const BlogPage: React.FC = () => {
         </motion.div>
 
         {/* Blog Grid */}
+        {filteredPosts.length === 0 ? (
+          <div className="mx-auto mt-16 text-center py-12">
+            <p className="text-gray-500 dark:text-gray-400 text-lg">No posts found in this category.</p>
+            <button
+              onClick={() => setSelectedCategory('All')}
+              className="mt-4 text-primary-600 hover:text-primary-500 font-medium"
+            >
+              View all posts
+            </button>
+          </div>
+        ) : (
         <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-x-8 gap-y-12 lg:mx-0 lg:max-w-none lg:grid-cols-3">
-          {blogPosts.map((post, index) => (
+          {filteredPosts.map((post, index) => (
             <motion.article
               key={post.id}
               initial={{ opacity: 0, y: 20 }}
@@ -101,6 +137,7 @@ const BlogPage: React.FC = () => {
             </motion.article>
           ))}
         </div>
+        )}
 
         {/* Newsletter Section */}
         <motion.div
@@ -117,7 +154,7 @@ const BlogPage: React.FC = () => {
               <p className="mx-auto mt-4 max-w-xl text-lg leading-8 text-primary-100">
                 Get the latest AI writing tips and Montlify updates delivered to your inbox.
               </p>
-              <form className="mx-auto mt-10 flex max-w-md gap-x-4">
+              <form onSubmit={handleNewsletterSubmit} className="mx-auto mt-10 flex max-w-md gap-x-4">
                 <label htmlFor="email-address" className="sr-only">
                   Email address
                 </label>
@@ -127,14 +164,17 @@ const BlogPage: React.FC = () => {
                   type="email"
                   autoComplete="email"
                   required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
                   className="min-w-0 flex-auto rounded-md border-0 bg-white/10 px-3.5 py-2 text-white shadow-sm ring-1 ring-inset ring-white/10 placeholder:text-white/75 focus:ring-2 focus:ring-inset focus:ring-white sm:text-sm sm:leading-6"
                   placeholder="Enter your email"
                 />
                 <button
                   type="submit"
-                  className="flex-none rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-primary-600 shadow-sm hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  disabled={isSubscribing}
+                  className="flex-none rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-primary-600 shadow-sm hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50"
                 >
-                  Subscribe
+                  {isSubscribing ? 'Subscribing...' : 'Subscribe'}
                 </button>
               </form>
             </div>

@@ -27,7 +27,7 @@ const FeaturesPage: React.FC = () => {
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
   const mainFeatures = [
     {
-      name: '30+ AI Tools',
+      name: '33+ AI Tools',
       description: 'Access a comprehensive suite of AI-powered writing tools for every content need.',
       icon: SparklesIcon,
     },
@@ -230,7 +230,7 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              30+ Specialized Tools
+              33+ Specialized Tools
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               Every tool you need for any writing task, all in one platform

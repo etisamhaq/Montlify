@@ -142,13 +142,13 @@ const HomePage: React.FC = () => {
     },
     {
       name: 'Affordable Pricing',
-      description: 'All 30+ tools for just $5/month with unlimited usage',
+      description: 'All 33+ tools for just $5/month with generous usage limits',
       icon: CurrencyDollarIcon,
     },
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '30+', icon: BeakerIcon },
+    { label: 'AI Tools Available', value: '33+', icon: BeakerIcon },
     { label: 'Time Saved Daily', value: '2+ hrs', icon: ClockIcon },
     { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
@@ -156,11 +156,11 @@ const HomePage: React.FC = () => {
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform offering 30+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
+      answer: 'Montlify is an all-in-one AI platform offering 33+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Just $5/month for unlimited access to all 30+ tools. No hidden fees, no usage limits. Cancel anytime.'
+      answer: 'Just $5/month for access to all 33+ tools with up to 2,000 uses per month. No hidden fees. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
@@ -207,7 +207,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                30+ AI Tools in One Platform
+                33+ AI Tools in One Platform
               </span>
             </motion.div>
 
@@ -254,7 +254,7 @@ const HomePage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <CheckIcon className="w-5 h-5 text-green-500" />
-                <span>Unlimited Usage</span>
+                <span>Up to 2,000 Uses/Month</span>
               </div>
             </div>
           </motion.div>
@@ -267,7 +267,7 @@ const HomePage: React.FC = () => {
           <div className="text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Comprehensive Toolkit</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              30+ Tools Organized for You
+              33+ AI Tools Organized for You
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               Everything you need for content creation, education, and productivity
