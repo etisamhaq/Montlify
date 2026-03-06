@@ -24,10 +24,6 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
-    @property
-    def post_count(self):
-        return self.posts.filter(is_deleted=False).count()
-
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.name)

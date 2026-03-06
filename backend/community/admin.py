@@ -4,10 +4,14 @@ from .models import Category, Post, Reply, PostLike, ReplyLike, Bookmark
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'slug', 'order', 'is_active', 'post_count')
+    list_display = ('name', 'slug', 'order', 'is_active', 'get_post_count')
     list_filter = ('is_active',)
     prepopulated_fields = {'slug': ('name',)}
     ordering = ('order',)
+
+    @admin.display(description='Posts')
+    def get_post_count(self, obj):
+        return obj.posts.filter(is_deleted=False).count()
 
 
 @admin.register(Post)
