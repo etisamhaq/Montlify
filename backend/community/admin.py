@@ -1,0 +1,50 @@
+from django.contrib import admin
+from .models import Category, Post, Reply, PostLike, ReplyLike, Bookmark
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'order', 'is_active', 'post_count')
+    list_filter = ('is_active',)
+    prepopulated_fields = {'slug': ('name',)}
+    ordering = ('order',)
+
+
+@admin.register(Post)
+class PostAdmin(admin.ModelAdmin):
+    list_display = ('title', 'author', 'category', 'is_pinned', 'is_locked',
+                    'views_count', 'likes_count', 'replies_count', 'created_at')
+    list_filter = ('category', 'is_pinned', 'is_locked', 'is_deleted', 'created_at')
+    search_fields = ('title', 'content', 'author__email')
+    prepopulated_fields = {'slug': ('title',)}
+    raw_id_fields = ('author',)
+    readonly_fields = ('views_count', 'likes_count', 'replies_count')
+    list_editable = ('is_pinned', 'is_locked')
+    date_hierarchy = 'created_at'
+
+
+@admin.register(Reply)
+class ReplyAdmin(admin.ModelAdmin):
+    list_display = ('__str__', 'post', 'author', 'is_solution', 'is_deleted',
+                    'likes_count', 'created_at')
+    list_filter = ('is_solution', 'is_deleted', 'created_at')
+    search_fields = ('content', 'author__email', 'post__title')
+    raw_id_fields = ('author', 'post', 'parent')
+
+
+@admin.register(PostLike)
+class PostLikeAdmin(admin.ModelAdmin):
+    list_display = ('user', 'post', 'created_at')
+    raw_id_fields = ('user', 'post')
+
+
+@admin.register(ReplyLike)
+class ReplyLikeAdmin(admin.ModelAdmin):
+    list_display = ('user', 'reply', 'created_at')
+    raw_id_fields = ('user', 'reply')
+
+
+@admin.register(Bookmark)
+class BookmarkAdmin(admin.ModelAdmin):
+    list_display = ('user', 'post', 'created_at')
+    raw_id_fields = ('user', 'post')

@@ -16,6 +16,7 @@ export interface User {
   email_notifications: boolean;
   dark_mode: boolean;
   is_pro: boolean;
+  is_staff?: boolean;
   referral_code?: string;
   referral_count?: number;
 }

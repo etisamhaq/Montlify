@@ -33,6 +33,11 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import WorkflowsPage from './pages/WorkflowsPage';
 import TryToolsPage from './pages/TryToolsPage';
 import SharedResultPage from './pages/SharedResultPage';
+import CommunityPage from './pages/community/CommunityPage';
+import PostDetailPage from './pages/community/PostDetailPage';
+import NewPostPage from './pages/community/NewPostPage';
+import EditPostPage from './pages/community/EditPostPage';
+import MyPostsPage from './pages/community/MyPostsPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -119,6 +124,8 @@ function App() {
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/try-tools" element={<TryToolsPage />} />
               <Route path="/shared/:shareId" element={<SharedResultPage />} />
+              <Route path="/community" element={<CommunityPage />} />
+              <Route path="/community/post/:slug" element={<PostDetailPage />} />
             </Route>
 
             {/* Auth routes */}
@@ -139,6 +146,9 @@ function App() {
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/referrals" element={<ReferralPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/community/new" element={<NewPostPage />} />
+                <Route path="/community/edit/:slug" element={<EditPostPage />} />
+                <Route path="/community/my-posts" element={<MyPostsPage />} />
               </Route>
             </Route>
 

@@ -21,6 +21,7 @@ const Header: React.FC = () => {
     { name: 'Dashboard', href: '/dashboard', auth: true, guestOnly: false },
     { name: 'Library', href: '/history', auth: true, guestOnly: false },
     { name: 'Referrals', href: '/referrals', auth: true, guestOnly: false },
+    { name: 'Community', href: '/community', auth: false, guestOnly: false },
     { name: 'Pricing', href: '/pricing', auth: false, guestOnly: false },
   ];
 
