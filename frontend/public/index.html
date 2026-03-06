@@ -4,27 +4,66 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#6366f1" />
     <meta
       name="description"
-      content="Montlify - Access 100+ AI tools in a single platform for just $5/month with unlimited usage. Writing, education, research, and productivity tools all in one place."
+      content="Montlify — 33+ AI-powered tools for writing, research, education, and productivity. Paraphrase, grammar check, summarize, generate essays, and more. All for just $5/month."
     />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
-    <!--
-      manifest.json provides metadata used when your web app is installed on a
-      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
-    -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
-    <!--
-      Notice the use of %PUBLIC_URL% in the tags above.
-      It will be replaced with the URL of the `public` folder during the build.
-      Only files inside the `public` folder can be referenced from the HTML.
 
-      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
-      work correctly both with client-side routing and a non-root public URL.
-      Learn how to configure a non-root public URL by running `npm run build`.
-    -->
-    <title>Montlify - 100+ AI Tools in One Platform</title>
+    <!-- SEO Meta Tags -->
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <link rel="canonical" href="https://montlify.com" />
+    <meta name="author" content="Montlify" />
+    <meta name="keywords" content="AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, citation generator, research assistant, AI productivity tools, content writing AI" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://montlify.com/" />
+    <meta property="og:title" content="Montlify — 33+ AI-Powered Writing & Research Tools" />
+    <meta property="og:description" content="Access 33+ AI tools in a single platform — paraphrase, grammar check, summarize, write essays, generate citations, and more. Free tier available." />
+    <meta property="og:image" content="https://montlify.com/og-image.png" />
+    <meta property="og:site_name" content="Montlify" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Montlify — 33+ AI-Powered Writing & Research Tools" />
+    <meta name="twitter:description" content="Access 33+ AI tools in a single platform — paraphrase, grammar check, summarize, write essays, generate citations, and more." />
+    <meta name="twitter:image" content="https://montlify.com/og-image.png" />
+
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+
+    <title>Montlify — 33+ AI-Powered Writing & Research Tools</title>
+
+    <!-- JSON-LD Organization Schema (default) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "Montlify",
+      "url": "https://montlify.com",
+      "logo": "https://montlify.com/logo512.png",
+      "description": "AI-powered platform with 33+ tools for writing, research, education, and productivity.",
+      "sameAs": []
+    }
+    </script>
+
+    <!-- JSON-LD WebSite Schema for Sitelinks Search Box -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Montlify",
+      "url": "https://montlify.com",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://montlify.com/tools?search={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
+
     <script>
       // Apply dark mode immediately to prevent flash of light mode
       (function() {
@@ -40,17 +79,11 @@
     </script>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <noscript>
+      <h1>Montlify — AI-Powered Writing & Research Tools</h1>
+      <p>Montlify offers 33+ AI tools for writing, research, education, and productivity. Visit our tools: paraphrase, grammar check, summarizer, essay writer, citation generator, and more.</p>
+      <p>You need to enable JavaScript to use this application.</p>
+    </noscript>
     <div id="root"></div>
-    <!--
-      This HTML file is a template.
-      If you open it directly in the browser, you will see an empty page.
-
-      You can add webfonts, meta tags, or analytics to this file.
-      The build step will place the bundled scripts into the <body> tag.
-
-      To begin the development, run `npm start` or `yarn start`.
-      To create a production bundle, use `npm run build` or `yarn build`.
-    -->
   </body>
 </html>

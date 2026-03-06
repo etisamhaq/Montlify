@@ -11,6 +11,22 @@ class ToolAdmin(admin.ModelAdmin):
     prepopulated_fields = {'slug': ('name',)}
     readonly_fields = ('id', 'usage_count', 'created_at', 'updated_at')
     ordering = ('category', 'name')
+    fieldsets = (
+        (None, {
+            'fields': ('id', 'name', 'slug', 'description', 'category', 'icon')
+        }),
+        ('Status', {
+            'fields': ('is_active', 'is_premium', 'is_implemented', 'external_url')
+        }),
+        ('SEO', {
+            'fields': ('meta_title', 'meta_description', 'keywords', 'long_description'),
+            'classes': ('collapse',),
+            'description': 'SEO fields for tool landing pages. Run `manage.py populate_tool_seo` to auto-fill.',
+        }),
+        ('Config & Stats', {
+            'fields': ('config', 'usage_count', 'created_at', 'updated_at')
+        }),
+    )
 
 
 @admin.register(ToolUsage)

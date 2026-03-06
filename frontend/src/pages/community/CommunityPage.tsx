@@ -11,6 +11,7 @@ import {
   getLeaderboard,
   togglePostLike,
   toggleBookmark,
+  Category,
 } from '../../services/community';
 import PostCard from '../../components/community/PostCard';
 import CategoryCard from '../../components/community/CategoryCard';
@@ -40,11 +41,16 @@ const CommunityPage: React.FC = () => {
   // Reset page when filters change
   useEffect(() => { setPage(1); }, [categorySlug, tagFilter, sort, searchQuery]);
 
-  const { data: categories } = useQuery({
+  const { data: categoriesRaw } = useQuery({
     queryKey: ['community-categories'],
     queryFn: getCategories,
     staleTime: 60000,
   });
+
+  // Normalize: backend may return a plain array or paginated {results: [...]}
+  const categories: Category[] = Array.isArray(categoriesRaw)
+    ? categoriesRaw
+    : (categoriesRaw as any)?.results ?? [];
 
   const { data: postsData, isLoading: postsLoading } = useQuery({
     queryKey: ['community-posts', categorySlug, tagFilter, sort, searchQuery, page],
@@ -93,7 +99,7 @@ const CommunityPage: React.FC = () => {
 
   const handleSearchSubmit = () => setSearchQuery(search);
 
-  const activeCategory = categories?.find((c) => c.slug === categorySlug);
+  const activeCategory = categories.find((c: any) => c.slug === categorySlug);
 
   const showCategories = !categorySlug && !tagFilter;
 
@@ -182,7 +188,7 @@ const CommunityPage: React.FC = () => {
           {/* Main content */}
           <div className="lg:col-span-3 space-y-6">
             {/* Categories grid (shown only on main page) */}
-            {showCategories && categories && (
+            {showCategories && categories.length > 0 && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15 }}>
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                   Browse Categories
@@ -305,7 +311,7 @@ const CommunityPage: React.FC = () => {
             )}
 
             {/* Leaderboard */}
-            {leaderboard && leaderboard.length > 0 && (
+            {Array.isArray(leaderboard) && leaderboard.length > 0 && (
               <Leaderboard entries={leaderboard} />
             )}
 

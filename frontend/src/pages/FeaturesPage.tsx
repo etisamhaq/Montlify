@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 import { useAuthStore } from '../store/authStore';
 import {
   SparklesIcon,
@@ -168,6 +169,12 @@ const FeaturesPage: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-gray-900">
+      <SEOHead
+        title="Features"
+        description="Discover Montlify's 33+ AI-powered tools for writing, education, research, SEO, and productivity. Lightning fast, private, and affordable."
+        canonical="/features"
+        keywords="AI writing features, Montlify features, AI tool capabilities, writing assistant features"
+      />
       {/* Hero Section */}
       <div className="relative isolate px-6 pt-14 lg:px-8">
         <div className="mx-auto max-w-2xl py-16 sm:py-24">

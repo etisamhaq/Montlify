@@ -6,6 +6,7 @@ import ToolCard from '../components/ToolCard';
 import { MagnifyingGlassIcon, FunnelIcon } from '@heroicons/react/24/outline';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead, { toolListJsonLd } from '../components/SEOHead';
 
 interface Tool {
   id: string;
@@ -67,6 +68,13 @@ const ToolsPage: React.FC = () => {
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+      <SEOHead
+        title="AI Writing Tools"
+        description="Browse 33+ AI-powered writing, education, and productivity tools. Filter by category, search, or choose free and pro tools."
+        canonical="/tools"
+        keywords="AI writing tools, free AI tools, paraphrase tool, grammar checker, essay writer, text summarizer, citation generator"
+        jsonLd={tools ? toolListJsonLd(tools) : undefined}
+      />
       {/* Header */}
       <div className="text-center mb-8">
         <h1 className="text-4xl font-bold text-gray-900 dark:text-white">

@@ -27,6 +27,12 @@ class Tool(models.Model):
     is_implemented = models.BooleanField(default=True, help_text="Whether the tool has been implemented")
     external_url = models.URLField(max_length=500, blank=True, null=True, help_text="External URL for third-party tools")
 
+    # SEO fields
+    meta_title = models.CharField(max_length=70, blank=True, default='', help_text="SEO title (max 70 chars). Leave blank to auto-generate.")
+    meta_description = models.TextField(max_length=160, blank=True, default='', help_text="SEO meta description (max 160 chars)")
+    keywords = models.CharField(max_length=500, blank=True, default='', help_text="Comma-separated SEO keywords")
+    long_description = models.TextField(blank=True, default='', help_text="Extended description for SEO landing pages (supports markdown)")
+
     # Configuration
     config = models.JSONField(default=dict, blank=True)
 

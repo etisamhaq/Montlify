@@ -7,6 +7,7 @@ import LoadingScreen from '../components/LoadingScreen';
 import { ArrowLeftIcon, LockClosedIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead, { toolJsonLd, breadcrumbJsonLd } from '../components/SEOHead';
 
 // Tool-specific components
 import ParaphraseTool from '../components/tools/ParaphraseTool';
@@ -53,6 +54,10 @@ interface Tool {
   is_implemented: boolean;
   usage_count: number;
   user_has_access: boolean;
+  meta_title?: string;
+  meta_description?: string;
+  keywords?: string;
+  long_description?: string;
 }
 
 const toolComponents: { [key: string]: React.ComponentType<any> } = {
@@ -116,7 +121,7 @@ const ToolPage: React.FC = () => {
     enabled: !!slug,
   });
 
-  usePageTitle(tool?.name || 'Tool');
+  usePageTitle(tool?.name || 'Tool', tool?.meta_description || tool?.description);
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -241,6 +246,21 @@ const ToolPage: React.FC = () => {
       transition={{ duration: 0.5 }}
       className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8"
     >
+      <SEOHead
+        title={tool.meta_title || tool.name}
+        description={tool.meta_description || tool.description}
+        canonical={`/tools/${tool.slug}`}
+        keywords={tool.keywords}
+        noIndex
+        jsonLd={[
+          toolJsonLd(tool),
+          breadcrumbJsonLd([
+            { name: 'Home', url: '/' },
+            { name: 'Tools', url: '/tools' },
+            { name: tool.name, url: `/tools/${tool.slug}` },
+          ]),
+        ]}
+      />
       <Link
         to="/tools"
         className="inline-flex items-center text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mb-6"

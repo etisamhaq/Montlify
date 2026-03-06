@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/authStore';
 import { apiClient } from '../services/api';
 import { toast } from 'react-hot-toast';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 
 const plans = [
   {
@@ -87,6 +88,12 @@ const PricingPage: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-gray-900">
+      <SEOHead
+        title="Pricing"
+        description="Simple, transparent pricing for Montlify. Free tier with 50 uses/month or Pro at $5/month for 2,000 uses across all 33+ AI tools."
+        canonical="/pricing"
+        keywords="Montlify pricing, AI tools pricing, cheap AI tools, AI writing subscription, $5 AI tools"
+      />
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16 sm:py-24">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

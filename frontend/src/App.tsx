@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-route
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { GoogleOAuthProvider } from '@react-oauth/google';
+import { HelmetProvider } from 'react-helmet-async';
 import { useAuthStore } from './store/authStore';
 import { analytics, usePageTracking } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -33,6 +34,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 import WorkflowsPage from './pages/WorkflowsPage';
 import TryToolsPage from './pages/TryToolsPage';
 import SharedResultPage from './pages/SharedResultPage';
+import ToolLandingPage from './pages/ToolLandingPage';
 import CommunityPage from './pages/community/CommunityPage';
 import PostDetailPage from './pages/community/PostDetailPage';
 import NewPostPage from './pages/community/NewPostPage';
@@ -81,6 +83,7 @@ function App() {
   }
 
   return (
+    <HelmetProvider>
     <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -126,6 +129,9 @@ function App() {
               <Route path="/shared/:shareId" element={<SharedResultPage />} />
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/community/post/:slug" element={<PostDetailPage />} />
+
+              {/* SEO: Public tool landing pages — crawlable by Google */}
+              <Route path="/tool/:slug" element={<ToolLandingPage />} />
             </Route>
 
             {/* Auth routes */}
@@ -137,7 +143,7 @@ function App() {
               <Route path="/verify-email" element={<VerifyEmailPage />} />
             </Route>
 
-            {/* Protected routes */}
+            {/* Protected routes (authenticated tool interface) */}
             <Route element={<PrivateRoute />}>
               <Route element={<MainLayout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
@@ -165,6 +171,7 @@ function App() {
       </ThemeProvider>
     </QueryClientProvider>
     </GoogleOAuthProvider>
+    </HelmetProvider>
   );
 }
 

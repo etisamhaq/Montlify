@@ -5,6 +5,7 @@ import { toast } from 'react-hot-toast';
 import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { blogPostsData } from './BlogPostPage';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 import { apiClient } from '../services/api';
 
 const BlogPage: React.FC = () => {
@@ -42,6 +43,12 @@ const BlogPage: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-gray-900">
+      <SEOHead
+        title="Blog"
+        description="Insights, tips, and stories from the world of AI-powered content creation at Montlify."
+        canonical="/blog"
+        ogType="website"
+      />
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16 sm:py-24">
         {/* Header */}
         <motion.div

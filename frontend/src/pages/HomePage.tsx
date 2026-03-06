@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 import { useAuthStore } from '../store/authStore';
 import {
   CheckIcon,
@@ -182,6 +183,27 @@ const HomePage: React.FC = () => {
 
   return (
     <div className="relative">
+      <SEOHead
+        description="Montlify — Your AI-powered creative assistant. 33+ tools for writing, education, and productivity. All for just $5/month."
+        canonical="/"
+        keywords="AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, citation generator, research assistant, productivity tools"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'Montlify',
+          url: 'https://montlify.com',
+          applicationCategory: 'UtilitiesApplication',
+          operatingSystem: 'Web',
+          description: '33+ AI-powered tools for writing, research, education, and productivity.',
+          offers: {
+            '@type': 'AggregateOffer',
+            lowPrice: '0',
+            highPrice: '5.00',
+            priceCurrency: 'USD',
+            offerCount: '33',
+          },
+        }}
+      />
       {/* Hero Section with Animated Background */}
       <div className="relative overflow-hidden bg-gradient-to-br from-primary-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-purple-900">
         {/* Animated background elements */}

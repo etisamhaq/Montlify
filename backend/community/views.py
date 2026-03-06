@@ -29,6 +29,7 @@ class CategoryListView(generics.ListAPIView):
     """List all active categories with post counts."""
     permission_classes = [permissions.AllowAny]
     serializer_class = CategorySerializer
+    pagination_class = None  # Categories are a small fixed list; no pagination needed
 
     def get_queryset(self):
         return Category.objects.filter(is_active=True).annotate(

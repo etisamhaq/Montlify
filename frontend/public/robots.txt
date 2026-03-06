@@ -1,3 +1,10 @@
-# https://www.robotstxt.org/robotstxt.html
+# Montlify - AI Writing & Research Tools Platform
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /settings/
+
+# Sitemap
+Sitemap: https://montlify.com/sitemap.xml

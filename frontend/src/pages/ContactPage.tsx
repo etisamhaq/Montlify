@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { EnvelopeIcon, MapPinIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 import { apiClient } from '../services/api';
 
 interface ContactFormData {
@@ -48,6 +49,11 @@ const ContactPage: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-gray-900">
+      <SEOHead
+        title="Contact"
+        description="Get in touch with the Montlify team. We'd love to hear from you — send us a message and we'll respond within 24 hours."
+        canonical="/contact"
+      />
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16 sm:py-24">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

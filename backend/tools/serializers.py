@@ -11,9 +11,10 @@ class ToolSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'slug', 'description', 'category',
             'icon', 'is_active', 'is_premium', 'is_implemented', 'usage_count',
-            'external_url', 'user_has_access'
+            'external_url', 'user_has_access',
+            'meta_title', 'meta_description', 'keywords', 'long_description',
         ]
-        read_only_fields = ['id', 'usage_count']
+        read_only_fields = ['id', 'usage_count', 'meta_title', 'meta_description', 'keywords', 'long_description']
 
     def get_user_has_access(self, obj):
         """Check if the current user has access to this tool."""

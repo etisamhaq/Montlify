@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { SparklesIcon, LightBulbIcon, UserGroupIcon, RocketLaunchIcon } from '@heroicons/react/24/outline';
 import { usePageTitle } from '../hooks/usePageTitle';
+import SEOHead from '../components/SEOHead';
 
 const AboutPage: React.FC = () => {
   usePageTitle('About');
@@ -40,6 +41,11 @@ const AboutPage: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-gray-900">
+      <SEOHead
+        title="About Montlify"
+        description="Learn about Montlify — the AI-powered platform with 33+ tools for writing, research, education, and productivity. Our mission, team, and values."
+        canonical="/about"
+      />
       {/* Hero Section */}
       <div className="relative isolate px-6 pt-14 lg:px-8">
         <div className="mx-auto max-w-2xl py-16 sm:py-24 lg:py-32">

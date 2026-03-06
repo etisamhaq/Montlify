@@ -1,6 +1,7 @@
 {
   "short_name": "Montlify",
-  "name": "Montlify - 100+ AI Tools Platform",
+  "name": "Montlify — 33+ AI Writing & Research Tools",
+  "description": "AI-powered platform with 33+ tools for writing, research, education, and productivity.",
   "icons": [
     {
       "src": "favicon.ico",
@@ -18,8 +19,9 @@
       "sizes": "512x512"
     }
   ],
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
-  "theme_color": "#000000",
-  "background_color": "#ffffff"
+  "theme_color": "#6366f1",
+  "background_color": "#ffffff",
+  "categories": ["productivity", "education", "utilities"]
 }
