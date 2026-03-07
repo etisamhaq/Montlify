@@ -7,6 +7,7 @@ import { useAuthStore } from '../store/authStore';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead, { breadcrumbJsonLd } from '../components/SEOHead';
 import { PERSONAS, personaColors, getPersonaById } from '../config/personas';
+import { getToolIcon } from '../utils/toolIcons';
 import LoadingScreen from '../components/LoadingScreen';
 import {
   ArrowRightIcon,
@@ -241,8 +242,8 @@ const ForPersonaPage: React.FC = () => {
                     className={`block p-6 rounded-2xl border ${colors.border} bg-white dark:bg-gray-900 hover:shadow-lg transition-all duration-200 transform hover:-translate-y-0.5 h-full`}
                   >
                     <div className="flex items-start gap-4">
-                      <div className={`flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center text-2xl ${colors.bg}`}>
-                        {tool.icon || '🤖'}
+                      <div className={`flex-shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${colors.bg}`}>
+                        {React.createElement(getToolIcon(tool.icon), { className: `w-6 h-6 ${colors.text}` })}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1">
@@ -291,7 +292,9 @@ const ForPersonaPage: React.FC = () => {
                     to={`/tool/${tool.slug}`}
                     className="flex items-center gap-3 p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700 hover:shadow-md transition-all hover:-translate-y-0.5"
                   >
-                    <span className="text-xl">{tool.icon || '🤖'}</span>
+                    <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-700 flex items-center justify-center">
+                      {React.createElement(getToolIcon(tool.icon), { className: 'w-4 h-4 text-gray-600 dark:text-gray-400' })}
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{tool.name}</p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{tool.description}</p>

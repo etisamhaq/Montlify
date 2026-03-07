@@ -1,31 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  PencilSquareIcon,
-  DocumentTextIcon,
-  AcademicCapIcon,
-  SparklesIcon,
-  LanguageIcon,
-  ChartBarIcon,
-  CheckBadgeIcon,
-  MagnifyingGlassIcon,
   LockClosedIcon,
-  VideoCameraIcon,
-  CalendarIcon,
-  BookOpenIcon,
-  DocumentIcon,
-  RectangleStackIcon,
-  CubeIcon,
-  ListBulletIcon,
-  ShieldCheckIcon,
-  ClipboardDocumentListIcon,
-  KeyIcon,
-  HashtagIcon,
-  DocumentDuplicateIcon,
-  CheckCircleIcon,
-  FaceSmileIcon
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
+import { getToolIcon } from '../utils/toolIcons';
 
 interface Tool {
   id: string;
@@ -45,40 +24,9 @@ interface ToolCardProps {
   tool: Tool;
 }
 
-const iconMap: { [key: string]: React.ComponentType<any> } = {
-  'pencil-square': PencilSquareIcon,
-  'document-text': DocumentTextIcon,
-  'academic-cap': AcademicCapIcon,
-  'sparkles': SparklesIcon,
-  'language': LanguageIcon,
-  'chart-bar': ChartBarIcon,
-  'check-badge': CheckBadgeIcon,
-  'magnifying-glass': MagnifyingGlassIcon,
-  'video-camera': VideoCameraIcon,
-  'calendar': CalendarIcon,
-  // Map icon names from backend (CamelCase)
-  'BookOpenIcon': BookOpenIcon,
-  'DocumentIcon': DocumentIcon,
-  'RectangleStackIcon': RectangleStackIcon,
-  'CubeIcon': CubeIcon,
-  'ListBulletIcon': ListBulletIcon,
-  'ShieldCheckIcon': ShieldCheckIcon,
-  'ClipboardDocumentListIcon': ClipboardDocumentListIcon,
-  'KeyIcon': KeyIcon,
-  'HashtagIcon': HashtagIcon,
-  'DocumentDuplicateIcon': DocumentDuplicateIcon,
-  'CheckCircleIcon': CheckCircleIcon,
-  'FaceSmileIcon': FaceSmileIcon,
-  'DocumentTextIcon': DocumentTextIcon,
-  'AcademicCapIcon': AcademicCapIcon,
-  'SparklesIcon': SparklesIcon,
-  'LanguageIcon': LanguageIcon,
-  'MagnifyingGlassIcon': MagnifyingGlassIcon,
-};
-
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
   const { isAuthenticated, user } = useAuthStore();
-  const Icon = iconMap[tool.icon] || SparklesIcon;
+  const Icon = getToolIcon(tool.icon);
 
   const canUseTool = tool.user_has_access;
 
