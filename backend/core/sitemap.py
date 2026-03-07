@@ -26,6 +26,12 @@ STATIC_PAGES = [
     {'loc': '/community', 'changefreq': 'daily', 'priority': '0.7'},
     {'loc': '/privacy', 'changefreq': 'yearly', 'priority': '0.3'},
     {'loc': '/terms', 'changefreq': 'yearly', 'priority': '0.3'},
+    # Persona discovery pages
+    {'loc': '/for/student', 'changefreq': 'weekly', 'priority': '0.9'},
+    {'loc': '/for/creator', 'changefreq': 'weekly', 'priority': '0.9'},
+    {'loc': '/for/professional', 'changefreq': 'weekly', 'priority': '0.9'},
+    {'loc': '/for/researcher', 'changefreq': 'weekly', 'priority': '0.9'},
+    {'loc': '/for/developer', 'changefreq': 'weekly', 'priority': '0.9'},
 ]
 
 

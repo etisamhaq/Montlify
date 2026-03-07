@@ -3,10 +3,11 @@ import { motion } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import ToolCard from '../components/ToolCard';
-import { MagnifyingGlassIcon, FunnelIcon } from '@heroicons/react/24/outline';
-import { Link } from 'react-router-dom';
+import { MagnifyingGlassIcon, FunnelIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { Link, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead, { toolListJsonLd } from '../components/SEOHead';
+import { PERSONAS, personaColors, getPersonaToolSlugs } from '../config/personas';
 
 interface Tool {
   id: string;
@@ -38,9 +39,11 @@ const categories = [
 
 const ToolsPage: React.FC = () => {
   usePageTitle('AI Writing Tools', 'Browse 33+ AI-powered writing, education, and productivity tools. Filter by category, search, or choose free and pro tools.');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [accessFilter, setAccessFilter] = useState<'all' | 'free' | 'pro'>('all');
+  const [selectedPersona, setSelectedPersona] = useState<string>(searchParams.get('persona') || '');
 
   const { data: toolsData, isLoading, error } = useQuery<ToolsResponse>({
     queryKey: ['tools', selectedCategory],
@@ -52,7 +55,16 @@ const ToolsPage: React.FC = () => {
 
   const tools = Array.isArray(toolsData) ? toolsData : (toolsData?.results || []);
 
-  const filteredTools = tools?.filter(tool => {
+  // Persona-based reordering: persona tools first, then the rest
+  const personaSlugs = selectedPersona ? getPersonaToolSlugs(selectedPersona) : [];
+  const orderedTools = selectedPersona
+    ? [
+        ...tools.filter(t => personaSlugs.includes(t.slug)),
+        ...tools.filter(t => !personaSlugs.includes(t.slug)),
+      ]
+    : tools;
+
+  const filteredTools = orderedTools?.filter(tool => {
     const matchesSearch =
       tool.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tool.description.toLowerCase().includes(searchQuery.toLowerCase());
@@ -159,6 +171,65 @@ const ToolsPage: React.FC = () => {
         </button>
       </div>
 
+      {/* Persona Filter Chips */}
+      <div className="mb-8">
+        <div className="flex items-center gap-2 mb-2">
+          <UserGroupIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">I'm a:</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => { setSelectedPersona(''); setSearchParams({}); }}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+              !selectedPersona
+                ? 'bg-gray-800 dark:bg-white text-white dark:text-gray-900 shadow-sm'
+                : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+            }`}
+          >
+            All Users
+          </button>
+          {PERSONAS.map((persona) => {
+            const colors = personaColors[persona.color] || personaColors.blue;
+            const isActive = selectedPersona === persona.id;
+            return (
+              <button
+                key={persona.id}
+                onClick={() => {
+                  setSelectedPersona(isActive ? '' : persona.id);
+                  if (!isActive) {
+                    setSearchParams({ persona: persona.id });
+                  } else {
+                    setSearchParams({});
+                  }
+                }}
+                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+                  isActive
+                    ? `bg-gradient-to-r ${colors.gradient} text-white shadow-sm`
+                    : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                }`}
+              >
+                <span>{persona.emoji}</span>
+                {persona.label}
+                {isActive && (
+                  <span className="ml-1 bg-white/20 px-1.5 py-0.5 rounded text-xs">
+                    {persona.toolSlugs.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {selectedPersona && (
+          <motion.p
+            initial={{ opacity: 0, y: -5 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-2 text-sm text-gray-500 dark:text-gray-400"
+          >
+            Showing tools recommended for <strong>{PERSONAS.find(p => p.id === selectedPersona)?.label}</strong> first. All tools are still accessible below.
+          </motion.p>
+        )}
+      </div>
+
       {/* Tools Grid */}
       {error ? (
         <div className="text-center py-12">
@@ -196,7 +267,15 @@ const ToolsPage: React.FC = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.05 }}
+              className="relative"
             >
+              {selectedPersona && personaSlugs.includes(tool.slug) && (
+                <div className="absolute -top-2 -right-2 z-10">
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gradient-to-r ${personaColors[PERSONAS.find(p => p.id === selectedPersona)?.color || 'blue']?.gradient} text-white shadow-sm`}>
+                    ✓ Recommended
+                  </span>
+                </div>
+              )}
               <ToolCard tool={tool} />
             </motion.div>
           ))}

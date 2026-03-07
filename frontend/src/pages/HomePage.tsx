@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
 import { useAuthStore } from '../store/authStore';
+import { PERSONAS, personaColors } from '../config/personas';
 import {
   CheckIcon,
   PencilSquareIcon,
@@ -400,6 +401,59 @@ const HomePage: React.FC = () => {
                 <div className="mt-2 text-sm text-white/80">{stat.label}</div>
               </motion.div>
             ))}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Persona Discovery Section ── */}
+      <div className="py-24 bg-white dark:bg-gray-900">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Find Your Tools</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              AI Tools Tailored to Your Workflow
+            </p>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Whether you're a student, content creator, or professional — discover the tools that matter most to you.
+            </p>
+          </div>
+
+          <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {PERSONAS.map((persona, index) => {
+              const colors = personaColors[persona.color] || personaColors.blue;
+              return (
+                <motion.div
+                  key={persona.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  transition={{ delay: index * 0.08 }}
+                  viewport={{ once: true }}
+                >
+                  <Link
+                    to={`/for/${persona.id}`}
+                    className={`group block relative p-6 rounded-2xl border ${colors.border} ${colors.bg} hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 h-full`}
+                  >
+                    <div className="text-4xl mb-4">{persona.emoji}</div>
+                    <h3 className={`text-lg font-bold ${colors.text} mb-2`}>{persona.label}</h3>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
+                      {persona.tagline}
+                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${colors.badge}`}>
+                        {persona.toolSlugs.length} tools
+                      </span>
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${colors.badge}`}>
+                        {persona.workflows.length} workflows
+                      </span>
+                    </div>
+                    <div className={`mt-4 flex items-center text-sm font-medium ${colors.text} group-hover:gap-2 transition-all`}>
+                      <span>Explore</span>
+                      <ArrowRightIcon className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </Link>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </div>

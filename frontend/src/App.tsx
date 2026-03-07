@@ -35,6 +35,7 @@ import WorkflowsPage from './pages/WorkflowsPage';
 import TryToolsPage from './pages/TryToolsPage';
 import SharedResultPage from './pages/SharedResultPage';
 import ToolLandingPage from './pages/ToolLandingPage';
+import ForPersonaPage from './pages/ForPersonaPage';
 import CommunityPage from './pages/community/CommunityPage';
 import PostDetailPage from './pages/community/PostDetailPage';
 import NewPostPage from './pages/community/NewPostPage';
@@ -132,6 +133,9 @@ function App() {
 
               {/* SEO: Public tool landing pages — crawlable by Google */}
               <Route path="/tool/:slug" element={<ToolLandingPage />} />
+
+              {/* SEO: Persona-based discovery pages */}
+              <Route path="/for/:personaId" element={<ForPersonaPage />} />
             </Route>
 
             {/* Auth routes */}
