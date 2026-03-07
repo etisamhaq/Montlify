@@ -17,6 +17,7 @@ from groq import Groq
 from django.conf import settings
 from django.core.cache import cache
 from django.core.files.uploadedfile import UploadedFile
+from tools.ytdlp_config import get_info_opts, get_caption_opts, get_audio_opts
 
 logger = logging.getLogger(__name__)
 
@@ -178,12 +179,7 @@ class ContentRepurposerService:
             return cached
 
         try:
-            ydl_opts = {
-                "quiet": True,
-                "no_warnings": True,
-                "extract_flat": False,
-                "format": "bestaudio/best",
-            }
+            ydl_opts = get_info_opts(format='bestaudio/best')
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 duration = info.get("duration", 0)
@@ -231,16 +227,7 @@ class ContentRepurposerService:
         """Try VTT automatic/manual captions from YouTube."""
         try:
             with tempfile.TemporaryDirectory() as td:
-                ydl_opts = {
-                    "quiet": True,
-                    "no_warnings": True,
-                    "writeautomaticsub": True,
-                    "writesubtitles": True,
-                    "subtitlesformat": "vtt",
-                    "subtitleslangs": ["en"],
-                    "skip_download": True,
-                    "outtmpl": os.path.join(td, "%(id)s.%(ext)s"),
-                }
+                ydl_opts = get_caption_opts(td)
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(url, download=True)
                     vid = info.get("id", "")
@@ -259,19 +246,7 @@ class ContentRepurposerService:
         try:
             with tempfile.TemporaryDirectory() as td:
                 audio_path = os.path.join(td, "audio.mp3")
-                ydl_opts = {
-                    "quiet": True,
-                    "no_warnings": True,
-                    "format": "bestaudio/best",
-                    "outtmpl": audio_path,
-                    "postprocessors": [
-                        {
-                            "key": "FFmpegExtractAudio",
-                            "preferredcodec": "mp3",
-                            "preferredquality": "64",
-                        }
-                    ],
-                }
+                ydl_opts = get_audio_opts(audio_path, quality='64')
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     ydl.download([url])
 

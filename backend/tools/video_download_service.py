@@ -15,6 +15,7 @@ import instaloader
 from django.conf import settings
 from pathlib import Path
 import json
+from tools.ytdlp_config import get_base_opts, get_info_opts, get_download_opts
 
 logger = logging.getLogger(__name__)
 
@@ -41,44 +42,12 @@ class VideoDownloadService:
         self.temp_dir = Path(tempfile.gettempdir()) / 'video_downloads'
         self.temp_dir.mkdir(exist_ok=True)
 
-        # Configure yt-dlp options with anti-403 measures
-        self.yt_dlp_opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'outtmpl': str(self.temp_dir / '%(title)s.%(ext)s'),
-            'max_filesize': self.MAX_FILE_SIZE,
-            'socket_timeout': 30,
-            'retries': 3,
-            'ignoreerrors': False,
-            'prefer_ffmpeg': True,
-            # Anti-403 measures
-            'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-            'referer': 'https://www.youtube.com/',
-            'cookiefile': None,  # Can be set to a cookies.txt file if needed
-            'age_limit': None,
-            'geo_bypass': True,
-            'geo_bypass_country': 'US',
-            # Don't set format here - we'll set it per request
-            'merge_output_format': 'mp4',
-            # Additional options
-            'extract_flat': False,
-            'simulate': False,
-            'skip_download': False,
-            'writesubtitles': False,
-            'writeautomaticsub': False,
-            'allsubtitles': False,
-            'listsubtitles': False,
-            'matchtitle': None,
-            'rejecttitle': None,
-            'max_downloads': None,
-            'min_filesize': None,
-            'noplaylist': True,
-            'logtostderr': False,
-            'consoletitle': False,
-            'noprogress': True,
-            'verbose': False,
-            'nocheckcertificate': True,
-        }
+        # Base yt-dlp options from centralized config (includes cookie + anti-bot)
+        self.yt_dlp_opts = get_download_opts(
+            outtmpl=str(self.temp_dir / '%(title)s.%(ext)s'),
+            max_filesize=self.MAX_FILE_SIZE,
+            merge_output_format='mp4',
+        )
 
         # Configure Instaloader
         self.insta_loader = instaloader.Instaloader(
@@ -127,13 +96,7 @@ class VideoDownloadService:
 
     def _get_youtube_info(self, url: str) -> Dict:
         """Get YouTube video information"""
-        opts = {
-            'quiet': True,
-            'no_warnings': True,
-            'skip_download': True,
-            'extract_flat': False,
-            'nocheckcertificate': True,
-        }
+        opts = get_info_opts()
 
         with yt_dlp.YoutubeDL(opts) as ydl:
             try:
@@ -312,26 +275,6 @@ class VideoDownloadService:
                     del opts['postprocessors']
                 if 'merge_output_format' in opts:
                     del opts['merge_output_format']
-
-            # Add additional options for better success rate
-            opts.update({
-                'http_headers': {
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-                    'Accept-Language': 'en-us,en;q=0.5',
-                    'Accept-Encoding': 'gzip, deflate',
-                    'DNT': '1',
-                    'Connection': 'keep-alive',
-                    'Upgrade-Insecure-Requests': '1',
-                    'Referer': 'https://www.youtube.com/'
-                },
-                'extract_flat': False,
-                'force_generic_extractor': False,
-                'ignoreerrors': False,
-                'keepvideo': False,
-                'no_color': True,
-                'nocheckcertificate': True,
-            })
 
             # Download with retry logic
             max_retries = 3

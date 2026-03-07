@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
+from tools.ytdlp_config import get_info_opts, get_caption_opts, get_audio_opts
 
 logger = logging.getLogger(__name__)
 
@@ -47,12 +48,7 @@ class VideoChatService:
                 return cached_data
 
             # Extract video info
-            ydl_opts = {
-                'quiet': True,
-                'no_warnings': True,
-                'extract_flat': False,
-                'format': 'bestaudio/best',
-            }
+            ydl_opts = get_info_opts(format='bestaudio/best')
 
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
@@ -137,18 +133,8 @@ class VideoChatService:
         Try to extract automatic captions from YouTube
         """
         try:
-            ydl_opts = {
-                'quiet': True,
-                'no_warnings': True,
-                'writeautomaticsub': True,
-                'writesubtitles': True,
-                'subtitlesformat': 'vtt',
-                'subtitleslangs': ['en'],
-                'skip_download': True,
-            }
-
             with tempfile.TemporaryDirectory() as temp_dir:
-                ydl_opts['outtmpl'] = os.path.join(temp_dir, '%(id)s.%(ext)s')
+                ydl_opts = get_caption_opts(temp_dir)
 
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(url, download=True)
@@ -199,17 +185,7 @@ class VideoChatService:
                 audio_file = os.path.join(temp_dir, 'audio.mp3')
 
                 # Download audio only with lower bitrate to stay under 25MB limit
-                ydl_opts = {
-                    'quiet': True,
-                    'no_warnings': True,
-                    'format': 'bestaudio/best',
-                    'outtmpl': audio_file,
-                    'postprocessors': [{
-                        'key': 'FFmpegExtractAudio',
-                        'preferredcodec': 'mp3',
-                        'preferredquality': '64',  # Lower quality to reduce file size
-                    }],
-                }
+                ydl_opts = get_audio_opts(audio_file, quality='64')
 
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     ydl.download([video_url])

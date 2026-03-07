@@ -45,7 +45,7 @@ pre-commit==3.7.1
 wikipedia
 pytesseract==0.3.10
 langdetect==1.0.9
-yt-dlp==2024.12.6
+yt-dlp>=2025.01.01
 instaloader==4.11
 moviepy==1.0.3
 # openai-whisper==20231117  # For video transcription
