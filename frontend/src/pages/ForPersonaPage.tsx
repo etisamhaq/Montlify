@@ -121,7 +121,7 @@ const ForPersonaPage: React.FC = () => {
 
             <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link
-                to={isAuthenticated ? `/tools?persona=${persona.id}` : '/register'}
+                to={isAuthenticated ? `/tools?persona=${persona.id}` : `/register?redirect=${encodeURIComponent(`/tools?persona=${persona.id}`)}`}
                 className={`group px-8 py-4 bg-gradient-to-r ${colors.gradient} text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200`}
               >
                 <span className="flex items-center gap-2">
@@ -382,7 +382,7 @@ const ForPersonaPage: React.FC = () => {
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
           <Link
-            to={isAuthenticated ? `/tools?persona=${persona.id}` : '/register'}
+            to={isAuthenticated ? `/tools?persona=${persona.id}` : `/register?redirect=${encodeURIComponent(`/tools?persona=${persona.id}`)}`}
             className="rounded-xl bg-white px-8 py-4 text-base font-semibold shadow-lg hover:bg-gray-100 transform hover:-translate-y-0.5 transition-all"
             style={{ color: 'inherit' }}
           >

@@ -6,6 +6,7 @@ import { apiClient } from '../services/api';
 import LoadingScreen from '../components/LoadingScreen';
 import SEOHead, { toolJsonLd, breadcrumbJsonLd, faqJsonLd } from '../components/SEOHead';
 import { useAuthStore } from '../store/authStore';
+import { getToolIcon } from '../utils/toolIcons';
 import {
   ArrowRightIcon,
   SparklesIcon,
@@ -263,7 +264,7 @@ const ToolLandingPage: React.FC = () => {
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
-                to="/register"
+                to={`/register?redirect=${encodeURIComponent(`/tools/${slug}`)}`}
                 className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/25 transition-all hover:shadow-xl hover:shadow-indigo-500/30 text-lg"
               >
                 <SparklesIcon className="h-5 w-5" />
@@ -401,8 +402,8 @@ const ToolLandingPage: React.FC = () => {
                     className="group bg-white dark:bg-gray-800 rounded-xl p-5 border border-gray-200 dark:border-gray-700 hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-lg transition-all"
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-xl">
-                        {rt.icon}
+                      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center">
+                        {React.createElement(getToolIcon(rt.icon), { className: 'w-5 h-5 text-indigo-600 dark:text-indigo-400' })}
                       </div>
                       <div className="min-w-0">
                         <h3 className="font-semibold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
@@ -434,7 +435,7 @@ const ToolLandingPage: React.FC = () => {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
-                to="/register"
+                to={`/register?redirect=${encodeURIComponent(`/tools/${slug}`)}`}
                 className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-white text-indigo-600 font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all text-lg"
               >
                 Get Started Free

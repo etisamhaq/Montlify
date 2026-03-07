@@ -28,6 +28,7 @@ const RegisterPage: React.FC = () => {
   const [registeredEmail, setRegisteredEmail] = useState('');
   const [showVerification, setShowVerification] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const redirectTo = searchParams.get('redirect') || '/dashboard';
 
   // Read referral code from URL
   useEffect(() => {
@@ -64,7 +65,7 @@ const RegisterPage: React.FC = () => {
         setShowVerification(true);
       } else {
         toast.success('Account created successfully! Please sign in.');
-        navigate('/login');
+        navigate(redirectTo !== '/dashboard' ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login');
       }
     } catch (error) {
       // Error is handled in the store
@@ -143,7 +144,7 @@ const RegisterPage: React.FC = () => {
             <p className="text-sm text-gray-500 dark:text-gray-400">
               Already verified?{' '}
               <button
-                onClick={() => navigate('/login')}
+                onClick={() => navigate(redirectTo !== '/dashboard' ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login')}
                 className="font-medium text-primary-600 hover:text-primary-500"
               >
                 Go to Sign In
@@ -162,14 +163,14 @@ const RegisterPage: React.FC = () => {
       </h2>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
         Already have an account?{' '}
-        <Link to="/login" className="font-medium text-primary-600 hover:text-primary-500">
+        <Link to={redirectTo !== '/dashboard' ? `/login?redirect=${encodeURIComponent(redirectTo)}` : '/login'} className="font-medium text-primary-600 hover:text-primary-500">
           Sign in
         </Link>
       </p>
 
       {/* Google Sign Up */}
       <div className="mt-8">
-        <GoogleSignInButton redirectTo="/dashboard" mode="signup" />
+        <GoogleSignInButton redirectTo={redirectTo} mode="signup" />
 
         <div className="relative my-6">
           <div className="absolute inset-0 flex items-center">
