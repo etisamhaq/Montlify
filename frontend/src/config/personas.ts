@@ -43,6 +43,8 @@ export const PERSONAS: Persona[] = [
       'outline-generator',
       'course-outline-creator',
       'writing-improver',
+      'cover-letter-writer',
+      'document-analyzer',
     ],
     workflows: [
       {
@@ -79,11 +81,14 @@ export const PERSONAS: Persona[] = [
       'grammar-check',
       'tone-analyzer',
       'summarizer',
+      'blog-post-generator',
+      'youtube-script-writer',
+      'ad-copy-generator',
     ],
     workflows: [
       {
         title: 'Blog Writing',
-        steps: ['Outline Generator', 'Writing Improver', 'Grammar Check', 'Meta Description Generator'],
+        steps: ['Blog Post Generator', 'Writing Improver', 'Grammar Check', 'Meta Description Generator'],
       },
       {
         title: 'Social Media',
@@ -113,11 +118,14 @@ export const PERSONAS: Persona[] = [
       'summarizer',
       'translator',
       'title-generator',
+      'cover-letter-writer',
+      'ad-copy-generator',
+      'blog-post-generator',
     ],
     workflows: [
       {
         title: 'Job Applications',
-        steps: ['Resume Builder', 'LinkedIn Optimizer', 'Email Writer'],
+        steps: ['Resume Builder', 'Cover Letter Writer', 'LinkedIn Optimizer', 'Email Writer'],
       },
       {
         title: 'Business Writing',
@@ -146,6 +154,7 @@ export const PERSONAS: Persona[] = [
       'grammar-check',
       'writing-improver',
       'translator',
+      'document-analyzer',
     ],
     workflows: [
       {
@@ -178,6 +187,7 @@ export const PERSONAS: Persona[] = [
       'roadmap-builder',
       'logiforge',
       'title-generator',
+      'document-analyzer',
     ],
     workflows: [
       {

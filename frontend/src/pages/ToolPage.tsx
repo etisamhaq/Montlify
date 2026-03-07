@@ -41,6 +41,11 @@ import CodeGeneratorTool from '../components/tools/CodeGeneratorTool';
 import RoadmapBuilder from '../components/tools/RoadmapBuilder';
 import DecisionMatrixBuilder from '../components/tools/DecisionMatrixBuilder';
 import ItineraryPlanner from '../components/tools/ItineraryPlanner';
+import BlogPostGenerator from '../components/tools/BlogPostGenerator';
+import YouTubeScriptWriter from '../components/tools/YouTubeScriptWriter';
+import CoverLetterWriter from '../components/tools/CoverLetterWriter';
+import AdCopyGenerator from '../components/tools/AdCopyGenerator';
+import DocumentAnalyzer from '../components/tools/DocumentAnalyzer';
 import ExternalToolRedirect from '../components/tools/ExternalToolRedirect';
 
 interface Tool {
@@ -92,6 +97,11 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'roadmap-builder': RoadmapBuilder,
   'decision-matrix-builder': DecisionMatrixBuilder,
   'itinerary-planner': ItineraryPlanner,
+  'blog-post-generator': BlogPostGenerator,
+  'youtube-script-writer': YouTubeScriptWriter,
+  'cover-letter-writer': CoverLetterWriter,
+  'ad-copy-generator': AdCopyGenerator,
+  'document-analyzer': DocumentAnalyzer,
   'prepza': () => <ExternalToolRedirect externalUrl="https://prepza.onrender.com/" />,
   'logiforge': () => <ExternalToolRedirect externalUrl="https://logiforge-frontend.onrender.com/" />,
 };

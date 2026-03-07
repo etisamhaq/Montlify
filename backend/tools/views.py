@@ -2231,6 +2231,252 @@ class CodeGeneratorView(BaseToolView):
 
 
 # ==================================================================
+#  Blog Post Generator View
+# ==================================================================
+
+class BlogPostGeneratorView(BaseToolView):
+    """Generate complete, publish-ready blog posts"""
+    tool_slug = 'blog-post-generator'
+
+    def post(self, request):
+        from .serializers import BlogPostGeneratorSerializer
+
+        serializer = BlogPostGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_blog_post(
+                topic=serializer.validated_data['topic'],
+                tone=serializer.validated_data.get('tone', 'informative'),
+                length=serializer.validated_data.get('length', 'medium'),
+                target_audience=serializer.validated_data.get('target_audience', ''),
+                keywords=serializer.validated_data.get('keywords', ''),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Blog Post Generator")
+
+
+# ==================================================================
+#  YouTube Script Writer View
+# ==================================================================
+
+class YouTubeScriptWriterView(BaseToolView):
+    """Generate structured YouTube video scripts"""
+    tool_slug = 'youtube-script-writer'
+
+    def post(self, request):
+        from .serializers import YouTubeScriptWriterSerializer
+
+        serializer = YouTubeScriptWriterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_youtube_script(
+                topic=serializer.validated_data['topic'],
+                duration=serializer.validated_data.get('duration', '10'),
+                style=serializer.validated_data.get('style', 'educational'),
+                target_audience=serializer.validated_data.get('target_audience', ''),
+                include_hooks=serializer.validated_data.get('include_hooks', True),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "YouTube Script Writer")
+
+
+# ==================================================================
+#  Cover Letter Writer View
+# ==================================================================
+
+class CoverLetterWriterView(BaseToolView):
+    """Generate tailored cover letters"""
+    tool_slug = 'cover-letter-writer'
+
+    def post(self, request):
+        from .serializers import CoverLetterWriterSerializer
+
+        serializer = CoverLetterWriterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_cover_letter(
+                job_title=serializer.validated_data['job_title'],
+                company_name=serializer.validated_data['company_name'],
+                experience=serializer.validated_data['experience'],
+                skills=serializer.validated_data.get('skills', ''),
+                job_description=serializer.validated_data.get('job_description', ''),
+                tone=serializer.validated_data.get('tone', 'professional'),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Cover Letter Writer")
+
+
+# ==================================================================
+#  Ad Copy Generator View
+# ==================================================================
+
+class AdCopyGeneratorView(BaseToolView):
+    """Generate high-converting ad copy for multiple platforms"""
+    tool_slug = 'ad-copy-generator'
+
+    def post(self, request):
+        from .serializers import AdCopyGeneratorSerializer
+
+        serializer = AdCopyGeneratorSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.generate_ad_copy(
+                product_or_service=serializer.validated_data['product_or_service'],
+                platform=serializer.validated_data.get('platform', 'google'),
+                target_audience=serializer.validated_data.get('target_audience', ''),
+                unique_selling_points=serializer.validated_data.get('unique_selling_points', ''),
+                tone=serializer.validated_data.get('tone', 'persuasive'),
+                num_variations=serializer.validated_data.get('num_variations', 3),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data=serializer.validated_data,
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Ad Copy Generator")
+
+
+# ==================================================================
+#  Document Analyzer View
+# ==================================================================
+
+class DocumentAnalyzerView(BaseToolView):
+    """Analyze documents — summarize, extract insights, answer questions"""
+    tool_slug = 'document-analyzer'
+
+    def post(self, request):
+        from .serializers import DocumentAnalyzerSerializer
+
+        serializer = DocumentAnalyzerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        tool = self.get_tool()
+        ai_service = AIService()
+
+        start_time = time.time()
+        try:
+            result = ai_service.analyze_document(
+                text=serializer.validated_data['text'],
+                analysis_type=serializer.validated_data.get('analysis_type', 'comprehensive'),
+                questions=serializer.validated_data.get('questions', ''),
+            )
+            processing_time = time.time() - start_time
+
+            usage = self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data={'text_length': len(serializer.validated_data['text']),
+                            'analysis_type': serializer.validated_data.get('analysis_type')},
+                output_data=result,
+                processing_time=processing_time,
+            )
+
+            return self.build_success_response(result, usage, processing_time)
+
+        except Exception as e:
+            processing_time = time.time() - start_time
+            self.create_usage_record(
+                user=request.user, tool=tool,
+                input_data={'text_length': len(serializer.validated_data.get('text', ''))},
+                output_data=None,
+                processing_time=processing_time,
+                error_message=str(e),
+            )
+            return self.handle_ai_error(e, "Document Analyzer")
+
+
+# ==================================================================
 #  Roadmap Builder View
 # ==================================================================
 

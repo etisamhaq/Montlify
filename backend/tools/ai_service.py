@@ -2040,3 +2040,351 @@ Return ONLY valid JSON."""}
         except Exception as e:
             logger.error(f"Itinerary generation error: {e}")
             raise
+
+    # ==================================================================
+    #  BLOG POST GENERATOR
+    # ==================================================================
+    def generate_blog_post(self, topic: str, tone: str = 'informative',
+                           length: str = 'medium', target_audience: str = '',
+                           keywords: str = '') -> Dict:
+        """Generate a complete blog post with sections, SEO meta, and social snippets."""
+        length_map = {'short': '800-1000', 'medium': '1200-1800', 'long': '2000-3000'}
+        word_range = length_map.get(length, '1200-1800')
+
+        messages = [
+            {"role": "system", "content": f"""You are an expert blog writer and content strategist.
+Generate a complete, publish-ready blog post in JSON format:
+{{
+  "title": "SEO-optimised headline",
+  "meta_description": "155-char meta description",
+  "slug_suggestion": "url-friendly-slug",
+  "sections": [
+    {{
+      "heading": "Section heading (use H2 style)",
+      "content": "Full paragraph(s) for this section – rich, detailed, original."
+    }}
+  ],
+  "tags": ["tag1", "tag2"],
+  "social_snippet": "Short 280-char social media teaser",
+  "estimated_read_time": "X min read",
+  "word_count": 1500
+}}
+
+Guidelines:
+- Write {word_range} words total across all sections
+- Tone: {tone}
+- Include a compelling introduction and a strong conclusion section
+- Use storytelling, examples, and data where appropriate
+- Each section should have 150-300 words
+- Make content original, not generic filler
+- If keywords are provided, weave them naturally into the content
+- If target audience is specified, tailor language and examples to them"""},
+            {"role": "user", "content": f"""Write a complete blog post about:
+
+Topic: {topic}
+Tone: {tone}
+Length: {length} ({word_range} words)
+{f'Target Audience: {target_audience}' if target_audience else ''}
+{f'Keywords to include: {keywords}' if keywords else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.75, max_tokens=6000)
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('\n')+1:]
+            if cleaned.endswith('```'):
+                cleaned = cleaned[:cleaned.rfind('```')]
+            return json.loads(cleaned.strip())
+        except json.JSONDecodeError:
+            return {"title": topic, "sections": [{"heading": "Content", "content": response}],
+                    "meta_description": "", "tags": [], "social_snippet": "", "estimated_read_time": ""}
+        except Exception as e:
+            logger.error(f"Blog post generation error: {e}")
+            raise
+
+    # ==================================================================
+    #  YOUTUBE SCRIPT WRITER
+    # ==================================================================
+    def generate_youtube_script(self, topic: str, duration: str = '10',
+                                style: str = 'educational', target_audience: str = '',
+                                include_hooks: bool = True) -> Dict:
+        """Generate a structured YouTube video script with hooks, segments and CTAs."""
+        messages = [
+            {"role": "system", "content": f"""You are a professional YouTube scriptwriter who has helped
+channels grow from 0 to 1M subscribers. Generate a complete, ready-to-record
+YouTube script in JSON format:
+{{
+  "title": "Video title (click-worthy, 60 chars max)",
+  "thumbnail_text": "2-4 word overlay text for the thumbnail",
+  "description": "YouTube description with timestamps (250 words)",
+  "tags": ["tag1", "tag2", "tag3"],
+  "hook": "First 5-second hook to stop the scroll (1-2 sentences)",
+  "intro": "30-second intro that sets up the video (2-3 sentences)",
+  "segments": [
+    {{
+      "title": "Segment name",
+      "timestamp": "0:00",
+      "script": "Full word-for-word script for this segment",
+      "visual_notes": "What to show on screen (B-roll, graphics, etc.)",
+      "duration_estimate": "2 min"
+    }}
+  ],
+  "outro": "Call-to-action and closing (subscribe, comment prompt, etc.)",
+  "total_duration": "{duration} minutes",
+  "style_notes": "Delivery tips for the creator"
+}}
+
+Guidelines:
+- Target video length: {duration} minutes (approx {int(duration)*150} words)
+- Style: {style}
+- Write in conversational, spoken language — NOT written-essay style
+- Start each segment with a transition from the previous one
+- Include pattern interrupts every 2-3 minutes to maintain retention
+- Add specific visual/B-roll suggestions for engagement
+- The hook must create curiosity or promise value in under 5 seconds
+- End with a strong CTA that feels natural, not forced"""},
+            {"role": "user", "content": f"""Write a complete YouTube script for:
+
+Topic: {topic}
+Duration: {duration} minutes
+Style: {style}
+{f'Target Audience: {target_audience}' if target_audience else ''}
+Include hooks & pattern interrupts: {include_hooks}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.8, max_tokens=6000)
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('\n')+1:]
+            if cleaned.endswith('```'):
+                cleaned = cleaned[:cleaned.rfind('```')]
+            return json.loads(cleaned.strip())
+        except json.JSONDecodeError:
+            return {"title": topic, "segments": [{"title": "Script", "script": response,
+                    "visual_notes": "", "timestamp": "0:00", "duration_estimate": f"{duration} min"}],
+                    "hook": "", "intro": "", "outro": "", "total_duration": f"{duration} min"}
+        except Exception as e:
+            logger.error(f"YouTube script generation error: {e}")
+            raise
+
+    # ==================================================================
+    #  COVER LETTER WRITER
+    # ==================================================================
+    def generate_cover_letter(self, job_title: str, company_name: str,
+                              experience: str, skills: str = '',
+                              job_description: str = '',
+                              tone: str = 'professional') -> Dict:
+        """Generate a tailored cover letter."""
+        messages = [
+            {"role": "system", "content": f"""You are an expert career coach and professional writer
+who has helped thousands of candidates land interviews at top companies.
+Generate a compelling, tailored cover letter in JSON format:
+{{
+  "cover_letter": "Full cover letter text (3-4 paragraphs, 300-400 words)",
+  "subject_line": "Email subject line for sending the cover letter",
+  "key_strengths_highlighted": ["strength1", "strength2", "strength3"],
+  "customization_tips": ["Tip for further personalizing this letter"],
+  "word_count": 350
+}}
+
+Guidelines:
+- Tone: {tone}
+- Opening paragraph: Hook the reader — mention the specific role and why you're excited
+- Body paragraphs: Connect YOUR experience/skills to THEIR requirements
+- If a job description is provided, mirror their language and requirements
+- Closing: Strong call-to-action expressing enthusiasm for next steps
+- NEVER use clichés like "I am writing to apply..." or "I believe I would be a great fit"
+- Be specific — use quantifiable achievements where the experience allows
+- Keep it under 400 words — hiring managers skim"""},
+            {"role": "user", "content": f"""Write a cover letter for:
+
+Job Title: {job_title}
+Company: {company_name}
+Tone: {tone}
+
+My Experience:
+{experience}
+
+{f'My Key Skills: {skills}' if skills else ''}
+
+{('Job Description:' + chr(10) + job_description) if job_description else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.7, max_tokens=3000)
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('\n')+1:]
+            if cleaned.endswith('```'):
+                cleaned = cleaned[:cleaned.rfind('```')]
+            return json.loads(cleaned.strip())
+        except json.JSONDecodeError:
+            return {"cover_letter": response, "subject_line": f"Application for {job_title}",
+                    "key_strengths_highlighted": [], "customization_tips": []}
+        except Exception as e:
+            logger.error(f"Cover letter generation error: {e}")
+            raise
+
+    # ==================================================================
+    #  AD COPY GENERATOR
+    # ==================================================================
+    def generate_ad_copy(self, product_or_service: str, platform: str = 'google',
+                         target_audience: str = '', unique_selling_points: str = '',
+                         tone: str = 'persuasive', num_variations: int = 3) -> Dict:
+        """Generate ad copy variations for Google, Facebook, Instagram, etc."""
+        platform_specs = {
+            'google': 'Google Ads: 3 headlines (30 chars each), 2 descriptions (90 chars each), display URL path',
+            'facebook': 'Facebook Ad: Primary text (125 chars ideal), headline (40 chars), description (30 chars), CTA button suggestion',
+            'instagram': 'Instagram Ad: Caption (2200 chars max, first 125 visible), 5-10 hashtags, CTA',
+            'linkedin': 'LinkedIn Ad: Intro text (150 chars), headline (70 chars), description (100 chars)',
+            'tiktok': 'TikTok Ad: Hook (first 3 seconds text), body copy, CTA, suggested trending sounds/styles',
+        }
+        spec = platform_specs.get(platform, platform_specs['google'])
+
+        messages = [
+            {"role": "system", "content": f"""You are a world-class performance marketer who has
+managed $10M+ in ad spend. Generate high-converting ad copy in JSON format:
+{{
+  "platform": "{platform}",
+  "variations": [
+    {{
+      "variation_name": "Variation A - [Strategy Name]",
+      "headlines": ["headline1", "headline2", "headline3"],
+      "descriptions": ["description1", "description2"],
+      "cta": "Call to action text",
+      "display_url_path": "optional/path",
+      "strategy_note": "Why this variation works"
+    }}
+  ],
+  "targeting_suggestions": ["suggestion1", "suggestion2"],
+  "a_b_testing_tips": ["tip1", "tip2"],
+  "estimated_quality_score": "High/Medium/Low with reasoning"
+}}
+
+Platform spec: {spec}
+
+Guidelines:
+- Generate exactly {num_variations} variations using different angles
+- Each variation should use a distinct copywriting strategy (pain point, benefit, social proof, urgency, curiosity)
+- Respect character limits strictly for each platform
+- Include power words that drive clicks
+- Focus on benefits over features
+- Use numbers and specifics where possible
+- Make CTAs action-oriented and urgent"""},
+            {"role": "user", "content": f"""Create {num_variations} ad copy variations for:
+
+Product/Service: {product_or_service}
+Platform: {platform}
+Tone: {tone}
+{f'Target Audience: {target_audience}' if target_audience else ''}
+{f'Unique Selling Points: {unique_selling_points}' if unique_selling_points else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.8, max_tokens=4000)
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('\n')+1:]
+            if cleaned.endswith('```'):
+                cleaned = cleaned[:cleaned.rfind('```')]
+            return json.loads(cleaned.strip())
+        except json.JSONDecodeError:
+            return {"platform": platform, "variations": [{"variation_name": "Ad Copy",
+                    "headlines": [], "descriptions": [response], "cta": "", "strategy_note": ""}],
+                    "targeting_suggestions": [], "a_b_testing_tips": []}
+        except Exception as e:
+            logger.error(f"Ad copy generation error: {e}")
+            raise
+
+    # ==================================================================
+    #  DOCUMENT ANALYZER
+    # ==================================================================
+    def analyze_document(self, text: str, analysis_type: str = 'comprehensive',
+                         questions: str = '') -> Dict:
+        """Analyze a document/PDF text — summarize, extract insights, answer questions."""
+        messages = [
+            {"role": "system", "content": f"""You are an expert document analyst, researcher, and
+critical reader. Analyze the provided document and return a comprehensive
+analysis in JSON format:
+{{
+  "summary": "Executive summary (150-200 words)",
+  "key_findings": [
+    {{
+      "finding": "Key point or finding",
+      "evidence": "Quote or reference from the text",
+      "significance": "Why this matters"
+    }}
+  ],
+  "themes": ["Major theme 1", "Major theme 2"],
+  "entities": {{
+    "people": ["Named people mentioned"],
+    "organizations": ["Organizations mentioned"],
+    "dates": ["Important dates"],
+    "locations": ["Locations mentioned"]
+  }},
+  "statistics": ["Any numerical data or statistics found"],
+  "action_items": ["Recommended actions based on the document"],
+  "sentiment": "Overall tone/sentiment of the document",
+  "reading_level": "Estimated reading level (e.g., College, Professional)",
+  "word_count": 0,
+  "qa_answers": [
+    {{
+      "question": "User's question",
+      "answer": "Detailed answer based on the document"
+    }}
+  ]
+}}
+
+Analysis type requested: {analysis_type}
+- 'comprehensive': Full analysis with all fields
+- 'summary': Focus on summary and key findings only
+- 'qa': Focus on answering the user's specific questions
+- 'entities': Focus on extracting named entities and data
+- 'action_items': Focus on actionable takeaways
+
+Guidelines:
+- Base ALL findings on the actual text — never make up information
+- Quote the document directly when citing evidence
+- If questions are provided, answer them thoroughly based on the text
+- Be specific and precise — avoid vague generalizations
+- Identify gaps or missing information in the document"""},
+            {"role": "user", "content": f"""Analyze this document:
+
+---
+{text[:12000]}
+---
+
+Analysis Type: {analysis_type}
+{('Questions to Answer:' + chr(10) + questions) if questions else ''}
+
+Return ONLY valid JSON."""}
+        ]
+
+        try:
+            response = self._generate_completion(messages, temperature=0.3, max_tokens=5000)
+            cleaned = response.strip()
+            if cleaned.startswith('```'):
+                cleaned = cleaned[cleaned.find('\n')+1:]
+            if cleaned.endswith('```'):
+                cleaned = cleaned[:cleaned.rfind('```')]
+            result = json.loads(cleaned.strip())
+            result['word_count'] = len(text.split())
+            return result
+        except json.JSONDecodeError:
+            return {"summary": response, "key_findings": [], "themes": [],
+                    "entities": {}, "statistics": [], "action_items": [],
+                    "sentiment": "", "reading_level": "", "word_count": len(text.split()),
+                    "qa_answers": []}
+        except Exception as e:
+            logger.error(f"Document analysis error: {e}")
+            raise

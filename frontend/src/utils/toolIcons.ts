@@ -33,6 +33,11 @@ import {
   GlobeAltIcon,
   CodeBracketIcon,
   CommandLineIcon,
+  NewspaperIcon,
+  FilmIcon,
+  EnvelopeOpenIcon,
+  MegaphoneIcon,
+  DocumentMagnifyingGlassIcon,
 } from '@heroicons/react/24/outline';
 
 export const iconMap: Record<string, React.ComponentType<any>> = {
@@ -55,6 +60,11 @@ export const iconMap: Record<string, React.ComponentType<any>> = {
   'globe-alt': GlobeAltIcon,
   'code-bracket': CodeBracketIcon,
   'command-line': CommandLineIcon,
+  'newspaper': NewspaperIcon,
+  'film': FilmIcon,
+  'envelope-open': EnvelopeOpenIcon,
+  'megaphone': MegaphoneIcon,
+  'document-magnifying-glass': DocumentMagnifyingGlassIcon,
   // PascalCase (legacy)
   'BookOpenIcon': BookOpenIcon,
   'DocumentIcon': DocumentIcon,

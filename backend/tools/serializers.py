@@ -445,3 +445,108 @@ class CodeGeneratorSerializer(serializers.Serializer):
     )
     include_comments = serializers.BooleanField(default=True)
     include_tests = serializers.BooleanField(default=False)
+
+
+# ---- Blog Post Generator Serializers ---------------------------------
+
+class BlogPostGeneratorSerializer(serializers.Serializer):
+    """Generate complete blog posts"""
+    topic = serializers.CharField(max_length=500, help_text="Blog post topic or title idea")
+    tone = serializers.ChoiceField(
+        choices=['informative', 'conversational', 'professional', 'witty', 'inspirational', 'technical'],
+        default='informative',
+    )
+    length = serializers.ChoiceField(
+        choices=['short', 'medium', 'long'],
+        default='medium',
+        help_text="short=800-1000, medium=1200-1800, long=2000-3000 words"
+    )
+    target_audience = serializers.CharField(
+        max_length=200, required=False, default="",
+        help_text="Who is this for? e.g. 'beginner developers', 'small business owners'"
+    )
+    keywords = serializers.CharField(
+        max_length=500, required=False, default="",
+        help_text="SEO keywords to weave into the content (comma-separated)"
+    )
+
+
+# ---- YouTube Script Writer Serializers --------------------------------
+
+class YouTubeScriptWriterSerializer(serializers.Serializer):
+    """Generate YouTube video scripts"""
+    topic = serializers.CharField(max_length=500, help_text="Video topic or title idea")
+    duration = serializers.ChoiceField(
+        choices=['5', '10', '15', '20', '30'],
+        default='10',
+        help_text="Target video duration in minutes"
+    )
+    style = serializers.ChoiceField(
+        choices=['educational', 'entertainment', 'tutorial', 'vlog', 'review', 'storytelling', 'listicle'],
+        default='educational',
+    )
+    target_audience = serializers.CharField(
+        max_length=200, required=False, default="",
+        help_text="Who is this video for?"
+    )
+    include_hooks = serializers.BooleanField(default=True, help_text="Include attention hooks & pattern interrupts")
+
+
+# ---- Cover Letter Writer Serializers ----------------------------------
+
+class CoverLetterWriterSerializer(serializers.Serializer):
+    """Generate tailored cover letters"""
+    job_title = serializers.CharField(max_length=200, help_text="Position you're applying for")
+    company_name = serializers.CharField(max_length=200, help_text="Company name")
+    experience = serializers.CharField(max_length=5000, help_text="Your relevant experience (rough notes are fine)")
+    skills = serializers.CharField(
+        max_length=2000, required=False, default="",
+        help_text="Your key skills"
+    )
+    job_description = serializers.CharField(
+        max_length=5000, required=False, default="",
+        help_text="Paste the job description to tailor the letter"
+    )
+    tone = serializers.ChoiceField(
+        choices=['professional', 'enthusiastic', 'confident', 'humble', 'creative'],
+        default='professional',
+    )
+
+
+# ---- Ad Copy Generator Serializers ------------------------------------
+
+class AdCopyGeneratorSerializer(serializers.Serializer):
+    """Generate ad copy for multiple platforms"""
+    product_or_service = serializers.CharField(max_length=500, help_text="What you're advertising")
+    platform = serializers.ChoiceField(
+        choices=['google', 'facebook', 'instagram', 'linkedin', 'tiktok'],
+        default='google',
+    )
+    target_audience = serializers.CharField(
+        max_length=300, required=False, default="",
+        help_text="Who are you targeting?"
+    )
+    unique_selling_points = serializers.CharField(
+        max_length=1000, required=False, default="",
+        help_text="What makes your product/service unique?"
+    )
+    tone = serializers.ChoiceField(
+        choices=['persuasive', 'urgent', 'friendly', 'professional', 'playful', 'bold'],
+        default='persuasive',
+    )
+    num_variations = serializers.IntegerField(min_value=1, max_value=5, default=3)
+
+
+# ---- Document Analyzer Serializers ------------------------------------
+
+class DocumentAnalyzerSerializer(serializers.Serializer):
+    """Analyze documents / PDF text"""
+    text = serializers.CharField(max_length=50000, help_text="Document text to analyze")
+    analysis_type = serializers.ChoiceField(
+        choices=['comprehensive', 'summary', 'qa', 'entities', 'action_items'],
+        default='comprehensive',
+    )
+    questions = serializers.CharField(
+        max_length=2000, required=False, default="",
+        help_text="Specific questions to answer about the document"
+    )

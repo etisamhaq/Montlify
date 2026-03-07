@@ -309,6 +309,7 @@ FREE_TOOL_SLUGS = [
     'roadmap-builder',
     'decision-matrix-builder',
     'itinerary-planner',
+    'cover-letter-writer',
 ]
 
 # Premium-only tool slugs - require Pro subscription
@@ -329,6 +330,10 @@ PREMIUM_TOOL_SLUGS = [
     'content-repurposer',
     'resume-builder',
     'code-generator',
+    'blog-post-generator',
+    'youtube-script-writer',
+    'ad-copy-generator',
+    'document-analyzer',
 ]
 
 # Tell Django to trust X-Forwarded-Proto from nginx reverse proxy
