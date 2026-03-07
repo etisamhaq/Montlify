@@ -2,8 +2,6 @@
 Polar Payment Service
 Handles all Polar API interactions for subscriptions and payments
 """
-import hashlib
-import hmac
 import logging
 from django.conf import settings
 from django.utils import timezone
@@ -305,44 +303,7 @@ class PolarService:
             logger.error(f"Error listing subscriptions: {e}")
             return []
 
-    @staticmethod
-    def verify_webhook_signature(payload: bytes, signature: str, secret: str = None) -> bool:
-        """
-        Verify Polar webhook signature using HMAC-SHA256.
-
-        Polar signs webhooks by computing HMAC-SHA256 of the raw request body
-        using the webhook secret and sending the hex digest in the
-        X-Polar-Signature header.
-        """
-        webhook_secret = secret or settings.POLAR_WEBHOOK_SECRET
-        if not webhook_secret:
-            logger.error("POLAR_WEBHOOK_SECRET not configured — rejecting webhook")
-            return False
-
-        if not signature:
-            logger.warning("No signature provided in webhook request")
-            return False
-
-        try:
-            expected = hmac.new(
-                webhook_secret.encode('utf-8'),
-                payload if isinstance(payload, bytes) else payload.encode('utf-8'),
-                hashlib.sha256,
-            ).hexdigest()
-
-            return hmac.compare_digest(expected, signature)
-        except Exception as e:
-            logger.error(f"Webhook signature verification failed: {e}")
-            return False
-
-    @classmethod
-    def parse_webhook_event(cls, payload: Dict[str, Any], event_type: str) -> Dict[str, Any]:
-        """Parse webhook event and return normalized data"""
-        data = payload.get('data', {})
-
-        return {
-            'type': event_type,
-            'data': data,
-            'metadata': data.get('metadata', {}),
-            'customer_metadata': data.get('customer_metadata', {}),
-        }
+    # NOTE: Webhook signature verification and event parsing are now handled
+    # directly in PolarWebhookView using the official Polar SDK:
+    #   from polar_sdk.webhooks import validate_event, WebhookVerificationError
+    # See payments/views.py for the implementation.

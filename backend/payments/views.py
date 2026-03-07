@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import logging
+import json
 
 from .models import Subscription, Payment, UsageQuota, Invoice
 from .serializers import (
@@ -185,7 +186,9 @@ def create_checkout_session(request):
 
         logger.info(f"Creating checkout for user {request.user.email} with product {product_id}")
 
-        success_url = request.build_absolute_uri('/dashboard?subscription=success')
+        # Use FRONTEND_URL for the success redirect (not backend URL)
+        frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000').rstrip('/')
+        success_url = f"{frontend_url}/dashboard?subscription=success"
 
         polar_service = PolarService()
         checkout = polar_service.create_checkout_session(
@@ -272,170 +275,394 @@ def validate_polar_config(request):
 
 @method_decorator(csrf_exempt, name='dispatch')
 class PolarWebhookView(APIView):
-    """Handle Polar webhooks"""
+    """
+    Handle Polar webhooks.
+
+    Polar uses the Standard Webhooks specification:
+    - Headers: webhook-id, webhook-timestamp, webhook-signature
+    - Verification via polar_sdk.webhooks.validate_event()
+    - Returns typed Pydantic models with .data attribute
+    """
     permission_classes = []
     authentication_classes = []
 
     def post(self, request):
-        payload = request.data
-        event_type = request.headers.get('X-Polar-Event', '')
-        signature = request.headers.get('X-Polar-Signature', '')
+        logger.info("=== Polar Webhook Received ===")
 
-        # Verify webhook signature
-        if not PolarService.verify_webhook_signature(request.body, signature):
+        # Get raw body for signature verification
+        raw_body = request.body
+
+        # Build headers dict for Standard Webhooks verification
+        headers = {
+            'webhook-id': request.headers.get('webhook-id', ''),
+            'webhook-timestamp': request.headers.get('webhook-timestamp', ''),
+            'webhook-signature': request.headers.get('webhook-signature', ''),
+        }
+
+        webhook_secret = getattr(settings, 'POLAR_WEBHOOK_SECRET', '')
+        if not webhook_secret:
+            logger.error("POLAR_WEBHOOK_SECRET not configured — cannot verify webhook")
+            return HttpResponse(status=500)
+
+        # Use the official Polar SDK to validate and parse the event
+        try:
+            from polar_sdk.webhooks import validate_event, WebhookVerificationError
+            event = validate_event(raw_body, headers, webhook_secret)
+        except WebhookVerificationError as e:
+            logger.warning(f"Webhook signature verification failed: {e}")
+            return HttpResponse(status=403)
+        except Exception as e:
+            logger.error(f"Failed to validate/parse webhook event: {e}", exc_info=True)
             return HttpResponse(status=400)
+
+        # event is a typed Pydantic model (e.g. WebhookSubscriptionCreatedPayload)
+        # with .TYPE (event type string) and .data (typed model)
+        event_type = getattr(event, 'TYPE', '')
+        logger.info(f"Webhook event type: {event_type}")
 
         try:
-            event = PolarService.parse_webhook_event(payload, event_type)
-        except Exception as e:
-            logger.error(f"Failed to parse webhook event: {e}")
-            return HttpResponse(status=400)
+            # ── Checkout events ──
+            if event_type == 'checkout.created':
+                self._handle_checkout_created(event)
+            elif event_type == 'checkout.updated':
+                self._handle_checkout_updated(event)
 
-        # Handle the event
-        if event_type == 'checkout.created':
-            self.handle_checkout_created(event)
-        elif event_type == 'subscription.created':
-            self.handle_subscription_created(event)
-        elif event_type == 'subscription.updated':
-            self.handle_subscription_updated(event)
-        elif event_type == 'subscription.canceled':
-            self.handle_subscription_canceled(event)
+            # ── Order events ──
+            elif event_type == 'order.created':
+                self._handle_order_created(event)
+
+            # ── Subscription events ──
+            elif event_type == 'subscription.created':
+                self._handle_subscription_created(event)
+            elif event_type == 'subscription.updated':
+                self._handle_subscription_updated(event)
+            elif event_type == 'subscription.active':
+                self._handle_subscription_active(event)
+            elif event_type == 'subscription.canceled':
+                self._handle_subscription_canceled(event)
+            elif event_type == 'subscription.revoked':
+                self._handle_subscription_revoked(event)
+
+            # ── Customer events ──
+            elif event_type == 'customer.created':
+                self._handle_customer_created(event)
+            elif event_type == 'customer.updated':
+                self._handle_customer_updated(event)
+
+            else:
+                logger.info(f"Unhandled webhook event type: {event_type}")
+
+        except Exception as e:
+            logger.error(f"Error handling webhook event {event_type}: {e}", exc_info=True)
+            # Return 200 so Polar doesn't retry for handler logic errors
+            return HttpResponse(status=200)
 
         return HttpResponse(status=200)
 
-    def handle_checkout_created(self, event):
-        """Handle checkout created event"""
-        checkout = event.data
-        user_id = checkout.customer_metadata.get('user_id')
+    # ─── Checkout Handlers ──────────────────────────────────
+
+    def _handle_checkout_created(self, event):
+        """Log checkout creation"""
+        checkout = event.data  # Polar SDK Checkout model (typed)
+        metadata = checkout.metadata or {}
+        user_id = metadata.get('user_id')
+        logger.info(f"Checkout created: {checkout.id}, user_id={user_id}, status={checkout.status}")
+
+    def _handle_checkout_updated(self, event):
+        """
+        Handle checkout status changes.
+        When a checkout becomes 'succeeded', record the payment.
+        The subscription.created event handles the actual Pro upgrade.
+        """
+        checkout = event.data  # Polar SDK Checkout model (typed)
+        metadata = checkout.metadata or {}
+        user_id = metadata.get('user_id')
+        checkout_status = str(checkout.status.value) if hasattr(checkout.status, 'value') else str(checkout.status)
+
+        logger.info(f"Checkout updated: {checkout.id}, status={checkout_status}, user_id={user_id}")
+
+        if checkout_status == 'succeeded' and user_id:
+            try:
+                user = User.objects.get(id=user_id)
+                # Save polar customer ID if available
+                if checkout.customer_id and not user.polar_customer_id:
+                    user.polar_customer_id = checkout.customer_id
+                    user.save(update_fields=['polar_customer_id'])
+                    logger.info(f"Saved polar_customer_id={checkout.customer_id} for user {user.email}")
+
+                # Record payment
+                Payment.objects.update_or_create(
+                    polar_checkout_id=checkout.id,
+                    defaults={
+                        'user': user,
+                        'polar_transaction_id': checkout.id,
+                        'amount': (checkout.total_amount or 0) / 100,  # Polar amounts are in cents
+                        'currency': checkout.currency or 'USD',
+                        'status': 'completed',
+                        'description': f'Polar checkout {checkout.id}',
+                        'metadata': {'checkout_status': checkout_status},
+                    }
+                )
+                logger.info(f"Payment recorded for checkout {checkout.id}")
+
+            except User.DoesNotExist:
+                logger.error(f"User not found for checkout {checkout.id}, user_id={user_id}")
+            except Exception as e:
+                logger.error(f"Error processing checkout.updated: {e}", exc_info=True)
+
+    # ─── Order Handlers ─────────────────────────────────────
+
+    def _handle_order_created(self, event):
+        """Handle order creation — log for now"""
+        order = event.data
+        logger.info(f"Order created: {order.id}, product_id={order.product_id}")
+
+    # ─── Subscription Handlers ──────────────────────────────
+
+    def _handle_subscription_created(self, event):
+        """
+        Handle subscription.created — the KEY event for Pro upgrades.
+        Fired when a customer successfully subscribes.
+        """
+        sub = event.data  # Polar SDK Subscription model (typed)
+        metadata = sub.metadata or {}
+        user_id = metadata.get('user_id')
+
+        # Also check customer metadata
+        if not user_id and hasattr(sub, 'customer') and sub.customer:
+            customer_metadata = getattr(sub.customer, 'metadata', {}) or {}
+            user_id = customer_metadata.get('user_id')
+
+        logger.info(f"Subscription created: {sub.id}, user_id={user_id}, status={sub.status}")
 
         if not user_id:
-            return
+            # Try to find user by polar_customer_id
+            if sub.customer_id:
+                try:
+                    user = User.objects.get(polar_customer_id=sub.customer_id)
+                    user_id = str(user.id)
+                    logger.info(f"Found user by polar_customer_id: {user.email}")
+                except User.DoesNotExist:
+                    logger.error(f"Cannot find user for subscription {sub.id} — no user_id in metadata and no matching customer_id")
+                    return
+            else:
+                logger.error(f"No user_id found for subscription {sub.id}")
+                return
 
         try:
             user = User.objects.get(id=user_id)
-            # Log checkout creation
-            logger.info(f"Checkout created for user {user.email}")
-        except User.DoesNotExist:
-            logger.error(f"User not found for checkout {checkout.id}")
 
-    def handle_subscription_created(self, event):
-        """Handle subscription created event"""
-        subscription = event.data
-        user_id = subscription.customer_metadata.get('user_id')
+            sub_status = str(sub.status.value) if hasattr(sub.status, 'value') else str(sub.status)
 
-        if not user_id:
-            return
-
-        try:
-            user = User.objects.get(id=user_id)
-
-            # Create or update local subscription
-            sub, created = Subscription.objects.update_or_create(
+            # Create or update local subscription record
+            local_sub, created = Subscription.objects.update_or_create(
                 user=user,
                 defaults={
-                    'polar_subscription_id': subscription.id,
-                    'polar_customer_id': subscription.customer_id,
-                    'polar_product_id': subscription.product_id,
-                    'status': 'active',
-                    'current_period_start': subscription.started_at,
-                    'current_period_end': subscription.current_period_end,
-                    'cancel_at_period_end': False,
+                    'polar_subscription_id': sub.id,
+                    'polar_customer_id': sub.customer_id,
+                    'polar_product_id': sub.product_id,
+                    'status': 'active' if sub_status == 'active' else sub_status,
+                    'current_period_start': sub.current_period_start or timezone.now(),
+                    'current_period_end': sub.current_period_end or (timezone.now() + timezone.timedelta(days=30)),
+                    'cancel_at_period_end': sub.cancel_at_period_end,
                 }
             )
 
-            # Update user subscription info
+            # Upgrade user to Pro
             user.subscription_tier = 'pro'
-            user.subscription_end_date = sub.current_period_end
-            user.polar_subscription_id = subscription.id
-            user.save(update_fields=['subscription_tier', 'subscription_end_date', 'polar_subscription_id'])
+            user.subscription_end_date = local_sub.current_period_end
+            user.polar_subscription_id = sub.id
+            if sub.customer_id:
+                user.polar_customer_id = sub.customer_id
+            user.save(update_fields=['subscription_tier', 'subscription_end_date', 'polar_subscription_id', 'polar_customer_id'])
 
-            # Update usage quota
+            # Update usage quota to Pro limits
             usage_quota, _ = UsageQuota.objects.get_or_create(user=user)
-            usage_quota.monthly_limit = settings.USAGE_LIMIT_PRO  # 2000
-            usage_quota.save()
+            usage_quota.monthly_limit = getattr(settings, 'USAGE_LIMIT_PRO', 2000)
+            usage_quota.save(update_fields=['monthly_limit'])
 
-            logger.info(f"Subscription created for user {user.email}")
+            logger.info(f"✅ User {user.email} upgraded to Pro! subscription={sub.id}")
 
         except User.DoesNotExist:
-            logger.error(f"User not found for subscription {subscription.id}")
+            logger.error(f"User {user_id} not found for subscription {sub.id}")
 
-    def handle_subscription_updated(self, event):
-        """Handle subscription updates"""
-        subscription = event.data
+    def _handle_subscription_active(self, event):
+        """Handle subscription becoming active (e.g., after trial or renewal)"""
+        sub = event.data
+        logger.info(f"Subscription active: {sub.id}")
 
         try:
-            sub = Subscription.objects.get(polar_subscription_id=subscription.id)
-            user = sub.user
+            local_sub = Subscription.objects.get(polar_subscription_id=sub.id)
+            user = local_sub.user
+
+            local_sub.status = 'active'
+            local_sub.current_period_start = sub.current_period_start or local_sub.current_period_start
+            local_sub.current_period_end = sub.current_period_end or local_sub.current_period_end
+            local_sub.cancel_at_period_end = sub.cancel_at_period_end
+            local_sub.save()
+
+            # Ensure user is Pro
+            user.subscription_tier = 'pro'
+            user.subscription_end_date = local_sub.current_period_end
+            user.save(update_fields=['subscription_tier', 'subscription_end_date'])
+
+            usage_quota, _ = UsageQuota.objects.get_or_create(user=user)
+            usage_quota.monthly_limit = getattr(settings, 'USAGE_LIMIT_PRO', 2000)
+            usage_quota.save(update_fields=['monthly_limit'])
+
+            logger.info(f"✅ Subscription active for user {user.email}")
+
+        except Subscription.DoesNotExist:
+            logger.warning(f"Subscription {sub.id} not found locally, treating as new")
+            self._handle_subscription_created(event)
+
+    def _handle_subscription_updated(self, event):
+        """Handle subscription updates (renewal, billing changes, etc.)"""
+        sub = event.data
+
+        logger.info(f"Subscription updated: {sub.id}")
+
+        try:
+            local_sub = Subscription.objects.get(polar_subscription_id=sub.id)
+            user = local_sub.user
+
+            sub_status = str(sub.status.value) if hasattr(sub.status, 'value') else str(sub.status)
 
             # Update subscription
-            sub.status = subscription.status
-            sub.current_period_end = subscription.current_period_end
-            sub.cancel_at_period_end = subscription.cancel_at_period_end if hasattr(subscription, 'cancel_at_period_end') else False
-            sub.save()
+            local_sub.status = sub_status
+            if sub.current_period_end:
+                local_sub.current_period_end = sub.current_period_end
+            if sub.current_period_start:
+                local_sub.current_period_start = sub.current_period_start
+            local_sub.cancel_at_period_end = sub.cancel_at_period_end
+            local_sub.save()
 
-            # Update user subscription info
-            if subscription.status == 'active':
+            # Update user based on status
+            if sub_status == 'active':
                 user.subscription_tier = 'pro'
-                user.subscription_end_date = sub.current_period_end
+                user.subscription_end_date = local_sub.current_period_end
                 user.save(update_fields=['subscription_tier', 'subscription_end_date'])
             else:
-                # Only downgrade to free if the paid period has actually ended.
-                # If cancel_at_period_end is set and the period hasn't ended yet,
-                # keep Pro access until the period expires.
+                # Only downgrade to free if the paid period has ended
                 period_ended = (
-                    sub.current_period_end
-                    and sub.current_period_end <= timezone.now()
+                    local_sub.current_period_end
+                    and local_sub.current_period_end <= timezone.now()
                 )
                 if period_ended:
                     user.subscription_tier = 'free'
                     user.subscription_end_date = None
                     user.save(update_fields=['subscription_tier', 'subscription_end_date'])
 
-                    # Reset usage quota to free tier limit
                     try:
                         usage_quota = user.usage_quota
-                        usage_quota.monthly_limit = settings.USAGE_LIMIT_FREE
+                        usage_quota.monthly_limit = getattr(settings, 'USAGE_LIMIT_FREE', 50)
                         usage_quota.save(update_fields=['monthly_limit'])
                     except UsageQuota.DoesNotExist:
                         pass
-                else:
-                    # Period still active — keep Pro but mark the end date
-                    user.subscription_end_date = sub.current_period_end
-                    user.save(update_fields=['subscription_end_date'])
 
-            logger.info(f"Subscription updated for user {user.email}")
+                    logger.info(f"User {user.email} downgraded to free (period ended)")
+                else:
+                    user.subscription_end_date = local_sub.current_period_end
+                    user.save(update_fields=['subscription_end_date'])
+                    logger.info(f"Subscription updated for {user.email}, Pro until {local_sub.current_period_end}")
 
         except Subscription.DoesNotExist:
-            logger.error(f"Subscription not found for {subscription.id}")
+            logger.warning(f"Subscription {sub.id} not found locally during update")
 
-    def handle_subscription_canceled(self, event):
+    def _handle_subscription_canceled(self, event):
         """Handle subscription cancellation"""
-        subscription = event.data
+        sub = event.data
+
+        logger.info(f"Subscription canceled: {sub.id}")
 
         try:
-            sub = Subscription.objects.get(polar_subscription_id=subscription.id)
-            user = sub.user
+            local_sub = Subscription.objects.get(polar_subscription_id=sub.id)
+            user = local_sub.user
 
-            # Update subscription
-            sub.status = 'cancelled'
-            sub.cancel_at_period_end = True
-            sub.save()
+            local_sub.status = 'cancelled'
+            local_sub.cancel_at_period_end = True
+            local_sub.save()
 
-            # If subscription has ended, update user to free tier
-            if subscription.ends_at and subscription.ends_at <= timezone.now():
+            # Check if the billing period has ended
+            ends_at = sub.ends_at or sub.current_period_end
+            if ends_at and ends_at <= timezone.now():
                 user.subscription_tier = 'free'
                 user.subscription_end_date = None
-                user.save()
+                user.save(update_fields=['subscription_tier', 'subscription_end_date'])
 
-                # Reset usage quota to free tier
                 try:
                     usage_quota = user.usage_quota
-                    usage_quota.monthly_limit = settings.USAGE_LIMIT_FREE
-                    usage_quota.save()
+                    usage_quota.monthly_limit = getattr(settings, 'USAGE_LIMIT_FREE', 50)
+                    usage_quota.save(update_fields=['monthly_limit'])
                 except UsageQuota.DoesNotExist:
                     pass
 
-            logger.info(f"Subscription cancelled for user {user.email}")
+                logger.info(f"User {user.email} downgraded to free (period ended)")
+            else:
+                user.subscription_end_date = ends_at
+                user.save(update_fields=['subscription_end_date'])
+                logger.info(f"User {user.email} cancelled but Pro until {ends_at}")
 
         except Subscription.DoesNotExist:
-            logger.error(f"Subscription not found for {subscription.id}")
+            logger.warning(f"Subscription {sub.id} not found locally during cancellation")
+
+    def _handle_subscription_revoked(self, event):
+        """Handle subscription revoked — immediate access removal"""
+        sub = event.data
+
+        logger.info(f"Subscription revoked: {sub.id}")
+
+        try:
+            local_sub = Subscription.objects.get(polar_subscription_id=sub.id)
+            user = local_sub.user
+
+            local_sub.status = 'cancelled'
+            local_sub.save()
+
+            user.subscription_tier = 'free'
+            user.subscription_end_date = None
+            user.save(update_fields=['subscription_tier', 'subscription_end_date'])
+
+            try:
+                usage_quota = user.usage_quota
+                usage_quota.monthly_limit = getattr(settings, 'USAGE_LIMIT_FREE', 50)
+                usage_quota.save(update_fields=['monthly_limit'])
+            except UsageQuota.DoesNotExist:
+                pass
+
+            logger.info(f"User {user.email} downgraded to free (subscription revoked)")
+
+        except Subscription.DoesNotExist:
+            logger.warning(f"Subscription {sub.id} not found locally during revocation")
+
+    # ─── Customer Handlers ──────────────────────────────────
+
+    def _handle_customer_created(self, event):
+        """Handle customer creation on Polar — link to local user"""
+        customer = event.data
+        metadata = customer.metadata or {}
+        user_id = metadata.get('user_id')
+
+        logger.info(f"Customer created: {customer.id}, email={customer.email}, user_id={user_id}")
+
+        if user_id:
+            try:
+                user = User.objects.get(id=user_id)
+                user.polar_customer_id = customer.id
+                user.save(update_fields=['polar_customer_id'])
+                logger.info(f"Linked Polar customer {customer.id} to user {user.email}")
+            except User.DoesNotExist:
+                logger.warning(f"User {user_id} not found for customer {customer.id}")
+        elif customer.email:
+            try:
+                user = User.objects.get(email=customer.email)
+                user.polar_customer_id = customer.id
+                user.save(update_fields=['polar_customer_id'])
+                logger.info(f"Linked Polar customer {customer.id} to user {user.email} (matched by email)")
+            except User.DoesNotExist:
+                logger.info(f"No user found for customer email {customer.email}")
+
+    def _handle_customer_updated(self, event):
+        """Handle customer update on Polar"""
+        customer = event.data
+        logger.info(f"Customer updated: {customer.id}, email={customer.email}")
