@@ -132,7 +132,7 @@ const CoverLetterWriter: React.FC<CoverLetterWriterProps> = ({ tool, isProcessin
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Key Skills <span className="text-gray-400 font-normal">(optional)</span>
+            Key Skills <span className="text-gray-400 font-normal">(required)</span>
           </label>
           <input
             type="text"
@@ -145,7 +145,7 @@ const CoverLetterWriter: React.FC<CoverLetterWriterProps> = ({ tool, isProcessin
 
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Job Description <span className="text-gray-400 font-normal">(optional — paste for highly tailored results)</span>
+            Job Description <span className="text-gray-400 font-normal">(paste for highly tailored results)</span>
           </label>
           <textarea
             value={jobDescription}
