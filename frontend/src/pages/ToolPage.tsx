@@ -219,8 +219,8 @@ const ToolPage: React.FC = () => {
 
   const ToolComponent = toolComponents[tool.slug];
 
-  if (!ToolComponent || !tool.is_implemented) {
-    // Show coming soon for unimplemented tools
+  if (!ToolComponent) {
+    // Show coming soon for tools without a frontend component
     return (
       <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8">
         <Link

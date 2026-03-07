@@ -183,7 +183,57 @@ class Command(BaseCommand):
                     'topics': ['linked_list', 'trees', 'heap', 'hashing', 'discrete_math'],
                     'features': ['visualization', 'quiz', 'step_by_step']
                 }
-            }
+            },
+            {
+                'name': 'AI Blog Post Generator',
+                'slug': 'blog-post-generator',
+                'description': 'Generate complete, SEO-optimized blog posts with structured sections, meta descriptions, tags, and social media snippets on any topic.',
+                'category': 'writing',
+                'icon': 'newspaper',
+                'is_premium': True,
+                'is_implemented': True,
+                'config': {'max_length': 10000}
+            },
+            {
+                'name': 'YouTube Script Writer',
+                'slug': 'youtube-script-writer',
+                'description': 'Create engaging YouTube video scripts with hooks, intros, visual cue notes, segment breakdowns, outros, and optimized descriptions with tags.',
+                'category': 'writing',
+                'icon': 'film',
+                'is_premium': True,
+                'is_implemented': True,
+                'config': {'max_duration': 30}
+            },
+            {
+                'name': 'AI Cover Letter Writer',
+                'slug': 'cover-letter-writer',
+                'description': 'Craft personalized, job-specific cover letters that highlight your strengths and match the role — complete with email subject lines and customization tips.',
+                'category': 'writing',
+                'icon': 'envelope-open',
+                'is_premium': False,
+                'is_implemented': True,
+                'config': {'max_length': 5000}
+            },
+            {
+                'name': 'Ad Copy Generator',
+                'slug': 'ad-copy-generator',
+                'description': 'Generate high-converting ad copy for Google, Facebook, Instagram, LinkedIn, and TikTok with multiple variations, targeting suggestions, and A/B testing tips.',
+                'category': 'seo',
+                'icon': 'megaphone',
+                'is_premium': True,
+                'is_implemented': True,
+                'config': {'max_variations': 5}
+            },
+            {
+                'name': 'AI Document Analyzer',
+                'slug': 'document-analyzer',
+                'description': 'Analyze any document or text — get summaries, key findings, themes, entity extraction, action items, sentiment analysis, and Q&A answers powered by AI.',
+                'category': 'utility',
+                'icon': 'document-magnifying-glass',
+                'is_premium': True,
+                'is_implemented': True,
+                'config': {'max_length': 50000}
+            },
         ]
 
         created_count = 0

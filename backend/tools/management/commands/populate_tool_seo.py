@@ -561,6 +561,138 @@ Build stronger arguments and analyze logical reasoning with LogiForge. This AI-p
 - **Reasoning analysis**: Evaluate the strength of arguments
 - **Critical thinking**: Improve analytical skills with AI guidance''',
     },
+    'blog-post-generator': {
+        'meta_title': 'Free AI Blog Post Generator — Create Full Articles Instantly',
+        'meta_description': 'Generate SEO-optimized blog posts with Montlify\'s AI Blog Post Generator. Choose tone, length, and get structured articles with headings, tags, and meta descriptions.',
+        'keywords': 'AI blog writer, blog post generator, AI article writer, SEO blog tool, content generator, AI blogging tool, free blog writer',
+        'long_description': '''## AI Blog Post Generator
+
+Create complete, well-structured blog posts in seconds. Montlify's Blog Post Generator uses advanced AI to write articles with proper headings, SEO metadata, tags, and social media snippets.
+
+### Key Features
+- **Multiple tones**: Professional, casual, academic, persuasive, storytelling, humorous
+- **Adjustable length**: Short (~500 words), medium (~1000 words), or long (~2000 words)
+- **SEO-ready output**: Includes meta descriptions, tags, and social snippets
+- **Structured sections**: Automatically organized with clear headings
+- **Instant results**: Full articles generated in under 30 seconds
+
+### Who Is This For?
+- **Content marketers**: Quickly draft blog posts for campaigns
+- **Bloggers**: Overcome writer's block with AI-generated first drafts
+- **SEO specialists**: Generate keyword-optimized content at scale
+- **Small business owners**: Create professional blog content without hiring writers
+
+### How It Works
+1. Enter your topic and optional keywords
+2. Select tone and desired length
+3. Click "Generate Blog Post" and get a complete article with sections, tags, and metadata''',
+    },
+    'youtube-script-writer': {
+        'meta_title': 'Free AI YouTube Script Writer — Video Scripts in Seconds',
+        'meta_description': 'Write engaging YouTube video scripts with Montlify\'s AI Script Writer. Choose duration, style, and get complete scripts with hooks, intros, visual cues, and CTAs.',
+        'keywords': 'YouTube script writer, AI video script, YouTube script generator, video content AI, script writing tool, YouTube creator tool',
+        'long_description': '''## AI YouTube Script Writer
+
+Create professional YouTube video scripts tailored to your content style and target duration. Get complete scripts with attention-grabbing hooks, structured segments, visual notes, and audience engagement prompts.
+
+### Key Features
+- **Duration presets**: 1-minute shorts to 20+ minute deep dives
+- **Multiple styles**: Educational, entertaining, tutorial, vlog, review, storytelling, commentary
+- **Color-coded sections**: Hook, intro, body segments, visual notes, outro — all clearly marked
+- **Visual cues**: Includes camera directions and B-roll suggestions
+- **YouTube-ready**: Generates video descriptions and tag suggestions
+
+### Who Is This For?
+- **YouTubers**: Plan and script videos faster
+- **Video marketers**: Create consistent video content at scale
+- **Educators**: Script online lessons and course content
+- **Podcasters**: Outline video podcast episodes
+
+### How It Works
+1. Enter your video topic and optional key points
+2. Select target duration and content style
+3. Click "Write Script" and get a complete script with segments, visual cues, and descriptions''',
+    },
+    'cover-letter-writer': {
+        'meta_title': 'Free AI Cover Letter Writer — Job-Specific Letters Instantly',
+        'meta_description': 'Generate personalized, professional cover letters with Montlify\'s AI. Paste a job description, add your experience, and get a tailored cover letter in seconds.',
+        'keywords': 'AI cover letter generator, cover letter writer, job application letter, AI cover letter tool, professional cover letter, free cover letter maker',
+        'long_description': '''## AI Cover Letter Writer
+
+Create compelling, personalized cover letters tailored to specific job descriptions. Montlify's Cover Letter Writer analyzes the role and highlights your relevant experience to make a strong first impression.
+
+### Key Features
+- **Job-tailored**: Analyzes the job description and matches your skills
+- **Multiple tones**: Professional, enthusiastic, confident, conversational, formal
+- **Strength analysis**: Highlights your key qualifications for the role
+- **Customization tips**: Provides guidance on personalizing the letter further
+- **Copy-ready format**: Proper business letter formatting with subject line
+
+### Who Is This For?
+- **Job seekers**: Write targeted cover letters for each application
+- **Career changers**: Frame transferable skills for new industries
+- **Students & graduates**: Create professional letters for internships and first jobs
+- **Recruiters**: Draft outreach templates for candidates
+
+### How It Works
+1. Paste the job description and your relevant experience
+2. Select your desired tone
+3. Click "Generate Cover Letter" and get a tailored, professional letter ready to send''',
+    },
+    'ad-copy-generator': {
+        'meta_title': 'Free AI Ad Copy Generator — Ads for Google, Facebook & More',
+        'meta_description': 'Generate high-converting ad copy for Google, Facebook, Instagram, LinkedIn, and Twitter with Montlify\'s AI Ad Copy Generator. Multiple variations with CTAs and targeting tips.',
+        'keywords': 'AI ad copy generator, ad writing tool, Google Ads copy, Facebook ad generator, ad copywriting AI, marketing copy tool, PPC ad writer',
+        'long_description': '''## AI Ad Copy Generator
+
+Create platform-optimized advertising copy that converts. Generate multiple ad variations with headlines, descriptions, calls-to-action, and strategic recommendations for Google, Facebook, Instagram, LinkedIn, and Twitter/X.
+
+### Key Features
+- **5 platforms**: Google Ads, Facebook, Instagram, LinkedIn, Twitter/X
+- **Multiple variations**: Generate 1-5 ad variations per request
+- **Platform-optimized**: Character counts and formats match each platform's specs
+- **Strategic notes**: Includes targeting suggestions and A/B testing tips
+- **Multiple tones**: Professional, casual, urgent, inspirational, humorous, bold
+
+### Who Is This For?
+- **Digital marketers**: Create ad copy at scale across platforms
+- **Small business owners**: Write professional ads without an agency
+- **PPC specialists**: Generate test variations for campaigns
+- **Social media managers**: Create engaging sponsored content
+
+### How It Works
+1. Enter your product/service and target audience
+2. Select the platform, tone, and number of variations
+3. Click "Generate Ad Copy" and get ready-to-use ads with CTAs and strategy tips''',
+    },
+    'document-analyzer': {
+        'meta_title': 'Free AI Document Analyzer — Summarize & Extract Insights',
+        'meta_description': 'Analyze any document with Montlify\'s AI. Get summaries, key findings, entity extraction, action items, and Q&A from articles, reports, contracts, and research papers.',
+        'keywords': 'AI document analyzer, text analysis tool, document summarizer, entity extraction, AI text summarizer, document insights tool, text mining AI',
+        'long_description': '''## AI Document Analyzer
+
+Extract insights, summaries, and actionable intelligence from any document. Montlify's Document Analyzer uses AI to understand your text and deliver structured analysis including key findings, themes, entities, action items, and direct answers to your questions.
+
+### Key Features
+- **5 analysis modes**: Comprehensive, summary, Q&A, entity extraction, action items
+- **Entity extraction**: Identifies people, organizations, dates, and locations
+- **Q&A capability**: Ask questions about the document and get direct answers
+- **Action items**: Extracts tasks with priority levels (high, medium, low)
+- **Statistics**: Word count, reading level, estimated read time, sentiment analysis
+
+### Who Is This For?
+- **Researchers**: Quickly extract key findings from papers and reports
+- **Legal professionals**: Analyze contracts and identify key clauses
+- **Business analysts**: Summarize lengthy reports and extract action items
+- **Students**: Understand and break down complex academic texts
+- **Project managers**: Extract tasks and deadlines from meeting notes
+
+### How It Works
+1. Paste your document text (up to 50,000 characters)
+2. Select your analysis type (or choose comprehensive for everything)
+3. Optionally add questions for Q&A mode
+4. Click "Analyze Document" and get structured insights in seconds''',
+    },
 }
 
 
