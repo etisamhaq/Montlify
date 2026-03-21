@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
+import PromoVideoSection from '../components/PromoVideoSection';
 import { useAuthStore } from '../store/authStore';
 import { PERSONAS, personaColors } from '../config/personas';
 import {
@@ -263,6 +264,12 @@ const HomePage: React.FC = () => {
               >
                 Explore All Tools
               </Link>
+              <a
+                href="#product-demo"
+                className="px-8 py-4 bg-transparent text-primary-700 dark:text-primary-300 font-semibold rounded-xl border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200"
+              >
+                Watch 60-sec Demo
+              </a>
             </div>
 
             {/* Trust badges */}
@@ -283,6 +290,8 @@ const HomePage: React.FC = () => {
           </motion.div>
         </div>
       </div>
+
+      <PromoVideoSection ctaLink={ctaLink} />
 
       {/* Tool Categories Section */}
       <div className="py-24 bg-gray-50 dark:bg-gray-900">

@@ -37,7 +37,7 @@ const plans = [
     priceId: '5724c683-82a7-4085-b011-d78774adddeb', // Current active price ID
     features: [
       '2,000 uses per month',
-      'All 20+ AI tools included',
+      'All 38+ AI tools included',
       'Essay Writer, Quiz Generator, Research Assistant',
       'VisiSense AI, Video Chat, Image Comparison',
       'Content Calendar, Course Outline Creator',
