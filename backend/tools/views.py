@@ -6,13 +6,16 @@ from rest_framework.viewsets import ModelViewSet
 from rest_framework.throttling import AnonRateThrottle
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Q
+from django.db.models import Q, Count
 from django.conf import settings
 import os
 import time
 import logging
 
-from .models import Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary
+from .models import (
+    Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary,
+    MarketplaceTool, MarketplaceSubmission, MarketplaceToolClick
+)
 from .serializers import (
     ToolSerializer, ToolUsageSerializer, DocumentSerializer,
     TemplateSerializer, SavedResultSerializer,
@@ -21,6 +24,8 @@ from .serializers import (
     OutlineGeneratorSerializer, TranslationSerializer, TitleGeneratorSerializer,
     ToneAnalyzerSerializer, CitationGeneratorSerializer, FlashcardGeneratorSerializer,
     QuizGeneratorSerializer, MetaDescriptionSerializer, KeywordExtractorSerializer,
+    MarketplaceToolSerializer, MarketplaceToolDetailSerializer,
+    MarketplaceSubmissionSerializer, MarketplaceToolClickSerializer,
 )
 from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
@@ -29,6 +34,7 @@ from .ai_service import AIService
 from .permissions import HasUsageQuota
 
 logger = logging.getLogger(__name__)
+MARKETPLACE_TOOL_SLUGS = ['prepza', 'logiforge', 'vixora', 'slideo']
 
 
 class ToolListView(generics.ListAPIView):
@@ -38,7 +44,7 @@ class ToolListView(generics.ListAPIView):
     pagination_class = None  # Return all tools without pagination
 
     def get_queryset(self):
-        queryset = Tool.objects.filter(is_active=True)
+        queryset = Tool.objects.filter(is_active=True).exclude(slug__in=MARKETPLACE_TOOL_SLUGS)
         category = self.request.query_params.get('category')
         if category:
             queryset = queryset.filter(category=category)
@@ -57,12 +63,124 @@ class ToolDetailView(generics.RetrieveAPIView):
     lookup_field = 'slug'
 
     def get_queryset(self):
-        return Tool.objects.filter(is_active=True)
+        return Tool.objects.filter(is_active=True).exclude(slug__in=MARKETPLACE_TOOL_SLUGS)
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context['request'] = self.request
         return context
+
+
+class MarketplaceToolListView(APIView):
+    """List approved marketplace tools with filtering for frontend discovery."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        queryset = MarketplaceTool.objects.filter(
+            is_active=True,
+            moderation_status='approved'
+        )
+
+        category = request.query_params.get('category')
+        if category and category != 'all':
+            queryset = queryset.filter(category=category)
+
+        pricing = request.query_params.get('pricing', 'all')
+        if pricing == 'free':
+            queryset = queryset.filter(is_free=True)
+        elif pricing == 'paid':
+            queryset = queryset.filter(is_free=False)
+
+        featured = request.query_params.get('featured')
+        if featured in ('true', '1'):
+            queryset = queryset.filter(is_featured=True)
+
+        sort = request.query_params.get('sort', 'featured')
+        if sort == 'newest':
+            queryset = queryset.order_by('-created_at')
+        elif sort == 'oldest':
+            queryset = queryset.order_by('created_at')
+        elif sort == 'name':
+            queryset = queryset.order_by('name')
+        else:
+            queryset = queryset.order_by('-is_featured', 'sort_order', '-created_at')
+
+        serializer = MarketplaceToolSerializer(queryset, many=True)
+        return Response({
+            'count': queryset.count(),
+            'results': serializer.data,
+            'can_submit_tools': bool(getattr(settings, 'MARKETPLACE_SUBMISSIONS_ENABLED', False)),
+            'submission_status': 'coming_soon',
+        })
+
+
+class MarketplaceToolDetailView(APIView):
+    """Get trust metadata and details before outbound redirect."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug):
+        queryset = MarketplaceTool.objects.filter(
+            slug=slug,
+            is_active=True,
+            moderation_status='approved'
+        ).annotate(clicks_count=Count('clicks'))
+        tool = get_object_or_404(queryset)
+        serializer = MarketplaceToolDetailSerializer(tool)
+        return Response(serializer.data)
+
+
+class MarketplaceToolClickView(APIView):
+    """Track outbound click before redirecting user to external tool."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, slug):
+        tool = get_object_or_404(
+            MarketplaceTool,
+            slug=slug,
+            is_active=True,
+            moderation_status='approved'
+        )
+        serializer = MarketplaceToolClickSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        MarketplaceToolClick.objects.create(
+            tool=tool,
+            user=request.user if request.user.is_authenticated else None,
+            source=serializer.validated_data.get('source', 'marketplace'),
+            referrer_path=request.data.get('referrer_path', ''),
+            user_agent=request.META.get('HTTP_USER_AGENT', '')[:1000],
+        )
+
+        return Response({'ok': True, 'external_url': tool.external_url})
+
+
+class MarketplaceSubmissionView(APIView):
+    """Create/list user submissions for future marketplace creator onboarding."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        submissions = MarketplaceSubmission.objects.filter(submitted_by=request.user).order_by('-created_at')
+        serializer = MarketplaceSubmissionSerializer(submissions, many=True)
+        return Response({
+            'can_submit': bool(getattr(settings, 'MARKETPLACE_SUBMISSIONS_ENABLED', False)),
+            'submission_status': 'coming_soon',
+            'results': serializer.data,
+        })
+
+    def post(self, request):
+        if not bool(getattr(settings, 'MARKETPLACE_SUBMISSIONS_ENABLED', False)):
+            return Response(
+                {
+                    'error': 'Marketplace submissions are not open yet.',
+                    'submission_status': 'coming_soon',
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = MarketplaceSubmissionSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        submission = serializer.save()
+        return Response(MarketplaceSubmissionSerializer(submission).data, status=status.HTTP_201_CREATED)
 
 
 class BaseToolView(APIView):

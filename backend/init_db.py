@@ -14,7 +14,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
 django.setup()
 
 from django.contrib.auth import get_user_model
-from tools.models import Tool, Template
+from tools.models import Tool, Template, MarketplaceTool
 
 User = get_user_model()
 
@@ -306,24 +306,6 @@ def create_tools():
             'is_implemented': True,
         },
         {
-            'name': 'PrepZa — Data Platform',
-            'slug': 'prepza',
-            'description': 'AI-powered mock interviews with real-time feedback, scoring, and personalized improvement tips for any role.',
-            'category': 'utility',
-            'icon': 'academic-cap',
-            'is_premium': True,
-            'is_implemented': True,
-        },
-        {
-            'name': 'LogiForge — Logic Builder',
-            'slug': 'logiforge',
-            'description': 'Visual programming logic builder that helps you plan, debug, and understand complex code flows with AI assistance.',
-            'category': 'utility',
-            'icon': 'code-bracket',
-            'is_premium': True,
-            'is_implemented': True,
-        },
-        {
             'name': 'AI Blog Post Generator',
             'slug': 'blog-post-generator',
             'description': 'Generate complete, SEO-optimized blog posts with structured sections, meta descriptions, tags, and social media snippets on any topic.',
@@ -445,6 +427,76 @@ Sincerely,
     print(f"Created {len(templates)} templates")
 
 
+def create_marketplace_tools():
+    """Create curated external marketplace tools."""
+    marketplace_tools = [
+        {
+            'name': 'Prepza',
+            'slug': 'prepza',
+            'description': 'Data platform for practical data workflows and utilities.',
+            'category': 'data',
+            'external_url': 'https://prepza.onrender.com/',
+            'icon': 'chart-bar',
+            'is_free': True,
+            'is_featured': True,
+            'verified': True,
+            'moderation_status': 'approved',
+            'owner_name': 'Prepza Team',
+        },
+        {
+            'name': 'Logiforge',
+            'slug': 'logiforge',
+            'description': 'DSA and discrete math logic builder for structured practice.',
+            'category': 'education',
+            'external_url': 'https://logiforge-frontend.onrender.com/',
+            'icon': 'academic-cap',
+            'is_free': True,
+            'is_featured': True,
+            'verified': True,
+            'moderation_status': 'approved',
+            'owner_name': 'Logiforge Team',
+        },
+        {
+            'name': 'Vixora',
+            'slug': 'vixora',
+            'description': 'AI-powered creative tool for visual ideation and content workflows.',
+            'category': 'creative',
+            'external_url': 'https://vixora-frontend.onrender.com/',
+            'icon': 'sparkles',
+            'is_free': True,
+            'is_featured': True,
+            'verified': True,
+            'moderation_status': 'approved',
+            'owner_name': 'Vixora Team',
+        },
+        {
+            'name': 'Slideo',
+            'slug': 'slideo',
+            'description': 'AI presentation assistant for creating polished slide decks quickly.',
+            'category': 'productivity',
+            'external_url': 'https://presentation-frontend-tkem.onrender.com/',
+            'icon': 'document-text',
+            'is_free': True,
+            'is_featured': True,
+            'verified': True,
+            'moderation_status': 'approved',
+            'owner_name': 'Slideo Team',
+        },
+    ]
+
+    for index, tool_data in enumerate(marketplace_tools):
+        MarketplaceTool.objects.update_or_create(
+            slug=tool_data['slug'],
+            defaults={
+                **tool_data,
+                'sort_order': index,
+                'is_active': True,
+            }
+        )
+
+    print(f"Created {len(marketplace_tools)} marketplace tools")
+
+
 def create_superuser():
     """Create a superuser if it doesn't exist. Reads credentials from env vars."""
     email = os.environ.get('DJANGO_SUPERUSER_EMAIL', '')
@@ -470,5 +522,6 @@ if __name__ == '__main__':
     print("Initializing database...")
     create_tools()
     create_templates()
+    create_marketplace_tools()
     create_superuser()
     print("Database initialization complete!")
