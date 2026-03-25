@@ -291,6 +291,10 @@ RATE_LIMIT_PRO = {
 USAGE_LIMIT_FREE = 50  # 50 uses per month for free users
 USAGE_LIMIT_PRO = 2000  # 2000 uses per month for pro users (effectively unlimited)
 
+# Marketplace settings
+# If True, authenticated users can submit external tools for review.
+MARKETPLACE_SUBMISSIONS_ENABLED = os.getenv('MARKETPLACE_SUBMISSIONS_ENABLED', 'True').lower() == 'true'
+
 # Free tier tool slugs - these tools are available to free users
 FREE_TOOL_SLUGS = [
     'paraphrase',

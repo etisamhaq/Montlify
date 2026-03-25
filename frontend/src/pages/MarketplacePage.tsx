@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../services/api';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
+import { toast } from 'react-hot-toast';
 import {
   ArrowTopRightOnSquareIcon,
   SparklesIcon,
@@ -12,6 +13,7 @@ import {
   PlusCircleIcon,
   FunnelIcon,
   CheckBadgeIcon,
+  PaperAirplaneIcon,
 } from '@heroicons/react/24/outline';
 
 interface MarketplaceTool {
@@ -43,12 +45,28 @@ interface MarketplaceResponse {
   submission_status: 'coming_soon' | string;
 }
 
+interface MarketplaceSubmissionPayload {
+  tool_name: string;
+  tool_url: string;
+  category: string;
+  contact_email: string;
+  description: string;
+}
+
 const MarketplacePage: React.FC = () => {
   usePageTitle('Marketplace', 'Discover external AI tools in the Montlify Marketplace. Free to access for logged-in users.');
   const [category, setCategory] = useState('all');
   const [pricing, setPricing] = useState<'all' | 'free' | 'paid'>('all');
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sort, setSort] = useState<'featured' | 'newest'>('featured');
+  const [formData, setFormData] = useState<MarketplaceSubmissionPayload>({
+    tool_name: '',
+    tool_url: '',
+    category: '',
+    contact_email: '',
+    description: '',
+  });
+  const [showThanksMessage, setShowThanksMessage] = useState(false);
 
   const { data, isLoading, error } = useQuery<MarketplaceResponse>({
     queryKey: ['marketplace-tools', category, pricing, featuredOnly, sort],
@@ -64,6 +82,38 @@ const MarketplacePage: React.FC = () => {
   });
 
   const tools = data?.results || [];
+  const submissionsEnabled = Boolean(data?.can_submit_tools);
+
+  const submitToolMutation = useMutation({
+    mutationFn: (payload: MarketplaceSubmissionPayload) =>
+      apiClient.post('/tools/marketplace/submissions/', payload),
+    onSuccess: () => {
+      setShowThanksMessage(true);
+      setFormData({
+        tool_name: '',
+        tool_url: '',
+        category: '',
+        contact_email: '',
+        description: '',
+      });
+      toast.success('Thanks! Your submission is now in review.');
+    },
+    onError: (err: any) => {
+      const message = err?.response?.data?.detail || 'Failed to submit tool. Please try again.';
+      toast.error(message);
+    },
+  });
+
+  const handleFormChange = (field: keyof MarketplaceSubmissionPayload, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setShowThanksMessage(false);
+    submitToolMutation.mutate(formData);
+  };
+
   const categories = useMemo(() => {
     const unique = Array.from(new Set((data?.results || []).map((t) => t.category).filter(Boolean)));
     return ['all', ...unique];
@@ -217,51 +267,85 @@ const MarketplacePage: React.FC = () => {
         >
           <div className="flex items-center gap-3 text-primary-700 dark:text-primary-300">
             <PlusCircleIcon className="h-6 w-6" />
-            <h2 className="text-xl font-semibold">Add Your Tool (Coming Soon)</h2>
+            <h2 className="text-xl font-semibold">
+              {submissionsEnabled ? 'Add Your Tool' : 'Add Your Tool (Coming Soon)'}
+            </h2>
           </div>
-          <p className="mt-3 text-gray-700 dark:text-gray-300">
-            Soon, creators will be able to submit and list their own AI tools in the Montlify Marketplace.
-            We’re preparing review, quality, and trust systems before opening submissions.
-          </p>
-          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3 opacity-70">
-            <input
-              disabled
-              placeholder="Tool Name"
-              className="input cursor-not-allowed"
-            />
-            <input
-              disabled
-              placeholder="Tool URL"
-              className="input cursor-not-allowed"
-            />
-            <input
-              disabled
-              placeholder="Category"
-              className="input cursor-not-allowed"
-            />
-            <input
-              disabled
-              placeholder="Contact Email"
-              className="input cursor-not-allowed"
-            />
-            <textarea
-              disabled
-              placeholder="Tool Description"
-              className="input md:col-span-2 min-h-[90px] cursor-not-allowed"
-            />
-          </div>
-          <div className="mt-4 inline-flex items-center gap-2 text-sm text-primary-700 dark:text-primary-300 font-medium">
-            <RocketLaunchIcon className="h-4 w-4" />
-            Submission portal launch planned in a future release
-          </div>
-          <div className="mt-4">
-            <button
-              disabled
-              className="rounded-lg px-4 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-semibold cursor-not-allowed"
-            >
-              Submit Tool (Coming Soon)
-            </button>
-          </div>
+          {submissionsEnabled ? (
+            <>
+              <p className="mt-3 text-gray-700 dark:text-gray-300">
+                Submit your AI product and our team will review it for quality, trust, and user value.
+              </p>
+
+              {showThanksMessage && (
+                <div className="mt-4 rounded-lg border border-green-300 bg-green-50 dark:bg-green-900/20 dark:border-green-700 p-4 text-green-800 dark:text-green-300 text-sm">
+                  Thanks! Our team will review your tool, and if approved, we’ll add it to the marketplace.
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Tool Name"
+                  value={formData.tool_name}
+                  onChange={(e) => handleFormChange('tool_name', e.target.value)}
+                  className="input"
+                />
+                <input
+                  required
+                  type="url"
+                  placeholder="Tool URL"
+                  value={formData.tool_url}
+                  onChange={(e) => handleFormChange('tool_url', e.target.value)}
+                  className="input"
+                />
+                <input
+                  required
+                  placeholder="Category"
+                  value={formData.category}
+                  onChange={(e) => handleFormChange('category', e.target.value)}
+                  className="input"
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="Contact Email"
+                  value={formData.contact_email}
+                  onChange={(e) => handleFormChange('contact_email', e.target.value)}
+                  className="input"
+                />
+                <textarea
+                  required
+                  placeholder="Tool Description"
+                  value={formData.description}
+                  onChange={(e) => handleFormChange('description', e.target.value)}
+                  className="input md:col-span-2 min-h-[90px]"
+                />
+
+                <div className="md:col-span-2 mt-1">
+                  <button
+                    type="submit"
+                    disabled={submitToolMutation.isPending}
+                    className="inline-flex items-center rounded-lg px-4 py-2.5 bg-primary-600 text-white font-semibold hover:bg-primary-500 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {submitToolMutation.isPending ? 'Submitting...' : 'Submit Tool'}
+                    <PaperAirplaneIcon className="h-4 w-4 ml-2" />
+                  </button>
+                </div>
+              </form>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-gray-700 dark:text-gray-300">
+                Soon, creators will be able to submit and list their own AI tools in the Montlify Marketplace.
+                We’re preparing review, quality, and trust systems before opening submissions.
+              </p>
+              <div className="mt-4 inline-flex items-center gap-2 text-sm text-primary-700 dark:text-primary-300 font-medium">
+                <RocketLaunchIcon className="h-4 w-4" />
+                Submission portal launch planned in a future release
+              </div>
+            </>
+          )}
         </motion.div>
 
         <div className="mt-10 text-center">
