@@ -325,8 +325,6 @@ PREMIUM_TOOL_SLUGS = [
     'image-comparison',
     'tone-analyzer',
     'plagiarism-check',
-    'logiforge',
-    'prepza',
     'content-repurposer',
     'resume-builder',
     'code-generator',

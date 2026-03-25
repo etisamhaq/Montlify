@@ -78,8 +78,6 @@ const relatedToolsMap: Record<string, string[]> = {
   'roadmap-builder': ['course-outline-creator', 'outline-generator', 'decision-matrix-builder', 'itinerary-planner'],
   'decision-matrix-builder': ['roadmap-builder', 'research-assistant', 'outline-generator', 'code-generator'],
   'itinerary-planner': ['roadmap-builder', 'content-calendar', 'outline-generator', 'decision-matrix-builder'],
-  'prepza': ['quiz-generator', 'flashcard-creator', 'course-outline-creator', 'research-assistant'],
-  'logiforge': ['research-assistant', 'essay-writer', 'decision-matrix-builder', 'outline-generator'],
 };
 
 // Extract FAQ from long_description if present

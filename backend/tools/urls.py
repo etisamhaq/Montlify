@@ -13,6 +13,9 @@ urlpatterns = [
     # Tool list
     path('', views.ToolListView.as_view(), name='tool_list'),
     path('marketplace/', views.MarketplaceToolListView.as_view(), name='marketplace_tool_list'),
+    path('marketplace/submissions/', views.MarketplaceSubmissionView.as_view(), name='marketplace_submissions'),
+    path('marketplace/<slug:slug>/', views.MarketplaceToolDetailView.as_view(), name='marketplace_tool_detail'),
+    path('marketplace/<slug:slug>/click/', views.MarketplaceToolClickView.as_view(), name='marketplace_tool_click'),
 
     # AI-powered tools (specific endpoints must come before slug pattern)
     path('paraphrase/', views.ParaphraseView.as_view(), name='paraphrase'),

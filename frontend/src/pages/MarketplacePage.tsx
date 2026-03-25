@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
@@ -10,15 +10,30 @@ import {
   SparklesIcon,
   RocketLaunchIcon,
   PlusCircleIcon,
+  FunnelIcon,
+  CheckBadgeIcon,
 } from '@heroicons/react/24/outline';
 
 interface MarketplaceTool {
+  id: string;
   name: string;
   slug: string;
   description: string;
+  category: string;
   external_url: string;
   icon: string;
   is_free: boolean;
+  is_featured: boolean;
+  owner: {
+    name: string;
+    website: string;
+  };
+  trust: {
+    verified: boolean;
+    last_reviewed_at: string | null;
+    uptime_percentage: number | null;
+  };
+  created_at: string;
 }
 
 interface MarketplaceResponse {
@@ -30,13 +45,29 @@ interface MarketplaceResponse {
 
 const MarketplacePage: React.FC = () => {
   usePageTitle('Marketplace', 'Discover external AI tools in the Montlify Marketplace. Free to access for logged-in users.');
+  const [category, setCategory] = useState('all');
+  const [pricing, setPricing] = useState<'all' | 'free' | 'paid'>('all');
+  const [featuredOnly, setFeaturedOnly] = useState(false);
+  const [sort, setSort] = useState<'featured' | 'newest'>('featured');
 
   const { data, isLoading, error } = useQuery<MarketplaceResponse>({
-    queryKey: ['marketplace-tools'],
-    queryFn: () => apiClient.get('/tools/marketplace/'),
+    queryKey: ['marketplace-tools', category, pricing, featuredOnly, sort],
+    queryFn: () =>
+      apiClient.get('/tools/marketplace/', {
+        params: {
+          category,
+          pricing,
+          featured: featuredOnly ? 'true' : undefined,
+          sort,
+        },
+      }),
   });
 
   const tools = data?.results || [];
+  const categories = useMemo(() => {
+    const unique = Array.from(new Set((data?.results || []).map((t) => t.category).filter(Boolean)));
+    return ['all', ...unique];
+  }, [data]);
 
   return (
     <div className="bg-white dark:bg-gray-900 min-h-screen">
@@ -65,6 +96,59 @@ const MarketplacePage: React.FC = () => {
           </p>
         </motion.div>
 
+        <div className="mt-10 rounded-2xl border border-gray-200 dark:border-gray-700 p-4 bg-gray-50 dark:bg-gray-800/40">
+          <div className="flex items-center gap-2 mb-3 text-sm text-gray-600 dark:text-gray-300">
+            <FunnelIcon className="h-4 w-4" />
+            Filters
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <select
+              className="input"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Filter by category"
+            >
+              {categories.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'all' ? 'All Categories' : c.charAt(0).toUpperCase() + c.slice(1)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="input"
+              value={pricing}
+              onChange={(e) => setPricing(e.target.value as 'all' | 'free' | 'paid')}
+              aria-label="Filter by pricing"
+            >
+              <option value="all">All Pricing</option>
+              <option value="free">Free</option>
+              <option value="paid">Paid</option>
+            </select>
+
+            <select
+              className="input"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as 'featured' | 'newest')}
+              aria-label="Sort tools"
+            >
+              <option value="featured">Featured First</option>
+              <option value="newest">Newest</option>
+            </select>
+
+            <button
+              onClick={() => setFeaturedOnly((v) => !v)}
+              className={`rounded-lg px-4 py-2.5 text-sm font-medium border transition-colors ${
+                featuredOnly
+                  ? 'bg-primary-600 text-white border-primary-600'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700'
+              }`}
+            >
+              Featured Only
+            </button>
+          </div>
+        </div>
+
         {isLoading ? (
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6">
             {[1, 2, 3, 4].map((i) => (
@@ -91,21 +175,35 @@ const MarketplacePage: React.FC = () => {
                   <div>
                     <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{tool.name}</h3>
                     <p className="mt-2 text-gray-600 dark:text-gray-300">{tool.description}</p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      <span className="px-2 py-1 rounded bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 capitalize">
+                        {tool.category}
+                      </span>
+                      {tool.is_featured && (
+                        <span className="px-2 py-1 rounded bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-300">
+                          Featured
+                        </span>
+                      )}
+                      {tool.trust?.verified && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300">
+                          <CheckBadgeIcon className="h-3.5 w-3.5" />
+                          Verified
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <span className="text-xs px-2 py-1 rounded-full bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 font-medium">
-                    Free
+                    {tool.is_free ? 'Free' : 'Paid'}
                   </span>
                 </div>
 
-                <a
-                  href={tool.external_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to={`/marketplace/${tool.slug}`}
                   className="mt-6 inline-flex items-center rounded-lg bg-primary-600 px-4 py-2.5 text-white font-semibold hover:bg-primary-500 transition-colors"
                 >
-                  Open Tool
+                  View Details
                   <ArrowTopRightOnSquareIcon className="h-4 w-4 ml-2" />
-                </a>
+                </Link>
               </motion.div>
             ))}
           </div>
@@ -125,9 +223,44 @@ const MarketplacePage: React.FC = () => {
             Soon, creators will be able to submit and list their own AI tools in the Montlify Marketplace.
             We’re preparing review, quality, and trust systems before opening submissions.
           </p>
+          <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3 opacity-70">
+            <input
+              disabled
+              placeholder="Tool Name"
+              className="input cursor-not-allowed"
+            />
+            <input
+              disabled
+              placeholder="Tool URL"
+              className="input cursor-not-allowed"
+            />
+            <input
+              disabled
+              placeholder="Category"
+              className="input cursor-not-allowed"
+            />
+            <input
+              disabled
+              placeholder="Contact Email"
+              className="input cursor-not-allowed"
+            />
+            <textarea
+              disabled
+              placeholder="Tool Description"
+              className="input md:col-span-2 min-h-[90px] cursor-not-allowed"
+            />
+          </div>
           <div className="mt-4 inline-flex items-center gap-2 text-sm text-primary-700 dark:text-primary-300 font-medium">
             <RocketLaunchIcon className="h-4 w-4" />
             Submission portal launch planned in a future release
+          </div>
+          <div className="mt-4">
+            <button
+              disabled
+              className="rounded-lg px-4 py-2.5 bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-semibold cursor-not-allowed"
+            >
+              Submit Tool (Coming Soon)
+            </button>
           </div>
         </motion.div>
 

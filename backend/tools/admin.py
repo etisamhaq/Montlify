@@ -1,5 +1,9 @@
 from django.contrib import admin
-from .models import Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary
+from django.utils import timezone
+from .models import (
+    Tool, ToolUsage, Document, Template, SavedResult, SavedRoadmap, SavedDecisionMatrix, SavedItinerary,
+    MarketplaceTool, MarketplaceSubmission, MarketplaceToolClick
+)
 
 
 @admin.register(Tool)
@@ -102,3 +106,74 @@ class SavedItineraryAdmin(admin.ModelAdmin):
     readonly_fields = ('id', 'created_at', 'updated_at')
     date_hierarchy = 'created_at'
     ordering = ('-updated_at',)
+
+
+@admin.action(description='Approve selected marketplace tools')
+def approve_marketplace_tools(modeladmin, request, queryset):
+    queryset.update(moderation_status='approved', reviewed_by=request.user, reviewed_at=timezone.now())
+
+
+@admin.action(description='Reject selected marketplace tools')
+def reject_marketplace_tools(modeladmin, request, queryset):
+    queryset.update(moderation_status='rejected', reviewed_by=request.user, reviewed_at=timezone.now())
+
+
+@admin.register(MarketplaceTool)
+class MarketplaceToolAdmin(admin.ModelAdmin):
+    list_display = (
+        'name', 'slug', 'category', 'is_free', 'is_featured', 'verified',
+        'moderation_status', 'last_reviewed_at', 'updated_at'
+    )
+    list_filter = ('category', 'is_free', 'is_featured', 'verified', 'moderation_status', 'is_active')
+    search_fields = ('name', 'slug', 'description', 'owner_name', 'owner_email')
+    list_editable = ('is_featured', 'verified')
+    prepopulated_fields = {'slug': ('name',)}
+    readonly_fields = ('id', 'created_at', 'updated_at', 'reviewed_at')
+    actions = [approve_marketplace_tools, reject_marketplace_tools]
+    ordering = ('sort_order', '-is_featured', '-created_at')
+    fieldsets = (
+        ('Core', {
+            'fields': ('id', 'name', 'slug', 'description', 'category', 'external_url', 'icon')
+        }),
+        ('Visibility & Pricing', {
+            'fields': ('is_free', 'is_featured', 'sort_order', 'is_active')
+        }),
+        ('Trust Metadata', {
+            'fields': ('owner_name', 'owner_website', 'owner_email', 'verified', 'uptime_percentage', 'last_reviewed_at')
+        }),
+        ('Moderation', {
+            'fields': ('moderation_status', 'moderation_notes', 'reviewed_by', 'reviewed_at')
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at')
+        }),
+    )
+
+
+@admin.action(description='Approve selected submissions')
+def approve_submissions(modeladmin, request, queryset):
+    queryset.update(moderation_status='approved', reviewed_by=request.user, reviewed_at=timezone.now())
+
+
+@admin.action(description='Reject selected submissions')
+def reject_submissions(modeladmin, request, queryset):
+    queryset.update(moderation_status='rejected', reviewed_by=request.user, reviewed_at=timezone.now())
+
+
+@admin.register(MarketplaceSubmission)
+class MarketplaceSubmissionAdmin(admin.ModelAdmin):
+    list_display = ('tool_name', 'submitted_by', 'category', 'moderation_status', 'created_at')
+    list_filter = ('category', 'moderation_status', 'created_at')
+    search_fields = ('tool_name', 'tool_url', 'description', 'submitted_by__email')
+    readonly_fields = ('id', 'submitted_by', 'created_at', 'updated_at', 'reviewed_at')
+    actions = [approve_submissions, reject_submissions]
+    ordering = ('-created_at',)
+
+
+@admin.register(MarketplaceToolClick)
+class MarketplaceToolClickAdmin(admin.ModelAdmin):
+    list_display = ('tool', 'user', 'source', 'referrer_path', 'created_at')
+    list_filter = ('tool', 'source', 'created_at')
+    search_fields = ('tool__name', 'user__email', 'referrer_path')
+    readonly_fields = ('id', 'tool', 'user', 'source', 'referrer_path', 'user_agent', 'created_at')
+    ordering = ('-created_at',)

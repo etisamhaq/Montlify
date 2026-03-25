@@ -1,6 +1,9 @@
 from rest_framework import serializers
 from django.conf import settings
-from .models import Tool, ToolUsage, Document, Template, SavedResult
+from .models import (
+    Tool, ToolUsage, Document, Template, SavedResult,
+    MarketplaceTool, MarketplaceSubmission
+)
 
 
 class ToolSerializer(serializers.ModelSerializer):
@@ -79,6 +82,61 @@ class SavedResultSerializer(serializers.ModelSerializer):
             'is_favorite', 'created_at'
         ]
         read_only_fields = ['id', 'created_at']
+
+
+class MarketplaceToolSerializer(serializers.ModelSerializer):
+    owner = serializers.SerializerMethodField()
+    trust = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MarketplaceTool
+        fields = [
+            'id', 'name', 'slug', 'description', 'category', 'external_url', 'icon',
+            'is_free', 'is_featured', 'owner', 'trust', 'created_at',
+        ]
+
+    def get_owner(self, obj):
+        return {
+            'name': obj.owner_name or 'Unknown',
+            'website': obj.owner_website or '',
+        }
+
+    def get_trust(self, obj):
+        return {
+            'verified': obj.verified,
+            'last_reviewed_at': obj.last_reviewed_at,
+            'uptime_percentage': float(obj.uptime_percentage) if obj.uptime_percentage is not None else None,
+        }
+
+
+class MarketplaceToolDetailSerializer(MarketplaceToolSerializer):
+    clicks_count = serializers.IntegerField(read_only=True)
+
+    class Meta(MarketplaceToolSerializer.Meta):
+        fields = MarketplaceToolSerializer.Meta.fields + [
+            'clicks_count',
+            'updated_at',
+        ]
+
+
+class MarketplaceSubmissionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MarketplaceSubmission
+        fields = [
+            'id', 'tool_name', 'tool_url', 'category', 'description',
+            'contact_email', 'moderation_status', 'moderation_notes',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'moderation_status', 'moderation_notes', 'created_at', 'updated_at']
+
+    def create(self, validated_data):
+        request = self.context.get('request')
+        user = request.user if request else None
+        return MarketplaceSubmission.objects.create(submitted_by=user, **validated_data)
+
+
+class MarketplaceToolClickSerializer(serializers.Serializer):
+    source = serializers.CharField(max_length=100, required=False, default='marketplace')
 
 
 # Tool-specific serializers

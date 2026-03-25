@@ -333,3 +333,132 @@ class SharedResult(models.Model):
 
     def __str__(self):
         return f"{self.title} — shared by {self.user.email}"
+
+
+class MarketplaceTool(models.Model):
+    """External tools listed in Montlify Marketplace."""
+    MODERATION_STATUS = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=200, unique=True)
+    description = models.TextField()
+    category = models.CharField(max_length=50, default='general')
+    external_url = models.URLField(max_length=500)
+    icon = models.CharField(max_length=50, default='sparkles')
+
+    # Pricing / merchandising
+    is_free = models.BooleanField(default=True)
+    is_featured = models.BooleanField(default=False)
+    sort_order = models.IntegerField(default=0)
+
+    # Trust metadata
+    owner_name = models.CharField(max_length=200, blank=True)
+    owner_website = models.URLField(max_length=500, blank=True)
+    owner_email = models.EmailField(blank=True)
+    verified = models.BooleanField(default=False)
+    uptime_percentage = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    last_reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    # Moderation
+    moderation_status = models.CharField(max_length=20, choices=MODERATION_STATUS, default='pending')
+    moderation_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reviewed_marketplace_tools'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'marketplace_tools'
+        ordering = ['sort_order', '-is_featured', '-created_at']
+        indexes = [
+            models.Index(fields=['slug']),
+            models.Index(fields=['moderation_status', 'is_active']),
+            models.Index(fields=['category']),
+            models.Index(fields=['is_featured']),
+            models.Index(fields=['created_at']),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class MarketplaceSubmission(models.Model):
+    """Future user-submitted marketplace tools (moderated)."""
+    MODERATION_STATUS = (
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    submitted_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='marketplace_submissions')
+
+    tool_name = models.CharField(max_length=200)
+    tool_url = models.URLField(max_length=500)
+    category = models.CharField(max_length=50, default='general')
+    description = models.TextField()
+    contact_email = models.EmailField(blank=True)
+
+    moderation_status = models.CharField(max_length=20, choices=MODERATION_STATUS, default='pending')
+    moderation_notes = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reviewed_marketplace_submissions'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'marketplace_submissions'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['submitted_by', '-created_at']),
+            models.Index(fields=['moderation_status']),
+            models.Index(fields=['created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.tool_name} ({self.moderation_status})"
+
+
+class MarketplaceToolClick(models.Model):
+    """Tracks outbound clicks from marketplace to external tools."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    tool = models.ForeignKey(MarketplaceTool, on_delete=models.CASCADE, related_name='clicks')
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='marketplace_clicks')
+
+    source = models.CharField(max_length=100, blank=True, default='marketplace')
+    referrer_path = models.CharField(max_length=255, blank=True)
+    user_agent = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'marketplace_tool_clicks'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['tool', '-created_at']),
+            models.Index(fields=['user', '-created_at']),
+            models.Index(fields=['created_at']),
+        ]
+
+    def __str__(self):
+        return f"{self.tool.name} click by {self.user.email if self.user else 'anonymous'}"
