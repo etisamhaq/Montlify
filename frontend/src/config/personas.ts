@@ -185,7 +185,6 @@ export const PERSONAS: Persona[] = [
       'summarizer',
       'paraphrase',
       'roadmap-builder',
-      'logiforge',
       'title-generator',
       'document-analyzer',
     ],
@@ -200,7 +199,7 @@ export const PERSONAS: Persona[] = [
       },
       {
         title: 'Learning',
-        steps: ['LogiForge', 'Flashcard Creator', 'Quiz Generator'],
+        steps: ['Code Generator', 'Flashcard Creator', 'Quiz Generator'],
       },
     ],
   },

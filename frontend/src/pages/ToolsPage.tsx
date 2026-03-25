@@ -341,16 +341,16 @@ const ToolsPage: React.FC = () => {
 
           <div className="card bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900 dark:to-blue-800 border-blue-200 dark:border-blue-700">
             <h3 className="text-xl font-semibold text-blue-900 dark:text-blue-100 mb-2">
-              Prepza - Data Platform
+              Blog Post Generator
             </h3>
             <p className="text-blue-700 dark:text-blue-200 mb-4">
-              Prepare, clean, and analyze your data with powerful machine learning capabilities.
+              Generate structured, SEO-friendly blog posts quickly from a topic and target audience.
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-blue-600 dark:text-blue-300">
                 ⭐ Pro
               </span>
-              <Link to="/tools/prepza" className="btn bg-blue-600 text-white hover:bg-blue-700">
+              <Link to="/tools/blog-post-generator" className="btn bg-blue-600 text-white hover:bg-blue-700">
                 Try Now
               </Link>
             </div>
@@ -358,20 +358,32 @@ const ToolsPage: React.FC = () => {
 
           <div className="card bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-900 dark:to-indigo-800 border-indigo-200 dark:border-indigo-700">
             <h3 className="text-xl font-semibold text-indigo-900 dark:text-indigo-100 mb-2">
-              Logiforge - DSA & Discrete Math
+              Code Generator
             </h3>
             <p className="text-indigo-700 dark:text-indigo-200 mb-4">
-              Master Data Structures, Algorithms, and Discrete Math with interactive visualizations and quizzes.
+              Generate production-ready code snippets with explanations and test scaffolds.
             </p>
             <div className="flex items-center justify-between">
               <span className="text-sm text-indigo-600 dark:text-indigo-300">
                 ⭐ Pro
               </span>
-              <Link to="/tools/logiforge" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
+              <Link to="/tools/code-generator" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
                 Try Now
               </Link>
             </div>
           </div>
+        </div>
+
+        <div className="mt-8 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Looking for external tools?</h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+              Explore Prepza, Logiforge, Vixora, and Slideo in the new Marketplace.
+            </p>
+          </div>
+          <Link to="/marketplace" className="btn bg-indigo-600 text-white hover:bg-indigo-700">
+            Open Marketplace
+          </Link>
         </div>
       </div>
     </div>

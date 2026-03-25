@@ -20,7 +20,8 @@ import {
   GlobeAltIcon,
   ShieldCheckIcon,
   CurrencyDollarIcon,
-  ClockIcon
+  ClockIcon,
+  ArrowTopRightOnSquareIcon
 } from '@heroicons/react/24/outline';
 
 const categoryColorMap: Record<string, { bg: string; text: string }> = {
@@ -113,17 +114,6 @@ const HomePage: React.FC = () => {
         'Meta Description Generator',
       ],
       count: 4
-    },
-    {
-      id: 'external',
-      name: 'External Tools',
-      icon: BeakerIcon,
-      color: 'indigo',
-      tools: [
-        'PrepZa - Data Platform',
-        'LogiForge — Logic Builder',
-      ],
-      count: 2
     }
   ];
 
@@ -388,6 +378,27 @@ const HomePage: React.FC = () => {
                 </div>
               </motion.div>
             ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Marketplace teaser */}
+      <div className="py-10 bg-white dark:bg-gray-900 border-y border-gray-100 dark:border-gray-800">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 p-6 border border-indigo-100 dark:border-indigo-800">
+            <div>
+              <h3 className="text-xl font-semibold text-gray-900 dark:text-white">New: Montlify Marketplace</h3>
+              <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                Access curated external AI tools like Prepza, Logiforge, Vixora, and Slideo.
+              </p>
+            </div>
+            <Link
+              to="/marketplace"
+              className="inline-flex items-center rounded-lg bg-indigo-600 px-4 py-2.5 text-white font-semibold hover:bg-indigo-500 transition-colors"
+            >
+              Explore Marketplace
+              <ArrowTopRightOnSquareIcon className="h-4 w-4 ml-2" />
+            </Link>
           </div>
         </div>
       </div>

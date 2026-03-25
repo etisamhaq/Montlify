@@ -30,6 +30,43 @@ from .permissions import HasUsageQuota
 
 logger = logging.getLogger(__name__)
 
+# External marketplace tools (not implemented inside Montlify backend)
+MARKETPLACE_TOOLS = [
+    {
+        'name': 'Prepza',
+        'slug': 'prepza',
+        'description': 'Data platform for practical data workflows and utilities.',
+        'external_url': 'https://prepza.onrender.com/',
+        'icon': 'chart-bar',
+        'is_free': True,
+    },
+    {
+        'name': 'Logiforge',
+        'slug': 'logiforge',
+        'description': 'DSA and discrete math logic builder for structured practice.',
+        'external_url': 'https://logiforge-frontend.onrender.com/',
+        'icon': 'academic-cap',
+        'is_free': True,
+    },
+    {
+        'name': 'Vixora',
+        'slug': 'vixora',
+        'description': 'AI-powered creative tool for visual ideation and content workflows.',
+        'external_url': 'https://vixora-frontend.onrender.com/',
+        'icon': 'sparkles',
+        'is_free': True,
+    },
+    {
+        'name': 'Slideo',
+        'slug': 'slideo',
+        'description': 'AI presentation assistant for creating polished slide decks quickly.',
+        'external_url': 'https://presentation-frontend-tkem.onrender.com/',
+        'icon': 'document-text',
+        'is_free': True,
+    },
+]
+MARKETPLACE_TOOL_SLUGS = [tool['slug'] for tool in MARKETPLACE_TOOLS]
+
 
 class ToolListView(generics.ListAPIView):
     """List all available tools"""
@@ -38,7 +75,7 @@ class ToolListView(generics.ListAPIView):
     pagination_class = None  # Return all tools without pagination
 
     def get_queryset(self):
-        queryset = Tool.objects.filter(is_active=True)
+        queryset = Tool.objects.filter(is_active=True).exclude(slug__in=MARKETPLACE_TOOL_SLUGS)
         category = self.request.query_params.get('category')
         if category:
             queryset = queryset.filter(category=category)
@@ -63,6 +100,19 @@ class ToolDetailView(generics.RetrieveAPIView):
         context = super().get_serializer_context()
         context['request'] = self.request
         return context
+
+
+class MarketplaceToolListView(APIView):
+    """List marketplace tools (external tools, free after login)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'count': len(MARKETPLACE_TOOLS),
+            'results': MARKETPLACE_TOOLS,
+            'can_submit_tools': False,
+            'submission_status': 'coming_soon',
+        })
 
 
 class BaseToolView(APIView):

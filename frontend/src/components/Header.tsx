@@ -17,6 +17,7 @@ const Header: React.FC = () => {
     { name: 'Features', href: '/features', auth: false, guestOnly: false },
     { name: 'Try Free', href: '/try-tools', auth: false, guestOnly: true },
     { name: 'Workflows', href: '/workflows', auth: false, guestOnly: false },
+    { name: 'Marketplace', href: '/marketplace', auth: false, guestOnly: false },
     { name: 'Tools', href: '/tools', auth: true, guestOnly: false },
     { name: 'Dashboard', href: '/dashboard', auth: true, guestOnly: false },
     { name: 'Library', href: '/history', auth: true, guestOnly: false },

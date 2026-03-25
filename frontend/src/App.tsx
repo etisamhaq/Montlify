@@ -36,6 +36,7 @@ import TryToolsPage from './pages/TryToolsPage';
 import SharedResultPage from './pages/SharedResultPage';
 import ToolLandingPage from './pages/ToolLandingPage';
 import ForPersonaPage from './pages/ForPersonaPage';
+import MarketplacePage from './pages/MarketplacePage';
 import CommunityPage from './pages/community/CommunityPage';
 import PostDetailPage from './pages/community/PostDetailPage';
 import NewPostPage from './pages/community/NewPostPage';
@@ -154,6 +155,7 @@ function App() {
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/tools/:slug" element={<ToolPage />} />
                 <Route path="/history" element={<HistoryPage />} />
+                <Route path="/marketplace" element={<MarketplacePage />} />
                 <Route path="/referrals" element={<ReferralPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/community/new" element={<NewPostPage />} />

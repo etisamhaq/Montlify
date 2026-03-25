@@ -106,9 +106,7 @@ const FeaturesPage: React.FC = () => {
         'VisiSense AI Screen Analyzer',
         'Video Downloader',
         'Video Chat AI',
-        'Image Comparison Tool',
-        'PrepZa - Data Platform',
-        'LogiForge — Logic Builder'
+        'Image Comparison Tool'
       ]
     }
   ];

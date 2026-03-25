@@ -12,6 +12,7 @@ router.register(r'saved-results', views.SavedResultViewSet, basename='saved-resu
 urlpatterns = [
     # Tool list
     path('', views.ToolListView.as_view(), name='tool_list'),
+    path('marketplace/', views.MarketplaceToolListView.as_view(), name='marketplace_tool_list'),
 
     # AI-powered tools (specific endpoints must come before slug pattern)
     path('paraphrase/', views.ParaphraseView.as_view(), name='paraphrase'),
