@@ -1,6 +1,8 @@
 from django.contrib import admin
 from .models import (
     AgentWorkflowTemplate,
+    AgentWorkflowTemplateVersion,
+    AgentWorkflowTrigger,
     AgentWorkflowRun,
     AgentWorkflowStepRun,
     AgentWorkflowApproval,
@@ -8,6 +10,7 @@ from .models import (
     AgentRunMetric,
     AgentConnectorAccount,
     AgentExternalAction,
+    AgentReliabilityAlert,
 )
 
 
@@ -16,6 +19,20 @@ class AgentWorkflowTemplateAdmin(admin.ModelAdmin):
     list_display = ('name', 'slug', 'template_type', 'version', 'is_public', 'is_active', 'updated_at')
     list_filter = ('template_type', 'is_public', 'is_active')
     search_fields = ('name', 'slug', 'description')
+
+
+@admin.register(AgentWorkflowTrigger)
+class AgentWorkflowTriggerAdmin(admin.ModelAdmin):
+    list_display = ('name', 'trigger_type', 'template', 'owner', 'is_active', 'last_triggered_at', 'updated_at')
+    list_filter = ('trigger_type', 'is_active')
+    search_fields = ('name', 'template__slug', 'owner__email')
+
+
+@admin.register(AgentWorkflowTemplateVersion)
+class AgentWorkflowTemplateVersionAdmin(admin.ModelAdmin):
+    list_display = ('template', 'version_number', 'changed_by', 'created_at')
+    list_filter = ('template',)
+    search_fields = ('template__slug', 'changed_by__email', 'change_note')
 
 
 class AgentWorkflowStepRunInline(admin.TabularInline):
@@ -71,3 +88,10 @@ class AgentExternalActionAdmin(admin.ModelAdmin):
     list_display = ('id', 'provider', 'action_type', 'status', 'run', 'created_at')
     list_filter = ('provider', 'status')
     search_fields = ('idempotency_key', 'run__id')
+
+
+@admin.register(AgentReliabilityAlert)
+class AgentReliabilityAlertAdmin(admin.ModelAdmin):
+    list_display = ('alert_type', 'severity', 'status', 'user', 'trigger', 'created_at')
+    list_filter = ('alert_type', 'severity', 'status')
+    search_fields = ('dedupe_key', 'message', 'user__email')

@@ -1,6 +1,6 @@
 import json
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Dict, List
 
 from django.conf import settings
@@ -11,6 +11,7 @@ from agents.models import (
     AgentWorkflowRun,
     AgentWorkflowStepRun,
     AgentWorkflowApproval,
+    AgentMemory,
     AgentRunMetric,
     AgentExternalAction,
     AgentConnectorAccount,
@@ -41,6 +42,8 @@ class WorkflowEngine:
             'outputs': {},
             'errors': [],
         }
+
+        self._inject_memory_retrieval_context(state)
 
         try:
             self._validate_steps(steps)
@@ -217,7 +220,7 @@ class WorkflowEngine:
             return self._execute_tool_action(action, payload)
 
         if step_type == 'llm':
-            return self._execute_llm_action(payload)
+            return self._execute_llm_action(payload, state)
 
         if step_type == 'api_call':
             return self._execute_connector_action(action, payload, step)
@@ -270,10 +273,18 @@ class WorkflowEngine:
 
         raise ValueError(f'Unsupported tool action: {action}')
 
-    def _execute_llm_action(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _execute_llm_action(self, payload: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
         prompt = payload.get('prompt') or payload.get('context')
         if not prompt:
             return {'text': ''}
+
+        memory_context = (state.get('context') or {}).get('retrieved_memory_items') or []
+        if memory_context:
+            memory_lines = '\n'.join([
+                f"- {item.get('memory_type')}::{item.get('key')} => {json.dumps(item.get('value_json', {}))[:400]}"
+                for item in memory_context[:8]
+            ])
+            prompt = f"{prompt}\n\nUse these memory constraints/context:\n{memory_lines}"
 
         from tools.ai_service import AIService
         ai = AIService()
@@ -304,6 +315,8 @@ class WorkflowEngine:
                     token_bundle = json.loads(decrypted)
                 except json.JSONDecodeError:
                     token_bundle = {}
+
+            token_bundle = self._ensure_connector_token_health(connector, token_bundle)
 
         if action == 'custom_webhook_post':
             import httpx
@@ -338,6 +351,51 @@ class WorkflowEngine:
             return {'external_action_id': str(action_record.id), 'status_code': resp.status_code}
 
         raise ValueError(f'Unsupported connector action: {action}')
+
+    def _ensure_connector_token_health(self, connector: AgentConnectorAccount, token_bundle: Dict[str, Any]) -> Dict[str, Any]:
+        metadata = connector.metadata_json or {}
+        expires_at = metadata.get('access_token_expires_at')
+        refresh_token = token_bundle.get('refresh_token')
+        refresh_token_present = bool(refresh_token or metadata.get('refresh_token_present'))
+
+        if not expires_at:
+            connector.last_sync_at = timezone.now()
+            connector.save(update_fields=['last_sync_at', 'updated_at'])
+            return token_bundle
+
+        try:
+            expiry_dt = datetime.fromisoformat(expires_at)
+            if timezone.is_naive(expiry_dt):
+                expiry_dt = timezone.make_aware(expiry_dt)
+        except Exception:
+            connector.last_sync_at = timezone.now()
+            connector.save(update_fields=['last_sync_at', 'updated_at'])
+            return token_bundle
+
+        if expiry_dt > timezone.now():
+            connector.last_sync_at = timezone.now()
+            connector.save(update_fields=['last_sync_at', 'updated_at'])
+            return token_bundle
+
+        if not refresh_token_present:
+            connector.status = 'expired'
+            connector.save(update_fields=['status', 'updated_at'])
+            raise ValueError(f'Connector token expired for provider: {connector.provider}')
+
+        # Placeholder refresh behavior until full provider-specific OAuth refresh handlers are integrated.
+        token_bundle['access_token'] = token_bundle.get('access_token') or 'refreshed-placeholder-token'
+        next_expiry = timezone.now() + timedelta(hours=1)
+        metadata['access_token_expires_at'] = next_expiry.isoformat()
+        metadata['refresh_token_present'] = True
+
+        connector.metadata_json = metadata
+        connector.status = 'connected'
+        connector.last_sync_at = timezone.now()
+        connector.encrypted_tokens_json = TokenCipher.encrypt(json.dumps(token_bundle))
+        connector.save(update_fields=[
+            'metadata_json', 'status', 'last_sync_at', 'encrypted_tokens_json', 'updated_at'
+        ])
+        return token_bundle
 
     def _execute_transform_action(self, action: str, payload: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
         if action == 'detect_stale_deals':
@@ -376,6 +434,35 @@ class WorkflowEngine:
             self.run.started_at = timezone.now()
         self.run.error_summary = ''
         self.run.save(update_fields=['status', 'started_at', 'error_summary'])
+
+    def _inject_memory_retrieval_context(self, state: Dict[str, Any]):
+        max_items = int((self.run.input_payload_json or {}).get('memory_retrieval_limit', 8) or 8)
+        max_items = max(1, min(max_items, 50))
+
+        memory_qs = AgentMemory.objects.filter(
+            created_by=self.run.created_by,
+            is_active=True,
+            owner_type='user',
+            owner_id=self.run.created_by_id,
+        ).order_by('-updated_at')[:max_items]
+
+        memory_items = [
+            {
+                'memory_type': m.memory_type,
+                'key': m.key,
+                'value_json': m.value_json,
+            }
+            for m in memory_qs
+        ]
+
+        state.setdefault('context', {})['retrieved_memory_items'] = memory_items
+        state['context']['retrieved_memory_count'] = len(memory_items)
+
+        run_context = self.run.run_context_json or {}
+        run_context['retrieved_memory_count'] = len(memory_items)
+        run_context['retrieved_memory_keys'] = [f"{m['memory_type']}:{m['key']}" for m in memory_items[:20]]
+        self.run.run_context_json = run_context
+        self.run.save(update_fields=['run_context_json', 'updated_at'])
 
     def _validate_steps(self, steps: List[Dict[str, Any]]):
         if len(steps) > self.max_steps_per_run:
@@ -455,6 +542,29 @@ class WorkflowEngine:
                 },
             },
         )
+
+        self._maybe_record_usage_meter()
+
+    def _maybe_record_usage_meter(self):
+        if self.run.status not in ('succeeded', 'failed', 'cancelled'):
+            return
+
+        context = self.run.run_context_json or {}
+        if context.get('usage_metered'):
+            return
+
+        try:
+            from payments.models import UsageQuota
+        except Exception:
+            return
+
+        quota, _ = UsageQuota.objects.get_or_create(user=self.run.created_by)
+        quota.use_credit()
+
+        context['usage_metered'] = True
+        context['usage_metered_at'] = timezone.now().isoformat()
+        self.run.run_context_json = context
+        self.run.save(update_fields=['run_context_json', 'updated_at'])
 
     @classmethod
     def resume_after_approval(cls, run: AgentWorkflowRun) -> Dict[str, Any]:

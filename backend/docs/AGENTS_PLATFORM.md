@@ -31,7 +31,12 @@ Tables:
 Base prefix: `/api/agents/`
 
 - `GET /templates/`
+- `POST /templates/` (create custom template)
 - `GET /templates/<slug>/`
+- `PATCH /templates/<slug>/` (edit owned template)
+- `DELETE /templates/<slug>/` (soft-delete owned template)
+- `GET /templates/<slug>/versions/`
+- `POST /templates/<slug>/rollback/<version_number>/`
 - `GET /runs/`
 - `POST /runs/`
 - `GET /runs/<id>/`
@@ -45,6 +50,14 @@ Base prefix: `/api/agents/`
 - `GET /connectors/`
 - `POST /connectors/`
 - `DELETE /connectors/<id>/`
+- `GET /triggers/`
+- `POST /triggers/` (webhook/schedule trigger)
+- `PATCH /triggers/<id>/`
+- `DELETE /triggers/<id>/`
+- `POST /triggers/<id>/rotate-secret/`
+- `POST /hooks/<webhook_key>/` (public trigger invoke)
+- `GET /alerts/`
+- `POST /alerts/<id>/resolve/`
 - `GET /dashboard/`
 
 
@@ -60,10 +73,24 @@ Seeded templates:
 ## Operational Notes
 
 - Workflow runs are started asynchronously via `execute_agent_workflow_run` Celery task.
+- Scheduled triggers are dispatched by `scan_scheduled_agent_triggers` via Celery Beat.
+- Connector token/OAuth health is checked by `check_agent_connector_health`.
+- Reliability alert evaluator runs via `evaluate_agent_reliability_alerts`.
 - Approval-gated steps set run status to `waiting_approval`.
 - Approval triggers resume task `resume_agent_workflow_after_approval`.
 - All external actions are idempotent via `idempotency_key`.
 - Connector tokens are encrypted at rest.
+- Trigger automation supports webhook and schedule patterns.
+- Basic billing meter: each terminal run records one usage credit in `payments.UsageQuota` (idempotent per run).
+- Template update supports optional version bump via `PATCH /templates/<slug>/?bump_version=true`.
+- Template snapshots are stored for version history and rollback APIs.
+- Template definition validation enforces advanced step contracts:
+  - required `key`, `type`, `action`
+  - unique step keys
+  - `input_from` references only prior steps
+  - `api_call` requires supported `provider`
+  - `approval` requires `action=approval_checkpoint` and `requires_approval=true`
+- RAG-backed memory retrieval is injected into run context and LLM prompts from active `AgentMemory` records.
 - Guardrails enforced at runtime:
   - max steps per workflow via `AGENT_MAX_STEPS_PER_RUN`
   - per-run timeout via `AGENT_DEFAULT_TIMEOUT_SECONDS` (optional smaller per-run override with `input_payload_json.timeout_seconds`)

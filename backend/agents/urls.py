@@ -6,6 +6,8 @@ app_name = 'agents'
 urlpatterns = [
     path('templates/', views.AgentTemplateListView.as_view(), name='template-list'),
     path('templates/<slug:slug>/', views.AgentTemplateDetailView.as_view(), name='template-detail'),
+    path('templates/<slug:slug>/versions/', views.AgentTemplateVersionListView.as_view(), name='template-versions'),
+    path('templates/<slug:slug>/rollback/<int:version_number>/', views.AgentTemplateRollbackView.as_view(), name='template-rollback'),
 
     path('runs/', views.AgentWorkflowRunView.as_view(), name='run-list-create'),
     path('runs/<uuid:id>/', views.AgentWorkflowRunDetailView.as_view(), name='run-detail'),
@@ -20,6 +22,15 @@ urlpatterns = [
 
     path('connectors/', views.AgentConnectorListCreateView.as_view(), name='connector-list-create'),
     path('connectors/<uuid:id>/', views.AgentConnectorDetailView.as_view(), name='connector-detail'),
+
+    path('triggers/', views.AgentTriggerListCreateView.as_view(), name='trigger-list-create'),
+    path('triggers/<uuid:id>/', views.AgentTriggerDetailView.as_view(), name='trigger-detail'),
+    path('triggers/<uuid:id>/rotate-secret/', views.AgentTriggerRotateSecretView.as_view(), name='trigger-rotate-secret'),
+
+    path('hooks/<uuid:webhook_key>/', views.AgentWebhookTriggerInvokeView.as_view(), name='hook-invoke'),
+
+    path('alerts/', views.AgentReliabilityAlertListView.as_view(), name='alert-list'),
+    path('alerts/<uuid:id>/resolve/', views.AgentReliabilityAlertResolveView.as_view(), name='alert-resolve'),
 
     path('dashboard/', views.AgentDashboardView.as_view(), name='dashboard'),
 ]

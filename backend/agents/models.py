@@ -47,6 +47,83 @@ class AgentWorkflowTemplate(models.Model):
         return f"{self.name} v{self.version}"
 
 
+class AgentWorkflowTemplateVersion(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    template = models.ForeignKey(
+        AgentWorkflowTemplate,
+        on_delete=models.CASCADE,
+        related_name='versions',
+    )
+    version_number = models.PositiveIntegerField()
+    snapshot_json = models.JSONField(default=dict)
+    change_note = models.CharField(max_length=255, blank=True)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='agent_template_versions',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_workflow_template_versions'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['template', '-created_at'], name='ag_tpl_ver_tpl_created_idx'),
+            models.Index(fields=['template', 'version_number'], name='ag_tpl_ver_tpl_ver_idx'),
+        ]
+        unique_together = [('template', 'version_number')]
+
+    def __str__(self):
+        return f"{self.template.slug}@v{self.version_number}"
+
+
+class AgentWorkflowTrigger(models.Model):
+    TRIGGER_TYPE_CHOICES = (
+        ('webhook', 'Webhook'),
+        ('schedule', 'Schedule'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    template = models.ForeignKey(
+        AgentWorkflowTemplate,
+        on_delete=models.CASCADE,
+        related_name='triggers',
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_workflow_triggers',
+    )
+
+    name = models.CharField(max_length=200)
+    trigger_type = models.CharField(max_length=20, choices=TRIGGER_TYPE_CHOICES)
+    is_active = models.BooleanField(default=True)
+
+    webhook_key = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    webhook_secret = models.CharField(max_length=255, blank=True)
+
+    schedule_every_minutes = models.PositiveIntegerField(null=True, blank=True)
+    input_defaults_json = models.JSONField(default=dict, blank=True)
+
+    last_triggered_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_workflow_triggers'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['owner', '-created_at'], name='ag_trg_owner_created_idx'),
+            models.Index(fields=['trigger_type', 'is_active'], name='ag_trg_type_active_idx'),
+            models.Index(fields=['template', '-created_at'], name='ag_trg_tpl_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.name} ({self.trigger_type})"
+
+
 class AgentWorkflowRun(models.Model):
     STATUS_CHOICES = (
         ('queued', 'Queued'),
@@ -373,3 +450,68 @@ class AgentExternalAction(models.Model):
 
     def __str__(self):
         return f"{self.provider}:{self.action_type} ({self.status})"
+
+
+class AgentReliabilityAlert(models.Model):
+    ALERT_TYPES = (
+        ('failed_run_ratio', 'Failed Run Ratio'),
+        ('trigger_dispatch_failure', 'Trigger Dispatch Failure'),
+        ('schedule_trigger_stalled', 'Schedule Trigger Stalled'),
+    )
+
+    SEVERITY_CHOICES = (
+        ('info', 'Info'),
+        ('warning', 'Warning'),
+        ('critical', 'Critical'),
+    )
+
+    STATUS_CHOICES = (
+        ('open', 'Open'),
+        ('resolved', 'Resolved'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    dedupe_key = models.CharField(max_length=255, unique=True)
+    alert_type = models.CharField(max_length=40, choices=ALERT_TYPES)
+    severity = models.CharField(max_length=20, choices=SEVERITY_CHOICES, default='warning')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='open')
+    message = models.TextField()
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_reliability_alerts',
+        null=True,
+        blank=True,
+    )
+    trigger = models.ForeignKey(
+        AgentWorkflowTrigger,
+        on_delete=models.SET_NULL,
+        related_name='alerts',
+        null=True,
+        blank=True,
+    )
+    run = models.ForeignKey(
+        AgentWorkflowRun,
+        on_delete=models.SET_NULL,
+        related_name='alerts',
+        null=True,
+        blank=True,
+    )
+
+    context_json = models.JSONField(default=dict, blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_reliability_alerts'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', '-created_at'], name='ag_alert_status_created_idx'),
+            models.Index(fields=['alert_type', '-created_at'], name='ag_alert_type_created_idx'),
+            models.Index(fields=['user', '-created_at'], name='ag_alert_user_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.alert_type}:{self.status}"

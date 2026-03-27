@@ -1,5 +1,7 @@
 import json
+import secrets
 from django.db.models import Q, Avg, Sum
+from django.utils.text import slugify
 from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -7,15 +9,20 @@ from rest_framework.views import APIView
 
 from agents.models import (
     AgentWorkflowTemplate,
+    AgentWorkflowTemplateVersion,
+    AgentWorkflowTrigger,
     AgentWorkflowRun,
     AgentWorkflowApproval,
     AgentMemory,
     AgentConnectorAccount,
     AgentRunMetric,
+    AgentReliabilityAlert,
 )
 from agents.serializers import (
     AgentWorkflowTemplateSerializer,
     AgentWorkflowTemplateListSerializer,
+    AgentWorkflowTemplateVersionSerializer,
+    AgentWorkflowTemplateCreateSerializer,
     AgentWorkflowRunSerializer,
     AgentWorkflowRunCreateSerializer,
     AgentWorkflowRunListSerializer,
@@ -24,36 +31,131 @@ from agents.serializers import (
     AgentMemorySerializer,
     AgentConnectorAccountSerializer,
     AgentConnectorUpsertSerializer,
+    AgentWorkflowTriggerSerializer,
+    AgentWorkflowTriggerCreateSerializer,
     AgentDashboardSerializer,
+    AgentReliabilityAlertSerializer,
 )
 from agents.services.crypto import TokenCipher
 from agents.services.workflow_engine import WorkflowEngine
-from agents.tasks import execute_agent_workflow_run, resume_agent_workflow_after_approval
+from agents.tasks import (
+    execute_agent_workflow_run,
+    resume_agent_workflow_after_approval,
+    dispatch_agent_trigger,
+)
 
 
-class AgentTemplateListView(generics.ListAPIView):
+def _record_template_snapshot(template: AgentWorkflowTemplate, user, change_note: str = ''):
+    snapshot = {
+        'name': template.name,
+        'slug': template.slug,
+        'description': template.description,
+        'template_type': template.template_type,
+        'version': template.version,
+        'definition_json': template.definition_json,
+        'default_config_json': template.default_config_json,
+        'is_public': template.is_public,
+        'is_active': template.is_active,
+    }
+    AgentWorkflowTemplateVersion.objects.update_or_create(
+        template=template,
+        version_number=template.version,
+        defaults={
+            'snapshot_json': snapshot,
+            'change_note': change_note,
+            'changed_by': user,
+        }
+    )
+
+
+class AgentTemplateListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = AgentWorkflowTemplateListSerializer
 
-    def get_queryset(self):
-        template_type = self.request.query_params.get('template_type')
+    def get(self, request):
+        template_type = request.query_params.get('template_type')
         qs = AgentWorkflowTemplate.objects.filter(is_active=True).filter(
-            Q(is_public=True) | Q(created_by=self.request.user)
+            Q(is_public=True) | Q(created_by=request.user)
         )
         if template_type:
             qs = qs.filter(template_type=template_type)
-        return qs.order_by('template_type', 'name')
 
+        serializer = AgentWorkflowTemplateListSerializer(qs.order_by('template_type', 'name'), many=True)
+        return Response(serializer.data)
 
-class AgentTemplateDetailView(generics.RetrieveAPIView):
-    permission_classes = [permissions.IsAuthenticated]
-    serializer_class = AgentWorkflowTemplateSerializer
-    lookup_field = 'slug'
+    def post(self, request):
+        serializer = AgentWorkflowTemplateCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-    def get_queryset(self):
-        return AgentWorkflowTemplate.objects.filter(is_active=True).filter(
-            Q(is_public=True) | Q(created_by=self.request.user)
+        slug = serializer.validated_data.get('slug') or slugify(serializer.validated_data['name'])
+        if not slug:
+            slug = f"agent-{secrets.token_hex(4)}"
+
+        base_slug = slug
+        suffix = 1
+        while AgentWorkflowTemplate.objects.filter(slug=slug).exists():
+            suffix += 1
+            slug = f"{base_slug}-{suffix}"
+
+        template = AgentWorkflowTemplate.objects.create(
+            **serializer.validated_data,
+            slug=slug,
+            created_by=request.user,
         )
+        _record_template_snapshot(template, request.user, change_note='initial create')
+        return Response(AgentWorkflowTemplateSerializer(template).data, status=status.HTTP_201_CREATED)
+
+
+class AgentTemplateDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(
+            slug=slug,
+            is_active=True,
+        ).filter(Q(is_public=True) | Q(created_by=request.user)).first()
+        if not template:
+            return Response({'error': 'Template not found.'}, status=status.HTTP_404_NOT_FOUND)
+        return Response(AgentWorkflowTemplateSerializer(template).data)
+
+    def patch(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user).first()
+        if not template:
+            return Response({'error': 'Template not found or not editable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        previous_name = template.name
+        previous_description = template.description
+        previous_definition = template.definition_json
+        previous_default_config = template.default_config_json
+
+        serializer = AgentWorkflowTemplateCreateSerializer(template, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        bump_version = str(request.query_params.get('bump_version', '')).lower() in ('1', 'true', 'yes', 'on')
+        changed = any([
+            previous_name != template.name,
+            previous_description != template.description,
+            previous_definition != template.definition_json,
+            previous_default_config != template.default_config_json,
+        ])
+        if bump_version and changed:
+            template.version += 1
+            template.save(update_fields=['version', 'updated_at'])
+
+        if changed:
+            note = request.data.get('change_note', '') if isinstance(request.data, dict) else ''
+            _record_template_snapshot(template, request.user, change_note=note)
+
+        return Response(AgentWorkflowTemplateSerializer(template).data)
+
+    def delete(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user).first()
+        if not template:
+            return Response({'error': 'Template not found or not deletable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        template.is_active = False
+        template.save(update_fields=['is_active', 'updated_at'])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AgentWorkflowRunView(APIView):
@@ -96,6 +198,56 @@ class AgentWorkflowRunView(APIView):
 
         execute_agent_workflow_run.delay(str(run.id))
         return Response(AgentWorkflowRunSerializer(run).data, status=status.HTTP_201_CREATED)
+
+
+class AgentTemplateVersionListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user).first()
+        if not template:
+            return Response({'error': 'Template not found or not accessible.'}, status=status.HTTP_404_NOT_FOUND)
+
+        versions = AgentWorkflowTemplateVersion.objects.filter(template=template).order_by('-version_number', '-created_at')
+        return Response(AgentWorkflowTemplateVersionSerializer(versions, many=True).data)
+
+
+class AgentTemplateRollbackView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, slug, version_number):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user).first()
+        if not template:
+            return Response({'error': 'Template not found or not editable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        version = AgentWorkflowTemplateVersion.objects.filter(
+            template=template,
+            version_number=version_number,
+        ).first()
+        if not version:
+            return Response({'error': 'Version not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        snapshot = version.snapshot_json or {}
+        template.name = snapshot.get('name', template.name)
+        template.description = snapshot.get('description', template.description)
+        template.template_type = snapshot.get('template_type', template.template_type)
+        template.definition_json = snapshot.get('definition_json', template.definition_json)
+        template.default_config_json = snapshot.get('default_config_json', template.default_config_json)
+        template.is_public = snapshot.get('is_public', template.is_public)
+        template.is_active = snapshot.get('is_active', template.is_active)
+        template.version = template.version + 1
+        template.save(update_fields=[
+            'name', 'description', 'template_type',
+            'definition_json', 'default_config_json',
+            'is_public', 'is_active', 'version', 'updated_at',
+        ])
+
+        _record_template_snapshot(
+            template,
+            request.user,
+            change_note=f'rollback from v{version_number}'
+        )
+        return Response(AgentWorkflowTemplateSerializer(template).data)
 
 
 class AgentWorkflowRunDetailView(generics.RetrieveAPIView):
@@ -233,6 +385,11 @@ class AgentConnectorListCreateView(APIView):
         serializer = AgentConnectorUpsertSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        existing_metadata = serializer.validated_data.get('metadata', {}) or {}
+        refresh_token_present = bool(serializer.validated_data.get('refresh_token', ''))
+        if 'refresh_token_present' not in existing_metadata:
+            existing_metadata['refresh_token_present'] = refresh_token_present
+
         token_bundle = {
             'access_token': serializer.validated_data.get('token', ''),
             'refresh_token': serializer.validated_data.get('refresh_token', ''),
@@ -246,7 +403,7 @@ class AgentConnectorListCreateView(APIView):
                 'external_account_id': serializer.validated_data.get('external_account_id', ''),
                 'base_url': serializer.validated_data.get('base_url', ''),
                 'scopes_json': serializer.validated_data.get('scopes', []),
-                'metadata_json': serializer.validated_data.get('metadata', {}),
+                'metadata_json': existing_metadata,
                 'encrypted_tokens_json': TokenCipher.encrypt(json.dumps(token_bundle)),
                 'last_sync_at': timezone.now(),
             },
@@ -261,6 +418,105 @@ class AgentConnectorDetailView(generics.DestroyAPIView):
 
     def get_queryset(self):
         return AgentConnectorAccount.objects.filter(user=self.request.user)
+
+
+class AgentTriggerListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        triggers = AgentWorkflowTrigger.objects.filter(owner=request.user).select_related('template').order_by('-created_at')
+        return Response(AgentWorkflowTriggerSerializer(triggers, many=True).data)
+
+    def post(self, request):
+        serializer = AgentWorkflowTriggerCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        template = AgentWorkflowTemplate.objects.filter(
+            slug=serializer.validated_data['template_slug'],
+            is_active=True,
+        ).filter(Q(is_public=True) | Q(created_by=request.user)).first()
+
+        if not template:
+            return Response({'error': 'Template not found or unavailable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        trigger = AgentWorkflowTrigger.objects.create(
+            owner=request.user,
+            template=template,
+            name=serializer.validated_data['name'],
+            trigger_type=serializer.validated_data['trigger_type'],
+            is_active=serializer.validated_data.get('is_active', True),
+            schedule_every_minutes=serializer.validated_data.get('schedule_every_minutes'),
+            input_defaults_json=serializer.validated_data.get('input_defaults_json', {}),
+            webhook_secret=serializer.validated_data.get('webhook_secret', ''),
+        )
+        return Response(AgentWorkflowTriggerSerializer(trigger).data, status=status.HTTP_201_CREATED)
+
+
+class AgentTriggerDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, id):
+        trigger = AgentWorkflowTrigger.objects.filter(id=id, owner=request.user).first()
+        if not trigger:
+            return Response({'error': 'Trigger not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        mutable_fields = {
+            'name', 'is_active', 'schedule_every_minutes', 'input_defaults_json', 'webhook_secret'
+        }
+        changed = []
+        for key, value in request.data.items():
+            if key in mutable_fields:
+                setattr(trigger, key, value)
+                changed.append(key)
+
+        if changed:
+            changed.append('updated_at')
+            trigger.save(update_fields=changed)
+
+        return Response(AgentWorkflowTriggerSerializer(trigger).data)
+
+    def delete(self, request, id):
+        trigger = AgentWorkflowTrigger.objects.filter(id=id, owner=request.user).first()
+        if not trigger:
+            return Response({'error': 'Trigger not found.'}, status=status.HTTP_404_NOT_FOUND)
+        trigger.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AgentTriggerRotateSecretView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id):
+        trigger = AgentWorkflowTrigger.objects.filter(id=id, owner=request.user, trigger_type='webhook').first()
+        if not trigger:
+            return Response({'error': 'Webhook trigger not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        trigger.webhook_secret = secrets.token_urlsafe(24)
+        trigger.save(update_fields=['webhook_secret', 'updated_at'])
+        return Response({'ok': True, 'webhook_secret': trigger.webhook_secret})
+
+
+class AgentWebhookTriggerInvokeView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, webhook_key):
+        trigger = AgentWorkflowTrigger.objects.filter(
+            webhook_key=webhook_key,
+            trigger_type='webhook',
+            is_active=True,
+            template__is_active=True,
+        ).select_related('template', 'owner').first()
+
+        if not trigger:
+            return Response({'error': 'Webhook trigger not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        provided_secret = request.headers.get('X-Montlify-Webhook-Secret', '')
+        if trigger.webhook_secret and provided_secret != trigger.webhook_secret:
+            return Response({'error': 'Invalid webhook secret.'}, status=status.HTTP_403_FORBIDDEN)
+
+        payload = request.data if isinstance(request.data, dict) else {}
+        dispatch_agent_trigger.delay(str(trigger.id), payload=payload, trigger_source='api')
+        return Response({'ok': True, 'queued': True})
 
 
 class AgentDashboardView(APIView):
@@ -292,3 +548,30 @@ class AgentDashboardView(APIView):
         }
 
         return Response(AgentDashboardSerializer(payload).data)
+
+
+class AgentReliabilityAlertListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        qs = AgentReliabilityAlert.objects.filter(user=request.user).order_by('-created_at')
+        status_filter = request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        return Response(AgentReliabilityAlertSerializer(qs[:200], many=True).data)
+
+
+class AgentReliabilityAlertResolveView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id):
+        alert = AgentReliabilityAlert.objects.filter(id=id, user=request.user).first()
+        if not alert:
+            return Response({'error': 'Alert not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if alert.status != 'resolved':
+            alert.status = 'resolved'
+            alert.resolved_at = timezone.now()
+            alert.save(update_fields=['status', 'resolved_at', 'updated_at'])
+
+        return Response({'ok': True, 'status': alert.status})

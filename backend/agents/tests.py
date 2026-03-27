@@ -1,12 +1,25 @@
 from unittest.mock import patch
+from datetime import timedelta
 
+from django.utils import timezone
 from django.urls import reverse
 from rest_framework import status
-from rest_framework.test import APITestCase
+from rest_framework.test import APITestCase, APIClient
 
 from accounts.models import User
-from agents.models import AgentWorkflowTemplate, AgentWorkflowRun, AgentWorkflowApproval
+from agents.models import (
+    AgentWorkflowTemplate,
+    AgentWorkflowRun,
+    AgentWorkflowApproval,
+    AgentMemory,
+    AgentWorkflowTemplateVersion,
+    AgentConnectorAccount,
+    AgentReliabilityAlert,
+)
+from agents.tasks import check_agent_connector_health, evaluate_agent_reliability_alerts
 from agents.services.workflow_engine import WorkflowEngine
+from agents.services.crypto import TokenCipher
+from payments.models import UsageQuota
 
 
 class AgentsApiTests(APITestCase):
@@ -20,6 +33,105 @@ class AgentsApiTests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(response.data), 1)
+
+    def test_create_custom_template(self):
+        url = reverse('agents:template-list')
+        payload = {
+            'name': 'Custom Support Agent',
+            'description': 'A custom support workflow.',
+            'template_type': 'custom',
+            'is_public': False,
+            'definition_json': {
+                'steps': [
+                    {
+                        'key': 'draft_reply',
+                        'type': 'llm',
+                        'action': 'llm_generate',
+                        'config': {},
+                    }
+                ]
+            },
+            'default_config_json': {},
+        }
+        response = self.client.post(url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data['template_type'], 'custom')
+        self.assertTrue(response.data['slug'].startswith('custom-support-agent'))
+
+    def test_create_custom_template_rejects_invalid_step_contract(self):
+        url = reverse('agents:template-list')
+        payload = {
+            'name': 'Bad Contract Template',
+            'description': 'Should fail validation.',
+            'template_type': 'custom',
+            'is_public': False,
+            'definition_json': {
+                'steps': [
+                    {
+                        'key': 'send_api',
+                        'type': 'api_call',
+                        'action': 'custom_webhook_post',
+                        'config': {},
+                    }
+                ]
+            },
+            'default_config_json': {},
+        }
+        response = self.client.post(url, payload, format='json')
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('provider', str(response.data).lower())
+
+    def test_update_template_with_bump_version(self):
+        create_url = reverse('agents:template-list')
+        create_payload = {
+            'name': 'Versioned Template',
+            'description': 'Initial.',
+            'template_type': 'custom',
+            'is_public': False,
+            'definition_json': {
+                'steps': [
+                    {
+                        'key': 'draft_reply',
+                        'type': 'llm',
+                        'action': 'llm_generate',
+                        'config': {},
+                    }
+                ]
+            },
+            'default_config_json': {},
+        }
+        create_response = self.client.post(create_url, create_payload, format='json')
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        slug = create_response.data['slug']
+        self.assertEqual(create_response.data['version'], 1)
+
+        update_url = f"{reverse('agents:template-detail', kwargs={'slug': slug})}?bump_version=true"
+        update_payload = {
+            'description': 'Updated.',
+            'definition_json': {
+                'steps': [
+                    {
+                        'key': 'draft_reply',
+                        'type': 'llm',
+                        'action': 'llm_generate',
+                        'config': {'tone': 'professional'},
+                    }
+                ]
+            },
+        }
+        update_response = self.client.patch(update_url, update_payload, format='json')
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.data['version'], 2)
+
+        versions_url = reverse('agents:template-versions', kwargs={'slug': slug})
+        versions_response = self.client.get(versions_url)
+        self.assertEqual(versions_response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(len(versions_response.data), 2)
+
+        rollback_url = reverse('agents:template-rollback', kwargs={'slug': slug, 'version_number': 1})
+        rollback_response = self.client.post(rollback_url, {}, format='json')
+        self.assertEqual(rollback_response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(rollback_response.data['version'], 3)
 
     @patch('agents.views.execute_agent_workflow_run.delay')
     def test_create_run(self, mocked_delay):
@@ -82,3 +194,134 @@ class AgentsApiTests(APITestCase):
             response = self.client.post(url, {'review_notes': 'Looks good'}, format='json')
             self.assertEqual(response.status_code, status.HTTP_200_OK)
             delay_mock.assert_called_once()
+
+    @patch('agents.views.dispatch_agent_trigger.delay')
+    def test_webhook_trigger_invocation(self, mocked_dispatch):
+        trigger_url = reverse('agents:trigger-list-create')
+        payload = {
+            'name': 'Inbound Lead Hook',
+            'template_slug': 'seo-execution-agent',
+            'trigger_type': 'webhook',
+            'webhook_secret': 'super-secret',
+            'input_defaults_json': {'prompt': 'Default prompt'},
+        }
+        create_response = self.client.post(trigger_url, payload, format='json')
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+
+        webhook_key = create_response.data['webhook_key']
+        invoke_url = reverse('agents:hook-invoke', kwargs={'webhook_key': webhook_key})
+
+        anonymous_client = APIClient()
+        invoke_response = anonymous_client.post(
+            invoke_url,
+            {'prompt': 'Triggered prompt'},
+            format='json',
+            HTTP_X_MONTLIFY_WEBHOOK_SECRET='super-secret',
+        )
+        self.assertEqual(invoke_response.status_code, status.HTTP_200_OK)
+        mocked_dispatch.assert_called_once()
+
+    def test_run_completion_records_usage_meter_once(self):
+        template = AgentWorkflowTemplate.objects.create(
+            name='Billing Meter Test Agent',
+            slug='billing-meter-test-agent',
+            template_type='custom',
+            definition_json={'steps': []},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=self.user,
+        )
+        run = AgentWorkflowRun.objects.create(
+            template=template,
+            created_by=self.user,
+            input_payload_json={},
+            run_context_json={},
+        )
+
+        quota, _ = UsageQuota.objects.get_or_create(user=self.user)
+        start_usage = quota.current_usage
+        start_bonus = quota.bonus_credits
+
+        WorkflowEngine(run).execute()
+        quota.refresh_from_db()
+
+        usage_delta = quota.current_usage - start_usage
+        bonus_delta = start_bonus - quota.bonus_credits
+        self.assertEqual(usage_delta + bonus_delta, 1)
+
+        # Re-executing same run should not double-charge.
+        WorkflowEngine(run).execute()
+        quota.refresh_from_db()
+        usage_delta_2 = quota.current_usage - start_usage
+        bonus_delta_2 = start_bonus - quota.bonus_credits
+        self.assertEqual(usage_delta_2 + bonus_delta_2, 1)
+
+    def test_rag_memory_retrieval_context_injected_into_run(self):
+        AgentMemory.objects.create(
+            owner_type='user',
+            owner_id=self.user.id,
+            memory_type='brand_voice',
+            key='tone',
+            value_json={'style': 'concise'},
+            is_active=True,
+            created_by=self.user,
+        )
+
+        template = AgentWorkflowTemplate.objects.create(
+            name='Memory Context Agent',
+            slug='memory-context-agent',
+            template_type='custom',
+            definition_json={'steps': []},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=self.user,
+        )
+        run = AgentWorkflowRun.objects.create(
+            template=template,
+            created_by=self.user,
+            input_payload_json={},
+            run_context_json={},
+        )
+
+        WorkflowEngine(run).execute()
+        run.refresh_from_db()
+        self.assertGreaterEqual(run.run_context_json.get('retrieved_memory_count', 0), 1)
+        self.assertTrue(any('brand_voice:tone' == key for key in run.run_context_json.get('retrieved_memory_keys', [])))
+
+    def test_connector_health_marks_expired_without_refresh(self):
+        connector = AgentConnectorAccount.objects.create(
+            user=self.user,
+            provider='custom_api',
+            status='connected',
+            base_url='https://example.com/webhook',
+            encrypted_tokens_json=TokenCipher.encrypt('{"access_token": "x"}'),
+            metadata_json={
+                'access_token_expires_at': (timezone.now() - timedelta(minutes=5)).isoformat(),
+                'refresh_token_present': False,
+            },
+        )
+
+        check_agent_connector_health.run()
+        connector.refresh_from_db()
+        self.assertEqual(connector.status, 'expired')
+
+    def test_reliability_alert_failed_ratio_signal(self):
+        template = AgentWorkflowTemplate.objects.get(slug='seo-execution-agent')
+        for _ in range(10):
+            AgentWorkflowRun.objects.create(
+                template=template,
+                created_by=self.user,
+                status='failed',
+                input_payload_json={'prompt': 'x'},
+            )
+
+        evaluate_agent_reliability_alerts.run()
+        self.assertTrue(
+            AgentReliabilityAlert.objects.filter(
+                user=self.user,
+                alert_type='failed_run_ratio',
+                status='open',
+            ).exists()
+        )
