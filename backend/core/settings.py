@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'rewards',
     'community',
     'agents',
+    'solutions',
 ]
 
 MIDDLEWARE = [

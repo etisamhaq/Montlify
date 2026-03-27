@@ -16,6 +16,7 @@ urlpatterns = [
     path('api/rewards/', include('rewards.urls')),
     path('api/community/', include('community.urls')),
     path('api/agents/', include('agents.urls')),
+    path('api/solutions/', include('solutions.urls')),
     path('api/', include('api.urls')),
     path('monitoring/', include('monitoring.urls')),
 

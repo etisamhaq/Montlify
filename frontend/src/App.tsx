@@ -45,6 +45,12 @@ import PostDetailPage from './pages/community/PostDetailPage';
 import NewPostPage from './pages/community/NewPostPage';
 import EditPostPage from './pages/community/EditPostPage';
 import MyPostsPage from './pages/community/MyPostsPage';
+import SolutionAutomationPage from './pages/solutions/SolutionAutomationPage';
+import SolutionAgentsPage from './pages/solutions/SolutionAgentsPage';
+import SolutionOptimizationPage from './pages/solutions/SolutionOptimizationPage';
+import RequestSuccessPage from './pages/solutions/RequestSuccessPage';
+import MyServiceRequestsPage from './pages/solutions/MyServiceRequestsPage';
+import AdminServiceRequestsPage from './pages/solutions/AdminServiceRequestsPage';
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -135,6 +141,12 @@ function App() {
               <Route path="/community" element={<CommunityPage />} />
               <Route path="/community/post/:slug" element={<PostDetailPage />} />
 
+              {/* Solutions landing pages */}
+              <Route path="/solutions/automation" element={<SolutionAutomationPage />} />
+              <Route path="/solutions/agents" element={<SolutionAgentsPage />} />
+              <Route path="/solutions/optimization" element={<SolutionOptimizationPage />} />
+              <Route path="/solutions/request-success" element={<RequestSuccessPage />} />
+
               {/* SEO: Public tool landing pages — crawlable by Google */}
               <Route path="/tool/:slug" element={<ToolLandingPage />} />
 
@@ -167,6 +179,8 @@ function App() {
                 <Route path="/community/new" element={<NewPostPage />} />
                 <Route path="/community/edit/:slug" element={<EditPostPage />} />
                 <Route path="/community/my-posts" element={<MyPostsPage />} />
+                <Route path="/solutions/my-requests" element={<MyServiceRequestsPage />} />
+                <Route path="/admin/service-requests" element={<AdminServiceRequestsPage />} />
               </Route>
             </Route>
 

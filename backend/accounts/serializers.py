@@ -17,12 +17,12 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = (
             'id', 'email', 'username', 'first_name', 'last_name',
-            'is_verified', 'date_joined', 'subscription_tier',
+            'is_verified', 'is_staff', 'date_joined', 'subscription_tier',
             'monthly_usage_count', 'avatar', 'bio', 'preferred_language',
             'email_notifications', 'dark_mode', 'is_pro',
             'usage_limit', 'usage_remaining', 'referral_code', 'referral_count'
         )
-        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_pro', 'monthly_usage_count', 'referral_code', 'referral_count')
+        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_staff', 'is_pro', 'monthly_usage_count', 'referral_code', 'referral_count')
 
     def get_usage_limit(self, obj):
         return obj.get_usage_limit()
