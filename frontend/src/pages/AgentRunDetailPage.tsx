@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { apiClient } from '../services/api';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { ArrowLeftIcon, StopCircleIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, StopCircleIcon, ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 
 interface StepRun {
   id: string;
@@ -39,6 +39,44 @@ interface RunDetail {
     steps_retried: number;
   };
 }
+
+const StepIOInspector: React.FC<{ step: StepRun }> = ({ step }) => {
+  const [open, setOpen] = useState(false);
+  const hasData = step.input_json || step.output_json;
+  if (!hasData) return null;
+
+  return (
+    <div className="mt-3">
+      <button
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center text-xs font-medium text-primary-600 hover:text-primary-500"
+      >
+        {open ? <ChevronDownIcon className="h-3.5 w-3.5 mr-1" /> : <ChevronRightIcon className="h-3.5 w-3.5 mr-1" />}
+        {open ? 'Hide' : 'Inspect'} I/O
+      </button>
+      {open && (
+        <div className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3">
+          {step.input_json && (
+            <div>
+              <p className="text-xs font-semibold text-gray-500 mb-1">Input</p>
+              <pre className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-xs text-gray-700 dark:text-gray-300 overflow-auto max-h-60">
+                {JSON.stringify(step.input_json, null, 2)}
+              </pre>
+            </div>
+          )}
+          {step.output_json && (
+            <div>
+              <p className="text-xs font-semibold text-gray-500 mb-1">Output</p>
+              <pre className="rounded-lg bg-gray-50 dark:bg-gray-800 p-3 text-xs text-gray-700 dark:text-gray-300 overflow-auto max-h-60">
+                {JSON.stringify(step.output_json, null, 2)}
+              </pre>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const AgentRunDetailPage: React.FC = () => {
   const { runId } = useParams<{ runId: string }>();
@@ -130,6 +168,8 @@ const AgentRunDetailPage: React.FC = () => {
                     {s.error_message}
                   </div>
                 )}
+
+                <StepIOInspector step={s} />
               </div>
             ))}
           </div>

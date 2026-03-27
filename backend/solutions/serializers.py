@@ -86,6 +86,7 @@ class ServiceRequestStatusUpdateSerializer(serializers.Serializer):
 class CheckoutRequestSerializer(serializers.Serializer):
     service_type = serializers.ChoiceField(choices=ServiceRequest.SERVICE_TYPES)
     package_tier = serializers.ChoiceField(choices=ServiceRequest.PACKAGE_TIERS)
+    service_request_id = serializers.UUIDField(required=False, allow_null=True)
 
 
 class BookCallSerializer(serializers.ModelSerializer):

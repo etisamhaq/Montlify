@@ -458,7 +458,7 @@ class PolarWebhookView(APIView):
             self._handle_solution_order(order, metadata)
 
     def _handle_solution_order(self, order, metadata):
-        """Create/update ServiceRequest when a solution checkout succeeds."""
+        """Update existing ServiceRequest or create new one when a solution checkout succeeds."""
         from solutions.models import ServiceRequest
         from solutions.tasks import analyze_service_request
 
@@ -466,6 +466,7 @@ class PolarWebhookView(APIView):
         service_type = metadata.get('solution_service_type')
         package_tier = metadata.get('solution_package_tier', 'starter')
         amount = metadata.get('solution_amount', '0')
+        service_request_id = metadata.get('service_request_id')
 
         user = None
         if user_id:
@@ -474,26 +475,45 @@ class PolarWebhookView(APIView):
             except User.DoesNotExist:
                 logger.warning(f"User {user_id} not found for solution order {order.id}")
 
-        sr, created = ServiceRequest.objects.update_or_create(
-            polar_checkout_id=str(order.id),
-            defaults={
-                'user': user,
-                'service_type': service_type,
-                'package_tier': package_tier,
-                'name': user.get_full_name() if user else metadata.get('customer_name', ''),
-                'email': user.email if user else metadata.get('customer_email', ''),
-                'business_type': metadata.get('business_type', 'Not specified'),
-                'requirements': metadata.get('requirements', 'Submitted via checkout — details to follow.'),
-                'budget': metadata.get('budget', 'under_500'),
-                'timeline': metadata.get('timeline', 'standard'),
-                'amount': amount,
-                'polar_transaction_id': str(order.id),
-                'status': 'paid',
-                'payment_status': 'paid',
-            },
-        )
+        sr = None
+        if service_request_id:
+            try:
+                sr = ServiceRequest.objects.get(id=service_request_id)
+                sr.polar_checkout_id = str(order.id)
+                sr.polar_transaction_id = str(order.id)
+                sr.status = 'paid'
+                sr.payment_status = 'paid'
+                sr.amount = amount
+                if user and not sr.user:
+                    sr.user = user
+                sr.save(update_fields=[
+                    'polar_checkout_id', 'polar_transaction_id',
+                    'status', 'payment_status', 'amount', 'user', 'updated_at',
+                ])
+                logger.info(f"Solution ServiceRequest updated from form: {sr.id}")
+            except ServiceRequest.DoesNotExist:
+                logger.warning(f"ServiceRequest {service_request_id} not found, creating new")
+                sr = None
 
-        logger.info(f"Solution ServiceRequest {'created' if created else 'updated'}: {sr.id}")
+        if not sr:
+            sr = ServiceRequest.objects.create(
+                user=user,
+                service_type=service_type,
+                package_tier=package_tier,
+                name=user.get_full_name() if user else '',
+                email=user.email if user else '',
+                business_type='Not specified',
+                requirements='Submitted via checkout — details to follow.',
+                budget='under_500',
+                timeline='standard',
+                amount=amount,
+                polar_checkout_id=str(order.id),
+                polar_transaction_id=str(order.id),
+                status='paid',
+                payment_status='paid',
+            )
+            logger.info(f"Solution ServiceRequest created from webhook: {sr.id}")
+
         analyze_service_request.delay(str(sr.id))
 
     # ─── Subscription Handlers ──────────────────────────────

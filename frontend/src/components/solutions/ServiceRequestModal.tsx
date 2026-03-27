@@ -72,25 +72,31 @@ const ServiceRequestModal: React.FC<ServiceRequestModalProps> = ({
         package_tier: packageTier,
       };
 
-      await apiClient.post('/solutions/request/', payload);
-      toast.success('Service request submitted! We\'ll be in touch shortly.');
-      reset();
-      onClose();
+      const requestRes = await apiClient.post('/solutions/request/', payload);
+      const requestId = (requestRes as any).id;
 
       if (isAuthenticated) {
         try {
           const checkoutRes = await apiClient.post('/solutions/checkout/', {
             service_type: serviceType,
             package_tier: packageTier,
+            service_request_id: requestId,
           });
           if ((checkoutRes as any).checkout_url) {
+            toast.success('Redirecting to payment...');
+            reset();
+            onClose();
             window.location.href = (checkoutRes as any).checkout_url;
             return;
           }
-        } catch {
-          // Checkout is optional, request is already created
+        } catch (checkoutErr: any) {
+          toast.error('Could not start checkout. You can pay later from your requests dashboard.');
         }
       }
+
+      toast.success('Service request submitted! We\'ll be in touch shortly.');
+      reset();
+      onClose();
     } catch (error: any) {
       const msg = error.response?.data?.requirements?.[0]
         || error.response?.data?.detail

@@ -7,7 +7,7 @@ services:
     environment:
       - POSTGRES_DB=${DATABASE_NAME:-aiwriting}
       - POSTGRES_USER=${DATABASE_USER:-aiwriting}
-      - POSTGRES_PASSWORD=${DATABASE_PASSWORD:-admin123}
+      - POSTGRES_PASSWORD=${DATABASE_PASSWORD:?DATABASE_PASSWORD must be set}
     ports:
       - "127.0.0.1:5432:5432"   # Only accessible from localhost (secure)
     healthcheck:
@@ -20,7 +20,7 @@ services:
   # Redis Cache
   redis:
     image: redis:7-alpine
-    command: sh -c 'redis-server --requirepass "${REDIS_PASSWORD:-admin123}"'
+    command: sh -c 'redis-server --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"'
     volumes:
       - redis_data:/data
     healthcheck:
@@ -56,7 +56,7 @@ services:
       - CELERY_BROKER_URL=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-admin123}@redis:6379/0
       - ALLOWED_HOSTS=montlify.com,www.montlify.com,13.48.92.184,localhost,127.0.0.1
-      - CORS_ALLOW_ALL_ORIGINS=True
+      - CORS_ALLOW_ALL_ORIGINS=False
       - DEBUG=False
       - GOOGLE_OAUTH_CLIENT_ID=${GOOGLE_OAUTH_CLIENT_ID:-}
     depends_on:

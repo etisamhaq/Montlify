@@ -9,7 +9,7 @@ from django.db.models import Q, Avg, Sum, Count
 from django.http import HttpResponse
 from django.utils.text import slugify
 from django.utils import timezone
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, status, throttling
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -842,6 +842,15 @@ class AgentWebhookTriggerInvokeView(APIView):
         return Response({'ok': True, 'queued': True})
 
 
+class AgentToolListView(APIView):
+    """List all available tools for the workflow builder."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from agents.services.tool_registry import list_tools
+        return Response(list_tools())
+
+
 class AgentDashboardView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1202,6 +1211,7 @@ class AgentWorkspaceIdentityProviderListCreateView(APIView):
 
 class AgentWorkspaceSSOAssertionView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [throttling.AnonRateThrottle]
 
     def post(self, request, workspace_slug):
         workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
@@ -1222,7 +1232,9 @@ class AgentWorkspaceSSOAssertionView(APIView):
         ).first()
         if not provider:
             return Response({'error': 'Identity provider not found.'}, status=status.HTTP_404_NOT_FOUND)
-        if provider.assertion_secret != assertion_secret:
+
+        import hmac
+        if not hmac.compare_digest(provider.assertion_secret, assertion_secret):
             return Response({'error': 'Invalid assertion secret.'}, status=status.HTTP_403_FORBIDDEN)
         if not email:
             return Response({'error': 'email is required.'}, status=status.HTTP_400_BAD_REQUEST)

@@ -45,4 +45,8 @@ def analyze_service_request(self, service_request_id: str):
 
     except Exception as e:
         logger.error(f"AI analysis failed for {service_request_id}: {e}", exc_info=True)
+        error_str = str(e).lower()
+        if 'api key' in error_str or 'not configured' in error_str:
+            logger.warning(f"Non-transient AI error for {service_request_id}, skipping retry")
+            return
         self.retry(exc=e)

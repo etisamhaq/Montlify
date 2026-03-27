@@ -85,8 +85,10 @@ def get_overview_metrics():
     total_documents = Document.objects.count()
 
     # Revenue metrics
+    now = timezone.now()
     monthly_revenue = Payment.objects.filter(
-        created_at__month=timezone.now().month,
+        created_at__year=now.year,
+        created_at__month=now.month,
         status='completed'
     ).aggregate(total=Sum('amount'))['total'] or 0
 

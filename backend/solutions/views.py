@@ -2,9 +2,14 @@ from rest_framework import generics, status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.throttling import AnonRateThrottle
 from django.conf import settings
 from django_filters.rest_framework import DjangoFilterBackend
 import logging
+
+
+class SolutionAnonThrottle(AnonRateThrottle):
+    rate = '5/hour'
 
 from .models import ServiceRequest, BookCallRequest
 from .serializers import (
@@ -18,6 +23,14 @@ from .serializers import (
 
 logger = logging.getLogger(__name__)
 
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def solution_pricing(request):
+    """Return pricing data for all solution types."""
+    return Response(SOLUTION_PRICING)
+
+
 SOLUTION_PRICING = {
     'automation': {'starter': 299, 'growth': 799, 'pro': 1999},
     'agents': {'starter': 499, 'growth': 1299, 'pro': 2999},
@@ -28,6 +41,7 @@ SOLUTION_PRICING = {
 class CreateServiceRequestView(APIView):
     """Create a new service request (guests allowed)."""
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [SolutionAnonThrottle]
 
     def post(self, request):
         serializer = ServiceRequestCreateSerializer(data=request.data)
@@ -59,6 +73,12 @@ class CreateServiceRequestView(APIView):
             from django.core.mail import send_mail
             frontend_url = getattr(settings, 'FRONTEND_URL', 'http://localhost:3000')
 
+            track_url = (
+                f'{frontend_url}/solutions/my-requests'
+                if sr.user
+                else f'{frontend_url}/solutions/request-success?type={sr.service_type}&tier={sr.package_tier}'
+            )
+
             send_mail(
                 subject=f'Montlify Solutions: Request Received - {sr.get_service_type_display()}',
                 message=(
@@ -66,7 +86,7 @@ class CreateServiceRequestView(APIView):
                     f'We received your service request for {sr.get_service_type_display()} '
                     f'({sr.get_package_tier_display()} package).\n\n'
                     f'Our team will review your requirements and get back to you shortly.\n\n'
-                    f'Track your request: {frontend_url}/solutions/my-requests\n\n'
+                    f'Track your request: {track_url}\n\n'
                     f'Best regards,\nThe Montlify Team'
                 ),
                 from_email=settings.DEFAULT_FROM_EMAIL,
@@ -113,7 +133,14 @@ class CreateSolutionCheckoutView(APIView):
 
         service_type = serializer.validated_data['service_type']
         package_tier = serializer.validated_data['package_tier']
+        service_request_id = serializer.validated_data.get('service_request_id')
         amount = SOLUTION_PRICING.get(service_type, {}).get(package_tier, 0)
+
+        if amount <= 0:
+            return Response(
+                {'error': 'Invalid service/package combination.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         from payments.polar_service import PolarService, PolarServiceError
 
@@ -123,16 +150,20 @@ class CreateSolutionCheckoutView(APIView):
 
             polar_service = PolarService()
 
+            metadata = {
+                'user_id': str(request.user.id),
+                'solution_service_type': service_type,
+                'solution_package_tier': package_tier,
+                'solution_amount': str(amount),
+            }
+            if service_request_id:
+                metadata['service_request_id'] = str(service_request_id)
+
             checkout_data = {
                 'amount': amount * 100,
                 'currency': 'usd',
                 'success_url': success_url,
-                'metadata': {
-                    'user_id': str(request.user.id),
-                    'solution_service_type': service_type,
-                    'solution_package_tier': package_tier,
-                    'solution_amount': str(amount),
-                },
+                'metadata': metadata,
                 'allow_discount_codes': True,
             }
 
@@ -257,6 +288,7 @@ class AdminServiceRequestDetailView(generics.RetrieveUpdateAPIView):
 class BookCallView(APIView):
     """Record a book-a-call request."""
     permission_classes = [permissions.AllowAny]
+    throttle_classes = [SolutionAnonThrottle]
 
     def post(self, request):
         serializer = BookCallSerializer(data=request.data)

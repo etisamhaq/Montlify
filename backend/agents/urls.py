@@ -12,6 +12,7 @@ urlpatterns = [
     path('workspaces/<slug:workspace_slug>/audit/events/', views.AgentWorkspaceAuditEventListView.as_view(), name='workspace-audit-events'),
     path('workspaces/<slug:workspace_slug>/audit/export/', views.AgentWorkspaceAuditExportView.as_view(), name='workspace-audit-export'),
 
+    path('tools/', views.AgentToolListView.as_view(), name='tool-list'),
     path('templates/', views.AgentTemplateListView.as_view(), name='template-list'),
     path('templates/<slug:slug>/', views.AgentTemplateDetailView.as_view(), name='template-detail'),
     path('templates/<slug:slug>/versions/', views.AgentTemplateVersionListView.as_view(), name='template-versions'),

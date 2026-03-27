@@ -16,8 +16,8 @@ schema_view = get_schema_view(
         contact=openapi.Contact(email="api@aiwritingplatform.com"),
         license=openapi.License(name="Proprietary License"),
     ),
-    public=True,
-    permission_classes=[permissions.AllowAny],
+    public=False,
+    permission_classes=[permissions.IsAdminUser],
 )
 
 urlpatterns = [

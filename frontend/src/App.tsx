@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
@@ -9,48 +9,50 @@ import { analytics, usePageTracking } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { queryClient } from './services/queryClient';
 
-// Pages
+// Critical pages loaded eagerly
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import ToolsPage from './pages/ToolsPage';
-import ToolPage from './pages/ToolPage';
-import ProfilePage from './pages/ProfilePage';
-import PricingPage from './pages/PricingPage';
-import AboutPage from './pages/AboutPage';
-import ContactPage from './pages/ContactPage';
-import BlogPage from './pages/BlogPage';
-import BlogPostPage from './pages/BlogPostPage';
-import FeaturesPage from './pages/FeaturesPage';
-import PrivacyPage from './pages/PrivacyPage';
-import TermsPage from './pages/TermsPage';
 import NotFoundPage from './pages/NotFoundPage';
-import HistoryPage from './pages/HistoryPage';
-import ReferralPage from './pages/ReferralPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
-import WorkflowsPage from './pages/WorkflowsPage';
-import TryToolsPage from './pages/TryToolsPage';
-import SharedResultPage from './pages/SharedResultPage';
-import ToolLandingPage from './pages/ToolLandingPage';
-import ForPersonaPage from './pages/ForPersonaPage';
-import MarketplacePage from './pages/MarketplacePage';
-import MarketplaceToolDetailPage from './pages/MarketplaceToolDetailPage';
-import AgentsPage from './pages/AgentsPage';
-import AgentRunDetailPage from './pages/AgentRunDetailPage';
-import CommunityPage from './pages/community/CommunityPage';
-import PostDetailPage from './pages/community/PostDetailPage';
-import NewPostPage from './pages/community/NewPostPage';
-import EditPostPage from './pages/community/EditPostPage';
-import MyPostsPage from './pages/community/MyPostsPage';
-import SolutionAutomationPage from './pages/solutions/SolutionAutomationPage';
-import SolutionAgentsPage from './pages/solutions/SolutionAgentsPage';
-import SolutionOptimizationPage from './pages/solutions/SolutionOptimizationPage';
-import RequestSuccessPage from './pages/solutions/RequestSuccessPage';
-import MyServiceRequestsPage from './pages/solutions/MyServiceRequestsPage';
-import AdminServiceRequestsPage from './pages/solutions/AdminServiceRequestsPage';
+
+// Lazy-loaded pages for code splitting
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const ToolPage = lazy(() => import('./pages/ToolPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const BlogPage = lazy(() => import('./pages/BlogPage'));
+const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
+const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const ReferralPage = lazy(() => import('./pages/ReferralPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage'));
+const TryToolsPage = lazy(() => import('./pages/TryToolsPage'));
+const SharedResultPage = lazy(() => import('./pages/SharedResultPage'));
+const ToolLandingPage = lazy(() => import('./pages/ToolLandingPage'));
+const ForPersonaPage = lazy(() => import('./pages/ForPersonaPage'));
+const MarketplacePage = lazy(() => import('./pages/MarketplacePage'));
+const MarketplaceToolDetailPage = lazy(() => import('./pages/MarketplaceToolDetailPage'));
+const AgentsPage = lazy(() => import('./pages/AgentsPage'));
+const AgentRunDetailPage = lazy(() => import('./pages/AgentRunDetailPage'));
+const CommunityPage = lazy(() => import('./pages/community/CommunityPage'));
+const PostDetailPage = lazy(() => import('./pages/community/PostDetailPage'));
+const NewPostPage = lazy(() => import('./pages/community/NewPostPage'));
+const EditPostPage = lazy(() => import('./pages/community/EditPostPage'));
+const MyPostsPage = lazy(() => import('./pages/community/MyPostsPage'));
+const SolutionAutomationPage = lazy(() => import('./pages/solutions/SolutionAutomationPage'));
+const SolutionAgentsPage = lazy(() => import('./pages/solutions/SolutionAgentsPage'));
+const SolutionOptimizationPage = lazy(() => import('./pages/solutions/SolutionOptimizationPage'));
+const RequestSuccessPage = lazy(() => import('./pages/solutions/RequestSuccessPage'));
+const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequestsPage'));
+const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
 
 // Layouts
 import MainLayout from './components/layouts/MainLayout';
@@ -123,6 +125,7 @@ function App() {
               },
             }}
           />
+          <Suspense fallback={<LoadingScreen />}>
           <Routes>
             {/* Public routes */}
             <Route element={<MainLayout />}>
@@ -189,6 +192,7 @@ function App() {
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
+          </Suspense>
           <ConditionalChatBot />
           </div>
           </ErrorBoundary>

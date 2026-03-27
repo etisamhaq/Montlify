@@ -1,19 +1,27 @@
 import os
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import celeryd_init
 from django.conf import settings
 
-# Set the default Django settings module for the 'celery' program.
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
 
 app = Celery('core')
 
-# Using a string here means the worker doesn't have to serialize
-# the configuration object to child processes.
 app.config_from_object('django.conf:settings', namespace='CELERY')
-
-# Load task modules from all registered Django apps.
 app.autodiscover_tasks()
+
+
+@celeryd_init.connect
+def init_sentry(**kwargs):
+    dsn = os.getenv('SENTRY_DSN')
+    if dsn:
+        try:
+            import sentry_sdk
+            from sentry_sdk.integrations.celery import CeleryIntegration
+            sentry_sdk.init(dsn=dsn, integrations=[CeleryIntegration()], send_default_pii=False)
+        except ImportError:
+            pass
 
 # Celery Beat Schedule
 app.conf.beat_schedule = {

@@ -6,6 +6,7 @@ import time
 from typing import Dict, Any, Optional
 from celery import shared_task, Task
 from celery.exceptions import MaxRetriesExceededError, SoftTimeLimitExceeded
+from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
 from .cache_service import get_cache_service, get_quota_cache
@@ -65,7 +66,8 @@ def process_ai_request(tool_name: str, user_id: Optional[int],
         # Check user quota if user_id provided
         if user_id:
             quota_cache = get_quota_cache()
-            if quota_cache.check_quota_exceeded(user_id, limit=1000, period='daily'):
+            daily_limit = getattr(settings, 'USAGE_LIMIT_PRO', 2000)
+            if quota_cache.check_quota_exceeded(user_id, limit=daily_limit, period='daily'):
                 return {
                     'success': False,
                     'error': 'Daily quota exceeded. Please upgrade your plan.',
@@ -114,7 +116,10 @@ def process_ai_request(tool_name: str, user_id: Optional[int],
             'timeout': True
         }
     except Exception as e:
-        logger.error(f"Task error for {tool_name}: {e}")
+        logger.error(f"Task error for {tool_name}: {e}", exc_info=True)
+        error_str = str(e).lower()
+        if any(kw in error_str for kw in ('rate_limit', 'timeout', 'connection', '503', '502', '429')):
+            raise
         return {
             'success': False,
             'error': str(e)

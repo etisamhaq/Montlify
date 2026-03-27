@@ -847,99 +847,6 @@ const AgentsPage: React.FC = () => {
                   className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between"
                 >
                   <div>
-
-                  <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
-                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Trace Explorer</h2>
-                      <p className="mt-1 text-sm text-gray-500">Cross-run correlation for triggers, orchestrations, and external actions.</p>
-                      <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
-                        {(traceDashboard?.traces || []).length === 0 ? (
-                          <p className="text-sm text-gray-500">No trace records yet.</p>
-                        ) : (traceDashboard?.traces || []).map((trace) => (
-                          <div key={trace.run_id} className="rounded border border-gray-200 dark:border-gray-700 p-3 text-xs">
-                            <p className="font-semibold text-gray-900 dark:text-white">{trace.template_slug} • {trace.status}</p>
-                            <p className="text-gray-500">run: {trace.run_id}</p>
-                            <p className="text-gray-500">trigger: {trace.trigger_id || 'n/a'} • orch: {trace.orchestration_job_id || 'n/a'}</p>
-                            <p className="text-gray-500">memory: {trace.retrieved_memory_count} • external actions: {trace.external_actions_count}</p>
-                            {trace.error_summary && <p className="text-red-600 mt-1">{trace.error_summary}</p>}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
-                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Connector Re-auth Wizard</h2>
-                      <p className="mt-1 text-sm text-gray-500">Reconnect expired or errored connectors with one click.</p>
-                      <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
-                        {(connectors || []).length === 0 ? (
-                          <p className="text-sm text-gray-500">No connectors configured.</p>
-                        ) : (connectors || []).map((connector) => (
-                          <div key={connector.id} className="rounded border border-gray-200 dark:border-gray-700 p-3 flex items-center justify-between gap-3">
-                            <div>
-                              <p className="text-sm font-semibold text-gray-900 dark:text-white">{connector.provider}</p>
-                              <p className="text-xs text-gray-500">status: {connector.status}</p>
-                            </div>
-                            {(connector.status === 'expired' || connector.status === 'error') ? (
-                              <button
-                                onClick={() => connectorReauthMutation.mutate(connector.id)}
-                                className="text-xs rounded-md border border-primary-500 text-primary-700 px-2 py-1 hover:bg-primary-50"
-                              >
-                                Re-auth
-                              </button>
-                            ) : (
-                              <span className="text-xs text-green-600">Healthy</span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
-                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Billing & Rate Limits</h2>
-                      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Tier</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.subscription_tier || 'free'}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Usage</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.monthly_usage_count ?? 0}/{paymentDashboard?.rate_limit_monthly ?? 0}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Remaining</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.rate_limit_remaining ?? 0}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Bonus Credits</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.bonus_credits ?? 0}</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
-                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Marketplace Revenue Analytics</h2>
-                      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Gross</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.gross_revenue_usd ?? 0).toFixed(2)}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Net</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.net_revenue_usd ?? 0).toFixed(2)}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Pending Settlements</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.settlements_pending ?? 0}</p>
-                        </div>
-                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
-                          <p className="text-xs text-gray-500">Refunded Purchases</p>
-                          <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.refunded_purchases ?? 0}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
                     <p className="font-semibold text-gray-900 dark:text-white">{run.template_slug}</p>
                     <div className="mt-1 flex items-center gap-2 text-xs text-gray-500">
                       <ClockIcon className="h-3.5 w-3.5" />
@@ -952,6 +859,99 @@ const AgentsPage: React.FC = () => {
                   </div>
                 </motion.div>
               ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Trace Explorer</h2>
+            <p className="mt-1 text-sm text-gray-500">Cross-run correlation for triggers, orchestrations, and external actions.</p>
+            <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
+              {(traceDashboard?.traces || []).length === 0 ? (
+                <p className="text-sm text-gray-500">No trace records yet.</p>
+              ) : (traceDashboard?.traces || []).map((trace) => (
+                <div key={trace.run_id} className="rounded border border-gray-200 dark:border-gray-700 p-3 text-xs">
+                  <p className="font-semibold text-gray-900 dark:text-white">{trace.template_slug} &bull; {trace.status}</p>
+                  <p className="text-gray-500">run: {trace.run_id}</p>
+                  <p className="text-gray-500">trigger: {trace.trigger_id || 'n/a'} &bull; orch: {trace.orchestration_job_id || 'n/a'}</p>
+                  <p className="text-gray-500">memory: {trace.retrieved_memory_count} &bull; external actions: {trace.external_actions_count}</p>
+                  {trace.error_summary && <p className="text-red-600 mt-1">{trace.error_summary}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Connector Re-auth Wizard</h2>
+            <p className="mt-1 text-sm text-gray-500">Reconnect expired or errored connectors with one click.</p>
+            <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
+              {(connectors || []).length === 0 ? (
+                <p className="text-sm text-gray-500">No connectors configured.</p>
+              ) : (connectors || []).map((connector) => (
+                <div key={connector.id} className="rounded border border-gray-200 dark:border-gray-700 p-3 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{connector.provider}</p>
+                    <p className="text-xs text-gray-500">status: {connector.status}</p>
+                  </div>
+                  {(connector.status === 'expired' || connector.status === 'error') ? (
+                    <button
+                      onClick={() => connectorReauthMutation.mutate(connector.id)}
+                      className="text-xs rounded-md border border-primary-500 text-primary-700 px-2 py-1 hover:bg-primary-50"
+                    >
+                      Re-auth
+                    </button>
+                  ) : (
+                    <span className="text-xs text-green-600">Healthy</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Billing & Rate Limits</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Tier</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.subscription_tier || 'free'}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Usage</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.monthly_usage_count ?? 0}/{paymentDashboard?.rate_limit_monthly ?? 0}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Remaining</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.rate_limit_remaining ?? 0}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Bonus Credits</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.bonus_credits ?? 0}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Marketplace Revenue Analytics</h2>
+            <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Gross</p>
+                <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.gross_revenue_usd ?? 0).toFixed(2)}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Net</p>
+                <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.net_revenue_usd ?? 0).toFixed(2)}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Pending Settlements</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.settlements_pending ?? 0}</p>
+              </div>
+              <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-xs text-gray-500">Refunded Purchases</p>
+                <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.refunded_purchases ?? 0}</p>
+              </div>
             </div>
           </div>
         </div>

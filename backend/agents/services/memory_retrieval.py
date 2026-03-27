@@ -1,14 +1,19 @@
 import json
+import logging
 import math
 import re
 from collections import Counter
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from django.conf import settings
 
 from agents.models import AgentMemory
 
+logger = logging.getLogger(__name__)
+
 TOKEN_RE = re.compile(r"[a-z0-9_]{2,}", re.IGNORECASE)
+
+_embedding_cache: Dict[str, List[float]] = {}
 
 
 def _textify_payload(payload: Any) -> str:
@@ -49,6 +54,60 @@ def _cosine_similarity(a: List[float], b: List[float]) -> float:
 
 def _memory_text(memory: AgentMemory) -> str:
     return f"{memory.memory_type} {memory.key} {_textify_payload(memory.value_json)}"
+
+
+def _get_embedding(text: str) -> Optional[List[float]]:
+    """Get embedding vector using Groq or compatible API. Returns None on failure."""
+    if not text.strip():
+        return None
+
+    cache_key = text[:200]
+    if cache_key in _embedding_cache:
+        return _embedding_cache[cache_key]
+
+    try:
+        from groq import Groq
+        api_key = getattr(settings, 'GROQ_API_KEY', '')
+        if not api_key or api_key == 'your_groq_api_key_here':
+            return None
+
+        client = Groq(api_key=api_key)
+        response = client.embeddings.create(
+            model=getattr(settings, 'AGENT_EMBEDDING_MODEL', 'nomic-embed-text-v1_5'),
+            input=[text[:8000],],
+        )
+        vector = response.data[0].embedding
+        _embedding_cache[cache_key] = vector
+        return vector
+    except Exception as e:
+        logger.debug(f"Embedding API unavailable, falling back to hash vectors: {e}")
+        return None
+
+
+def _get_embedding_batch(texts: List[str]) -> List[Optional[List[float]]]:
+    """Batch embedding call. Returns list aligned with input; None for failures."""
+    if not texts:
+        return []
+
+    try:
+        from groq import Groq
+        api_key = getattr(settings, 'GROQ_API_KEY', '')
+        if not api_key or api_key == 'your_groq_api_key_here':
+            return [None] * len(texts)
+
+        client = Groq(api_key=api_key)
+        truncated = [t[:8000] for t in texts]
+        response = client.embeddings.create(
+            model=getattr(settings, 'AGENT_EMBEDDING_MODEL', 'nomic-embed-text-v1_5'),
+            input=truncated,
+        )
+        results: List[Optional[List[float]]] = [None] * len(texts)
+        for item in response.data:
+            results[item.index] = item.embedding
+        return results
+    except Exception as e:
+        logger.debug(f"Batch embedding failed, falling back: {e}")
+        return [None] * len(texts)
 
 
 def retrieve_ranked_memories(
@@ -103,16 +162,30 @@ def retrieve_ranked_memories(
             for m in ranked
         ]
 
-    query_vec = _hash_vector(query_tokens, dimensions)
+    memory_texts = [_memory_text(m) for m in candidate_memories]
+
+    query_embedding = _get_embedding(query_text)
+    use_real_embeddings = query_embedding is not None
+
+    if use_real_embeddings:
+        memory_embeddings = _get_embedding_batch(memory_texts)
+    else:
+        memory_embeddings = [None] * len(candidate_memories)
+
+    query_vec_hash = _hash_vector(query_tokens, dimensions)
     query_set = set(query_tokens)
 
     scored = []
-    for memory in candidate_memories:
-        text = _memory_text(memory)
-        tokens = _tokenize(text)
-        vec = _hash_vector(tokens, dimensions)
-        cosine = _cosine_similarity(query_vec, vec)
+    for i, memory in enumerate(candidate_memories):
+        tokens = _tokenize(memory_texts[i])
         overlap = len(query_set.intersection(tokens)) / max(len(query_set), 1)
+
+        if use_real_embeddings and memory_embeddings[i] is not None:
+            cosine = _cosine_similarity(query_embedding, memory_embeddings[i])
+        else:
+            vec = _hash_vector(tokens, dimensions)
+            cosine = _cosine_similarity(query_vec_hash, vec)
+
         sem = max(0.0, float(semantic_weight))
         lex = max(0.0, float(lexical_weight))
         denom = sem + lex

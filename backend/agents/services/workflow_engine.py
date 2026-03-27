@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import datetime
 from typing import Any, Dict, List
 
 from django.conf import settings
@@ -235,44 +236,8 @@ class WorkflowEngine:
         return {'status': 'noop'}
 
     def _execute_tool_action(self, action: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        if action == 'content_repurposer_process':
-            from tools.content_repurposer_service import ContentRepurposerService
-            service = ContentRepurposerService()
-            result = service.process(
-                youtube_url=payload.get('url', ''),
-                audio_file=None,
-            )
-            if not result.get('success'):
-                raise ValueError(result.get('error', 'Content processing failed'))
-            return result
-
-        if action == 'content_repurposer_generate':
-            from tools.content_repurposer_service import ContentRepurposerService
-            service = ContentRepurposerService()
-            result = service.generate(
-                transcript=payload.get('transcript', ''),
-                insights=payload.get('insights', {}),
-                source_title=payload.get('source_title', ''),
-                platforms=payload.get('platforms', ['linkedin', 'twitter', 'newsletter']),
-            )
-            if not result.get('success'):
-                raise ValueError(result.get('error', 'Content generation failed'))
-            return result
-
-        if action == 'draft_followup_email':
-            from tools.ai_service import AIService
-            ai = AIService()
-            context = payload.get('context', '')
-            recipient = payload.get('recipient', 'Customer')
-            text = ai.generate_email(
-                email_type='follow-up',
-                recipient=recipient,
-                subject_context=context,
-                tone='professional',
-            )
-            return {'email_draft': text}
-
-        raise ValueError(f'Unsupported tool action: {action}')
+        from agents.services.tool_registry import execute_tool
+        return execute_tool(action, payload)
 
     def _execute_llm_action(self, payload: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
         prompt = payload.get('prompt') or payload.get('context')
@@ -287,13 +252,22 @@ class WorkflowEngine:
             ])
             prompt = f"{prompt}\n\nUse these memory constraints/context:\n{memory_lines}"
 
+        config = payload.get('config') or {}
+        system_prompt = config.get('system_prompt', 'You are a helpful AI assistant.')
+        temperature = float(config.get('temperature', 0.7))
+        max_tokens = int(config.get('max_tokens', 2000))
+
         from tools.ai_service import AIService
         ai = AIService()
-        generated = ai.generate_social_media_posts(
-            topic=prompt,
-            platforms=['linkedin'],
-            tone='professional',
-            include_hashtags=False,
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt},
+        ]
+        generated = ai._generate_completion(
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            use_cache=False,
         )
         return {'llm_output': generated}
 
