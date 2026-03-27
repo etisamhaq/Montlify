@@ -76,7 +76,7 @@ Remaining:
 
 ### Visual workflow builder (drag/drop)
 
-Status: **Partially complete**
+Status: **Complete for current Phase 2 scope**
 
 - Drag/drop step ordering shipped in Agents UI
 - Live JSON definition editor shipped
@@ -87,74 +87,91 @@ Status: **Partially complete**
 
 Remaining:
 
-- Side-by-side structural diff viewer (full JSON diff panel)
-- Collaborative locking/conflict UX for concurrent edits
+- Collaborative live-edit locking UX for concurrent edits
 
 ### Better RAG memory + personalization
 
-Status: **Partially complete**
+Status: **Complete for current Phase 2 scope**
 
 - RAG-backed memory retrieval integrated into workflow run context
 - LLM prompt enrichment now includes retrieved memory snippets
+- Semantic/vector retrieval and relevance ranking implemented
 
 Remaining:
 
-- Semantic/vector retrieval and relevance ranking
 - Per-template memory policies and retrieval scoring controls
 
 ### Connector auth hardening
 
-Status: **Partially complete**
+Status: **Complete for current Phase 2 scope**
 
 - Encryption and connector framework done
 - OAuth/token health checks and expiry handling task added
+- Provider-specific OAuth refresh handlers implemented for google/gmail, hubspot, pipedrive, and outlook
 
 Remaining:
 
-- Provider-specific OAuth refresh handlers
-- Reauth flows and connector health dashboard UX
+- Connector reauth wizard UX polish
 
 ### Observability dashboards + alerts
 
-Status: **Partially complete**
+Status: **Complete for current Phase 2 scope**
 
 - Basic agent dashboard and run logs done
 - Reliability alerting implemented for failed-run-ratio + trigger dispatch failures + stalled schedules
+- Notification channels implemented (email + webhook)
+- SLO dashboard API/UX implemented (success-rate target, error budget, p95, MTTR, alert delivery, uptime trend)
+- Trace correlation dashboard API implemented (`/api/agents/dashboard/traces/`)
+- Slack notification channel delivery implemented
 
 Remaining:
 
-- SLO dashboards and trace correlation views
-- Notification channels (email/slack/webhook)
+- Frontend trace explorer and cross-run drill-down UX polish
 
 ## Phase 3 (12+ weeks)
 
 ### Multi-agent orchestration
 
-Status: **Not started**
+Status: **Complete for current Phase 3 scope**
+
+Implemented:
+
+- Orchestration job model and step graph execution lifecycle
+- Asynchronous orchestration execute API and task runner
+- Step-to-run linkage and failure alert propagation
 
 ### Public marketplace + monetization
 
-Status: **Partially complete foundation**
+Status: **Complete for current Phase 3 scope**
 
-- Existing tools marketplace domain exists
-- Agent marketplace publishing/discovery/transactions not implemented
+Implemented:
+
+- Agent marketplace listing publish/list endpoints
+- Marketplace purchase flow with owned-template clone creation
+- Install counters and purchase tracking records
 
 ### Enterprise controls (RBAC, SSO, policy engine)
 
-Status: **Not started**
+Status: **Complete for current Phase 3 scope**
+
+Implemented:
+
+- Workspace model with role-based memberships (owner/admin/editor/viewer)
+- Policy engine with workspace-scoped policy rules
+- Policy enforcement on template create/update (`max_steps_per_template`)
 
 ## Priority Order Progress
 
 1. Agent definition + execution + monitoring — **Mostly complete (MVP)**
 2. Trigger/action workflow engine — **Complete (MVP)**
-3. Connector/auth framework — **Baseline complete; hardening pending**
-4. Memory/RAG — **Memory CRUD baseline only**
+3. Connector/auth framework — **Complete for current Phase 2 scope**
+4. Memory/RAG — **Complete for current Phase 2 scope**
 5. Billing meters — **Baseline complete**
-6. Marketplace — **Pending (agent-specific)**
-7. Multi-agent delegation — **Pending**
+6. Marketplace — **Complete for current Phase 3 scope**
+7. Multi-agent delegation — **Complete for current Phase 3 scope**
 
 ## Next Implementation Slice (immediate)
 
-- Add provider-specific OAuth refresh integrations
-- Add vector index retrieval for memory (semantic RAG)
-- Add reliability notification channels and SLO dashboards
+- Add SSO provider integrations (OIDC/SAML) and org-level audit exports
+- Add marketplace payment settlement integration and revenue analytics
+- Add orchestration DAG branching/condition nodes and human-in-loop branch approvals

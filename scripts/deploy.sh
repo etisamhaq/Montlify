@@ -6,7 +6,7 @@
 #  It is also called by the GitHub Actions CI/CD pipeline.
 # ═══════════════════════════════════════════════════════════════════
 
-set -e
+set -euo pipefail
 
 # Colors for output
 RED='\033[0;31m'
@@ -24,8 +24,19 @@ echo -e "${BLUE}═════════════════════�
 echo -e "${BLUE}  Montlify Deployment — $(date)${NC}"
 echo -e "${BLUE}═══════════════════════════════════════════${NC}"
 
+trap 'echo -e "${RED}Deployment failed at line $LINENO${NC}"' ERR
+
 # ── Navigate to project ──
 cd "$PROJECT_DIR"
+
+# ── Preflight checks ──
+echo -e "\n${YELLOW}[0/9] Running preflight checks...${NC}"
+if [ ! -f "$COMPOSE_FILE" ]; then
+    echo -e "${RED}  ✗ Missing compose file: $COMPOSE_FILE${NC}"
+    exit 1
+fi
+docker compose -f "$COMPOSE_FILE" config >/dev/null
+echo -e "${GREEN}  ✓ Compose config valid${NC}"
 
 # ── 1. Pull latest code ──
 echo -e "\n${YELLOW}[1/9] Pulling latest code...${NC}"
@@ -45,18 +56,18 @@ fi
 
 # ── 3. Build new images ──
 echo -e "\n${YELLOW}[3/9] Building Docker images...${NC}"
-docker compose -f $COMPOSE_FILE build
+docker compose -f "$COMPOSE_FILE" build
 echo -e "${GREEN}  ✓ Images built${NC}"
 
 # ── 4. Restart services ──
 echo -e "\n${YELLOW}[4/9] Restarting services...${NC}"
-docker compose -f $COMPOSE_FILE up -d
+docker compose -f "$COMPOSE_FILE" up -d
 echo -e "${GREEN}  ✓ Services restarted${NC}"
 
 # ── 5. Restart nginx (pick up new container IPs) ──
 echo -e "\n${YELLOW}[5/9] Restarting nginx to pick up new container IPs...${NC}"
 sleep 10
-docker compose -f $COMPOSE_FILE restart nginx
+docker compose -f "$COMPOSE_FILE" restart nginx
 echo -e "${GREEN}  ✓ Nginx restarted${NC}"
 
 # ── 6. Wait for services ──
@@ -65,12 +76,25 @@ sleep 10
 
 # ── 7. Run migrations ──
 echo -e "\n${YELLOW}[7/9] Running database migrations...${NC}"
-docker compose -f $COMPOSE_FILE exec -T backend python manage.py migrate --noinput
+MIGRATED=false
+for i in 1 2 3; do
+    if docker compose -f "$COMPOSE_FILE" exec -T backend python manage.py migrate --noinput; then
+        MIGRATED=true
+        break
+    fi
+    echo -e "  Migration attempt $i failed; retrying in 5s..."
+    sleep 5
+done
+
+if [ "$MIGRATED" != "true" ]; then
+    echo -e "${RED}  ✗ Migrations failed after retries${NC}"
+    exit 1
+fi
 echo -e "${GREEN}  ✓ Migrations applied${NC}"
 
 # ── 8. Collect static files ──
 echo -e "\n${YELLOW}[8/9] Collecting static files...${NC}"
-docker compose -f $COMPOSE_FILE exec -T backend python manage.py collectstatic --noinput
+docker compose -f "$COMPOSE_FILE" exec -T backend python manage.py collectstatic --noinput
 echo -e "${GREEN}  ✓ Static files collected${NC}"
 
 # ── 9. Health checks ──
@@ -109,4 +133,4 @@ echo -e "\n${BLUE}════════════════════�
 echo -e "${GREEN}  Deployment completed at $(date)${NC}"
 echo -e "${BLUE}═══════════════════════════════════════════${NC}"
 echo ""
-docker compose -f $COMPOSE_FILE ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"
+docker compose -f "$COMPOSE_FILE" ps --format "table {{.Name}}\t{{.Status}}\t{{.Ports}}"

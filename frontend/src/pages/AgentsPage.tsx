@@ -76,6 +76,27 @@ interface Dashboard {
   pending_approvals: number;
 }
 
+interface SLODashboard {
+  window_hours: number;
+  total_runs: number;
+  success_runs: number;
+  failed_runs: number;
+  success_rate: number;
+  target_success_rate: number;
+  error_budget_remaining_percent: number;
+  p95_duration_ms: number;
+  mean_time_to_resolve_minutes: number;
+  open_alerts_total: number;
+  open_critical_alerts: number;
+  delivered_alert_notifications: number;
+  notification_delivery_rate: number;
+  uptime_timeseries: Array<{
+    date: string;
+    success_rate: number;
+    total_runs: number;
+  }>;
+}
+
 interface TriggerItem {
   id: string;
   name: string;
@@ -97,11 +118,12 @@ interface TemplateVersionItem {
 
 interface ReliabilityAlertItem {
   id: string;
-  alert_type: 'failed_run_ratio' | 'trigger_dispatch_failure' | 'schedule_trigger_stalled';
+  alert_type: 'failed_run_ratio' | 'trigger_dispatch_failure' | 'schedule_trigger_stalled' | 'connector_auth_failure';
   severity: 'info' | 'warning' | 'critical';
   status: 'open' | 'resolved';
   message: string;
   created_at: string;
+  delivered_channels?: string[];
 }
 
 const ACTION_OPTIONS_BY_TYPE: Record<WorkflowStep['type'], string[]> = {
@@ -173,6 +195,12 @@ const AgentsPage: React.FC = () => {
     queryKey: ['agent-dashboard'],
     queryFn: () => apiClient.get('/agents/dashboard/'),
     refetchInterval: 10000,
+  });
+
+  const { data: sloDashboard } = useQuery<SLODashboard>({
+    queryKey: ['agent-dashboard-slo'],
+    queryFn: () => apiClient.get<SLODashboard>('/agents/dashboard/slo/?window_hours=24'),
+    refetchInterval: 15000,
   });
 
   const { data: triggers } = useQuery<TriggerItem[]>({
@@ -518,6 +546,7 @@ const AgentsPage: React.FC = () => {
     onSuccess: () => {
       toast.success('Alert resolved');
       qc.invalidateQueries({ queryKey: ['agent-reliability-alerts'] });
+      qc.invalidateQueries({ queryKey: ['agent-dashboard-slo'] });
     },
     onError: () => toast.error('Failed to resolve alert'),
   });
@@ -549,6 +578,8 @@ const AgentsPage: React.FC = () => {
               qc.invalidateQueries({ queryKey: ['agent-runs'] });
               qc.invalidateQueries({ queryKey: ['agent-approvals'] });
               qc.invalidateQueries({ queryKey: ['agent-dashboard'] });
+              qc.invalidateQueries({ queryKey: ['agent-dashboard-slo'] });
+              qc.invalidateQueries({ queryKey: ['agent-reliability-alerts'] });
             }}
             className="inline-flex items-center rounded-lg px-4 py-2.5 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800"
           >
@@ -573,6 +604,65 @@ const AgentsPage: React.FC = () => {
           <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4">
             <p className="text-sm text-gray-500">Estimated Cost</p>
             <p className="text-2xl font-semibold text-gray-900 dark:text-white">${(dashboard?.estimated_cost_usd ?? 0).toFixed(4)}</p>
+          </div>
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">SLO Dashboard (24h)</h2>
+            <p className="text-xs text-gray-500">Target success rate: {((sloDashboard?.target_success_rate ?? 0.99) * 100).toFixed(1)}%</p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">Success Rate</p>
+              <p className="text-xl font-semibold text-gray-900 dark:text-white">{((sloDashboard?.success_rate ?? 1) * 100).toFixed(1)}%</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">Error Budget Remaining</p>
+              <p className="text-xl font-semibold text-gray-900 dark:text-white">{(sloDashboard?.error_budget_remaining_percent ?? 100).toFixed(1)}%</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">P95 Duration</p>
+              <p className="text-xl font-semibold text-gray-900 dark:text-white">{Math.round(sloDashboard?.p95_duration_ms ?? 0)} ms</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">Mean Time to Resolve</p>
+              <p className="text-xl font-semibold text-gray-900 dark:text-white">{(sloDashboard?.mean_time_to_resolve_minutes ?? 0).toFixed(1)} min</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">Open Alerts</p>
+              <p className="text-sm text-gray-800 dark:text-gray-200">
+                Total: <span className="font-semibold">{sloDashboard?.open_alerts_total ?? 0}</span> • Critical: <span className="font-semibold text-red-600">{sloDashboard?.open_critical_alerts ?? 0}</span>
+              </p>
+            </div>
+            <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+              <p className="text-xs text-gray-500">Notification Delivery</p>
+              <p className="text-sm text-gray-800 dark:text-gray-200">
+                Delivered: <span className="font-semibold">{sloDashboard?.delivered_alert_notifications ?? 0}</span> • Rate: <span className="font-semibold">{((sloDashboard?.notification_delivery_rate ?? 0) * 100).toFixed(1)}%</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+            <p className="text-xs text-gray-500 mb-2">7-day uptime trend</p>
+            <div className="space-y-1">
+              {(sloDashboard?.uptime_timeseries || []).map((point) => (
+                <div key={point.date} className="flex items-center gap-3 text-xs">
+                  <span className="w-24 text-gray-500">{point.date}</span>
+                  <div className="flex-1 h-2 rounded bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                    <div
+                      className="h-2 bg-green-500"
+                      style={{ width: `${Math.max(0, Math.min(100, point.success_rate * 100))}%` }}
+                    />
+                  </div>
+                  <span className="w-16 text-right text-gray-700 dark:text-gray-200">{(point.success_rate * 100).toFixed(1)}%</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1001,6 +1091,9 @@ const AgentsPage: React.FC = () => {
                 <div>
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">{alert.alert_type} ({alert.severity})</p>
                   <p className="text-xs text-gray-500">{alert.message}</p>
+                  <p className="text-[11px] text-gray-400 mt-1">
+                    Channels: {(alert.delivered_channels || []).length ? alert.delivered_channels?.join(', ') : 'none'}
+                  </p>
                 </div>
                 <button
                   onClick={() => resolveAlertMutation.mutate(alert.id)}
