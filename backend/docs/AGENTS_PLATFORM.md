@@ -59,6 +59,7 @@ Base prefix: `/api/agents/`
 - `GET /alerts/`
 - `POST /alerts/<id>/resolve/`
 - `GET /dashboard/`
+- `GET /dashboard/slo/`
 
 
 ## Default Templates
@@ -76,6 +77,7 @@ Seeded templates:
 - Scheduled triggers are dispatched by `scan_scheduled_agent_triggers` via Celery Beat.
 - Connector token/OAuth health is checked by `check_agent_connector_health`.
 - Reliability alert evaluator runs via `evaluate_agent_reliability_alerts`.
+- Provider-specific OAuth refresh handlers are supported for `gmail`, `google_calendar`, `hubspot`, `pipedrive`, and `outlook`.
 - Approval-gated steps set run status to `waiting_approval`.
 - Approval triggers resume task `resume_agent_workflow_after_approval`.
 - All external actions are idempotent via `idempotency_key`.
@@ -90,7 +92,9 @@ Seeded templates:
   - `input_from` references only prior steps
   - `api_call` requires supported `provider`
   - `approval` requires `action=approval_checkpoint` and `requires_approval=true`
-- RAG-backed memory retrieval is injected into run context and LLM prompts from active `AgentMemory` records.
+- RAG-backed memory retrieval uses semantic/vector ranking (hashed vector cosine + lexical overlap) and is injected into run context + LLM prompts from active `AgentMemory` records.
+- Reliability notifications can be sent over email and optional webhook channels for open alerts.
+- SLO dashboard endpoint reports success-rate SLO, error budget remaining, p95 latency, MTTR, open critical alerts, notification delivery rate, and 7-day uptime trend.
 - Guardrails enforced at runtime:
   - max steps per workflow via `AGENT_MAX_STEPS_PER_RUN`
   - per-run timeout via `AGENT_DEFAULT_TIMEOUT_SECONDS` (optional smaller per-run override with `input_payload_json.timeout_seconds`)

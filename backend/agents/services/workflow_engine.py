@@ -1,6 +1,5 @@
 import json
 import time
-from datetime import datetime, timedelta
 from typing import Any, Dict, List
 
 from django.conf import settings
@@ -11,12 +10,13 @@ from agents.models import (
     AgentWorkflowRun,
     AgentWorkflowStepRun,
     AgentWorkflowApproval,
-    AgentMemory,
     AgentRunMetric,
     AgentExternalAction,
     AgentConnectorAccount,
 )
 from agents.services.crypto import TokenCipher
+from agents.services.connectors import ensure_connector_token_health
+from agents.services.memory_retrieval import retrieve_ranked_memories
 
 
 class WorkflowEngine:
@@ -353,49 +353,11 @@ class WorkflowEngine:
         raise ValueError(f'Unsupported connector action: {action}')
 
     def _ensure_connector_token_health(self, connector: AgentConnectorAccount, token_bundle: Dict[str, Any]) -> Dict[str, Any]:
-        metadata = connector.metadata_json or {}
-        expires_at = metadata.get('access_token_expires_at')
-        refresh_token = token_bundle.get('refresh_token')
-        refresh_token_present = bool(refresh_token or metadata.get('refresh_token_present'))
-
-        if not expires_at:
-            connector.last_sync_at = timezone.now()
-            connector.save(update_fields=['last_sync_at', 'updated_at'])
-            return token_bundle
-
-        try:
-            expiry_dt = datetime.fromisoformat(expires_at)
-            if timezone.is_naive(expiry_dt):
-                expiry_dt = timezone.make_aware(expiry_dt)
-        except Exception:
-            connector.last_sync_at = timezone.now()
-            connector.save(update_fields=['last_sync_at', 'updated_at'])
-            return token_bundle
-
-        if expiry_dt > timezone.now():
-            connector.last_sync_at = timezone.now()
-            connector.save(update_fields=['last_sync_at', 'updated_at'])
-            return token_bundle
-
-        if not refresh_token_present:
-            connector.status = 'expired'
-            connector.save(update_fields=['status', 'updated_at'])
-            raise ValueError(f'Connector token expired for provider: {connector.provider}')
-
-        # Placeholder refresh behavior until full provider-specific OAuth refresh handlers are integrated.
-        token_bundle['access_token'] = token_bundle.get('access_token') or 'refreshed-placeholder-token'
-        next_expiry = timezone.now() + timedelta(hours=1)
-        metadata['access_token_expires_at'] = next_expiry.isoformat()
-        metadata['refresh_token_present'] = True
-
-        connector.metadata_json = metadata
-        connector.status = 'connected'
-        connector.last_sync_at = timezone.now()
-        connector.encrypted_tokens_json = TokenCipher.encrypt(json.dumps(token_bundle))
-        connector.save(update_fields=[
-            'metadata_json', 'status', 'last_sync_at', 'encrypted_tokens_json', 'updated_at'
-        ])
-        return token_bundle
+        return ensure_connector_token_health(
+            connector,
+            token_bundle,
+            raise_on_error=True,
+        )
 
     def _execute_transform_action(self, action: str, payload: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
         if action == 'detect_stale_deals':
@@ -439,28 +401,21 @@ class WorkflowEngine:
         max_items = int((self.run.input_payload_json or {}).get('memory_retrieval_limit', 8) or 8)
         max_items = max(1, min(max_items, 50))
 
-        memory_qs = AgentMemory.objects.filter(
-            created_by=self.run.created_by,
-            is_active=True,
-            owner_type='user',
-            owner_id=self.run.created_by_id,
-        ).order_by('-updated_at')[:max_items]
-
-        memory_items = [
-            {
-                'memory_type': m.memory_type,
-                'key': m.key,
-                'value_json': m.value_json,
-            }
-            for m in memory_qs
-        ]
+        memory_items = retrieve_ranked_memories(
+            user_id=self.run.created_by_id,
+            input_payload=self.run.input_payload_json or {},
+            limit=max_items,
+        )
 
         state.setdefault('context', {})['retrieved_memory_items'] = memory_items
         state['context']['retrieved_memory_count'] = len(memory_items)
+        state['context']['memory_retrieval_strategy'] = 'vector_semantic_ranked'
 
         run_context = self.run.run_context_json or {}
         run_context['retrieved_memory_count'] = len(memory_items)
         run_context['retrieved_memory_keys'] = [f"{m['memory_type']}:{m['key']}" for m in memory_items[:20]]
+        run_context['retrieved_memory_scores'] = [m.get('score', 0.0) for m in memory_items[:20]]
+        run_context['memory_retrieval_strategy'] = 'vector_semantic_ranked'
         self.run.run_context_json = run_context
         self.run.save(update_fields=['run_context_json', 'updated_at'])
 

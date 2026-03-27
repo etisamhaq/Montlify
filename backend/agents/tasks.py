@@ -1,5 +1,6 @@
+import json
 from celery import shared_task
-from datetime import datetime, timedelta
+from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
@@ -13,6 +14,38 @@ from agents.models import (
     AgentReliabilityAlert,
 )
 from agents.services.workflow_engine import WorkflowEngine
+from agents.services.connectors import ensure_connector_token_health
+from agents.services.crypto import TokenCipher
+from agents.services.reliability_notifications import notify_reliability_alert
+
+
+def _upsert_reliability_alert(
+    *,
+    dedupe_key: str,
+    alert_type: str,
+    severity: str,
+    message: str,
+    context_json: dict | None = None,
+    user_id=None,
+    trigger_id=None,
+    run_id=None,
+):
+    alert, _ = AgentReliabilityAlert.objects.update_or_create(
+        dedupe_key=dedupe_key,
+        defaults={
+            'alert_type': alert_type,
+            'severity': severity,
+            'status': 'open',
+            'message': message,
+            'context_json': context_json or {},
+            'user_id': user_id,
+            'trigger_id': trigger_id,
+            'run_id': run_id,
+            'resolved_at': None,
+        }
+    )
+    notify_reliability_alert(alert)
+    return alert
 
 
 def _create_run_from_trigger(
@@ -80,18 +113,18 @@ def dispatch_agent_trigger(self, trigger_id: str, payload: dict | None = None, t
         execute_agent_workflow_run.delay(str(run.id))
         return {'trigger_id': trigger_id, 'run_id': str(run.id), 'queued': True}
     except Exception as exc:
-        AgentReliabilityAlert.objects.update_or_create(
+        trigger = AgentWorkflowTrigger.objects.filter(id=trigger_id).select_related('owner').first()
+        _upsert_reliability_alert(
             dedupe_key=f"trigger_dispatch_failure:{trigger_id}",
-            defaults={
-                'alert_type': 'trigger_dispatch_failure',
-                'severity': 'critical',
-                'status': 'open',
-                'message': f'Trigger dispatch failed for trigger={trigger_id}: {exc}',
-                'context_json': {
-                    'trigger_id': trigger_id,
-                    'error': str(exc),
-                },
-            }
+            alert_type='trigger_dispatch_failure',
+            severity='critical',
+            message=f'Trigger dispatch failed for trigger={trigger_id}: {exc}',
+            context_json={
+                'trigger_id': trigger_id,
+                'error': str(exc),
+            },
+            user_id=trigger.owner_id if trigger else None,
+            trigger_id=trigger.id if trigger else None,
         )
         raise
 
@@ -126,51 +159,81 @@ def scan_scheduled_agent_triggers(self):
 
 @shared_task(bind=True)
 def check_agent_connector_health(self):
-    now = timezone.now()
     checked = 0
     expired = 0
     refreshed = 0
+    errors = 0
 
-    connectors = AgentConnectorAccount.objects.filter(status='connected').only(
-        'id', 'provider', 'metadata_json', 'status', 'updated_at', 'last_sync_at'
+    connectors = AgentConnectorAccount.objects.filter(status__in=['connected', 'error']).only(
+        'id', 'user_id', 'provider', 'metadata_json', 'status', 'updated_at', 'last_sync_at', 'encrypted_tokens_json'
     )
 
     for connector in connectors:
         checked += 1
-        metadata = connector.metadata_json or {}
-        expires_at = metadata.get('access_token_expires_at')
-        refresh_token_present = bool(metadata.get('refresh_token_present'))
-
-        if not expires_at:
-            continue
-
         try:
-            expiry_dt = datetime.fromisoformat(expires_at)
-            if timezone.is_naive(expiry_dt):
-                expiry_dt = timezone.make_aware(expiry_dt)
-        except Exception:
-            continue
+            token_bundle = {}
+            if connector.encrypted_tokens_json:
+                decrypted = TokenCipher.decrypt(connector.encrypted_tokens_json)
+                if decrypted:
+                    token_bundle = json.loads(decrypted)
 
-        if expiry_dt > now:
-            continue
+            before_status = connector.status
+            before_expiry = (connector.metadata_json or {}).get('access_token_expires_at')
+            ensure_connector_token_health(connector, token_bundle, raise_on_error=False)
+            connector.refresh_from_db(fields=['status', 'metadata_json'])
+            after_expiry = (connector.metadata_json or {}).get('access_token_expires_at')
 
-        if refresh_token_present:
-            # Placeholder refresh strategy for providers until full OAuth integrations are connected.
-            metadata['access_token_expires_at'] = (now + timedelta(hours=1)).isoformat()
-            connector.metadata_json = metadata
-            connector.last_sync_at = now
-            connector.status = 'connected'
-            connector.save(update_fields=['metadata_json', 'last_sync_at', 'status', 'updated_at'])
-            refreshed += 1
-        else:
-            connector.status = 'expired'
-            connector.save(update_fields=['status', 'updated_at'])
-            expired += 1
+            if connector.status == 'expired':
+                expired += 1
+                _upsert_reliability_alert(
+                    dedupe_key=f'connector_auth_failure:{connector.id}:expired',
+                    alert_type='connector_auth_failure',
+                    severity='critical',
+                    message=f'Connector for provider {connector.provider} is expired and requires re-authentication.',
+                    context_json={
+                        'connector_id': str(connector.id),
+                        'provider': connector.provider,
+                        'status': connector.status,
+                    },
+                    user_id=connector.user_id,
+                )
+            elif connector.status == 'error':
+                errors += 1
+                _upsert_reliability_alert(
+                    dedupe_key=f'connector_auth_failure:{connector.id}:error',
+                    alert_type='connector_auth_failure',
+                    severity='critical',
+                    message=f'Connector token refresh failed for provider {connector.provider}.',
+                    context_json={
+                        'connector_id': str(connector.id),
+                        'provider': connector.provider,
+                        'status': connector.status,
+                        'refresh_error': (connector.metadata_json or {}).get('last_refresh_error', ''),
+                    },
+                    user_id=connector.user_id,
+                )
+            elif before_expiry and before_expiry != after_expiry and before_status in ('connected', 'error'):
+                refreshed += 1
+        except Exception as exc:
+            errors += 1
+            _upsert_reliability_alert(
+                dedupe_key=f'connector_auth_failure:{connector.id}:exception',
+                alert_type='connector_auth_failure',
+                severity='critical',
+                message=f'Connector health check failed for provider {connector.provider}: {exc}',
+                context_json={
+                    'connector_id': str(connector.id),
+                    'provider': connector.provider,
+                    'error': str(exc),
+                },
+                user_id=connector.user_id,
+            )
 
     return {
         'checked': checked,
         'expired': expired,
         'refreshed': refreshed,
+        'errors': errors,
     }
 
 
@@ -204,7 +267,7 @@ def evaluate_agent_reliability_alerts(self):
         user_id = str(bucket['created_by'])
         dedupe_key = f'failed_run_ratio:{user_id}'
         active_failed_ratio_keys.add(dedupe_key)
-        _, created = AgentReliabilityAlert.objects.update_or_create(
+        alert, created = AgentReliabilityAlert.objects.update_or_create(
             dedupe_key=dedupe_key,
             defaults={
                 'alert_type': 'failed_run_ratio',
@@ -223,6 +286,7 @@ def evaluate_agent_reliability_alerts(self):
         )
         if created:
             opened += 1
+        notify_reliability_alert(alert)
 
     stale_triggers = AgentWorkflowTrigger.objects.filter(
         trigger_type='schedule',
@@ -242,7 +306,7 @@ def evaluate_agent_reliability_alerts(self):
 
         dedupe_key = f'schedule_trigger_stalled:{trigger.id}'
         active_stale_trigger_keys.add(dedupe_key)
-        _, created = AgentReliabilityAlert.objects.update_or_create(
+        alert, created = AgentReliabilityAlert.objects.update_or_create(
             dedupe_key=dedupe_key,
             defaults={
                 'alert_type': 'schedule_trigger_stalled',
@@ -261,14 +325,22 @@ def evaluate_agent_reliability_alerts(self):
         )
         if created:
             opened += 1
+        notify_reliability_alert(alert)
+
+    connectors = AgentConnectorAccount.objects.filter(status__in=['expired', 'error'])
+    active_connector_auth_keys = {
+        f'connector_auth_failure:{connector.id}:expired' if connector.status == 'expired' else f'connector_auth_failure:{connector.id}:error'
+        for connector in connectors
+    }
 
     to_resolve = AgentReliabilityAlert.objects.filter(status='open').filter(
-        Q(alert_type='failed_run_ratio') | Q(alert_type='schedule_trigger_stalled')
+        Q(alert_type='failed_run_ratio') | Q(alert_type='schedule_trigger_stalled') | Q(alert_type='connector_auth_failure')
     )
     for alert in to_resolve:
         should_resolve = (
             (alert.alert_type == 'failed_run_ratio' and alert.dedupe_key not in active_failed_ratio_keys)
             or (alert.alert_type == 'schedule_trigger_stalled' and alert.dedupe_key not in active_stale_trigger_keys)
+            or (alert.alert_type == 'connector_auth_failure' and alert.dedupe_key not in active_connector_auth_keys)
         )
         if should_resolve:
             alert.status = 'resolved'
@@ -281,4 +353,5 @@ def evaluate_agent_reliability_alerts(self):
         'resolved': resolved,
         'active_failed_ratio_alerts': len(active_failed_ratio_keys),
         'active_stalled_trigger_alerts': len(active_stale_trigger_keys),
+        'active_connector_auth_alerts': len(active_connector_auth_keys),
     }

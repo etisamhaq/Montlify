@@ -3,6 +3,8 @@ from datetime import timedelta
 
 from django.utils import timezone
 from django.urls import reverse
+from django.test import override_settings
+from django.core import mail
 from rest_framework import status
 from rest_framework.test import APITestCase, APIClient
 
@@ -19,6 +21,7 @@ from agents.models import (
 from agents.tasks import check_agent_connector_health, evaluate_agent_reliability_alerts
 from agents.services.workflow_engine import WorkflowEngine
 from agents.services.crypto import TokenCipher
+from agents.services.reliability_notifications import notify_reliability_alert
 from payments.models import UsageQuota
 
 
@@ -290,6 +293,50 @@ class AgentsApiTests(APITestCase):
         self.assertGreaterEqual(run.run_context_json.get('retrieved_memory_count', 0), 1)
         self.assertTrue(any('brand_voice:tone' == key for key in run.run_context_json.get('retrieved_memory_keys', [])))
 
+    def test_semantic_memory_ranking_prefers_relevant_memory(self):
+        AgentMemory.objects.create(
+            owner_type='user',
+            owner_id=self.user.id,
+            memory_type='seo_rules',
+            key='keyword_density',
+            value_json={'rule': 'Keep keyword density between 1-2% for blog SEO'},
+            is_active=True,
+            created_by=self.user,
+        )
+        AgentMemory.objects.create(
+            owner_type='user',
+            owner_id=self.user.id,
+            memory_type='sales_policy',
+            key='discount_limit',
+            value_json={'rule': 'Never discount above 20% without approval'},
+            is_active=True,
+            created_by=self.user,
+        )
+
+        template = AgentWorkflowTemplate.objects.create(
+            name='Semantic Memory Agent',
+            slug='semantic-memory-agent',
+            template_type='custom',
+            definition_json={'steps': []},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=self.user,
+        )
+        run = AgentWorkflowRun.objects.create(
+            template=template,
+            created_by=self.user,
+            input_payload_json={'prompt': 'Generate SEO blog strategy with keyword optimization'},
+            run_context_json={},
+        )
+
+        WorkflowEngine(run).execute()
+        run.refresh_from_db()
+        keys = run.run_context_json.get('retrieved_memory_keys', [])
+        self.assertTrue(keys)
+        self.assertEqual(keys[0], 'seo_rules:keyword_density')
+        self.assertEqual(run.run_context_json.get('memory_retrieval_strategy'), 'vector_semantic_ranked')
+
     def test_connector_health_marks_expired_without_refresh(self):
         connector = AgentConnectorAccount.objects.create(
             user=self.user,
@@ -306,6 +353,43 @@ class AgentsApiTests(APITestCase):
         check_agent_connector_health.run()
         connector.refresh_from_db()
         self.assertEqual(connector.status, 'expired')
+
+    @patch('agents.services.oauth_refresh.httpx.post')
+    def test_connector_health_refreshes_google_provider_token(self, mocked_post):
+        class _Resp:
+            status_code = 200
+
+            @staticmethod
+            def json():
+                return {
+                    'access_token': 'new-google-token',
+                    'refresh_token': 'new-refresh-token',
+                    'expires_in': 3600,
+                    'token_type': 'Bearer',
+                }
+
+        mocked_post.return_value = _Resp()
+
+        connector = AgentConnectorAccount.objects.create(
+            user=self.user,
+            provider='gmail',
+            status='connected',
+            encrypted_tokens_json=TokenCipher.encrypt('{"access_token":"old","refresh_token":"old-refresh"}'),
+            metadata_json={
+                'access_token_expires_at': (timezone.now() - timedelta(minutes=5)).isoformat(),
+                'refresh_token_present': True,
+                'client_id': 'client-id',
+                'client_secret': 'client-secret',
+            },
+        )
+
+        result = check_agent_connector_health.run()
+        connector.refresh_from_db()
+
+        self.assertEqual(connector.status, 'connected')
+        self.assertEqual(result.get('refreshed', 0), 1)
+        decrypted = TokenCipher.decrypt(connector.encrypted_tokens_json)
+        self.assertIn('new-google-token', decrypted)
 
     def test_reliability_alert_failed_ratio_signal(self):
         template = AgentWorkflowTemplate.objects.get(slug='seo-execution-agent')
@@ -325,3 +409,52 @@ class AgentsApiTests(APITestCase):
                 status='open',
             ).exists()
         )
+
+    @override_settings(
+        AGENT_ALERT_NOTIFY_EMAIL_ENABLED=True,
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    )
+    def test_reliability_alert_notification_email_delivery(self):
+        alert = AgentReliabilityAlert.objects.create(
+            dedupe_key=f'test-email-alert:{self.user.id}',
+            alert_type='failed_run_ratio',
+            severity='critical',
+            status='open',
+            message='Failure ratio exceeded threshold.',
+            user=self.user,
+            context_json={},
+        )
+
+        notify_reliability_alert(alert)
+        alert.refresh_from_db()
+
+        delivered = (alert.context_json or {}).get('delivered_channels', [])
+        self.assertIn('email', delivered)
+        self.assertGreaterEqual(len(mail.outbox), 1)
+
+    def test_slo_dashboard_endpoint(self):
+        template = AgentWorkflowTemplate.objects.get(slug='seo-execution-agent')
+        for _ in range(3):
+            AgentWorkflowRun.objects.create(
+                template=template,
+                created_by=self.user,
+                status='succeeded',
+                duration_ms=1200,
+                input_payload_json={'prompt': 'x'},
+            )
+        AgentWorkflowRun.objects.create(
+            template=template,
+            created_by=self.user,
+            status='failed',
+            duration_ms=2400,
+            input_payload_json={'prompt': 'x'},
+        )
+
+        url = reverse('agents:dashboard-slo')
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('success_rate', response.data)
+        self.assertIn('error_budget_remaining_percent', response.data)
+        self.assertIn('p95_duration_ms', response.data)
+        self.assertIn('uptime_timeseries', response.data)

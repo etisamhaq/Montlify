@@ -457,6 +457,7 @@ class AgentReliabilityAlert(models.Model):
         ('failed_run_ratio', 'Failed Run Ratio'),
         ('trigger_dispatch_failure', 'Trigger Dispatch Failure'),
         ('schedule_trigger_stalled', 'Schedule Trigger Stalled'),
+        ('connector_auth_failure', 'Connector Auth Failure'),
     )
 
     SEVERITY_CHOICES = (

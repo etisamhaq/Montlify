@@ -1,5 +1,8 @@
 import json
 import secrets
+import math
+from datetime import timedelta
+from django.conf import settings
 from django.db.models import Q, Avg, Sum
 from django.utils.text import slugify
 from django.utils import timezone
@@ -34,6 +37,7 @@ from agents.serializers import (
     AgentWorkflowTriggerSerializer,
     AgentWorkflowTriggerCreateSerializer,
     AgentDashboardSerializer,
+    AgentSLODashboardSerializer,
     AgentReliabilityAlertSerializer,
 )
 from agents.services.crypto import TokenCipher
@@ -548,6 +552,100 @@ class AgentDashboardView(APIView):
         }
 
         return Response(AgentDashboardSerializer(payload).data)
+
+
+class AgentSLODashboardView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @staticmethod
+    def _percentile(values, pct: float) -> float:
+        if not values:
+            return 0.0
+        ordered = sorted(values)
+        idx = max(0, min(len(ordered) - 1, math.ceil((pct / 100.0) * len(ordered)) - 1))
+        return float(ordered[idx])
+
+    def get(self, request):
+        now = timezone.now()
+        window_hours = int(request.query_params.get('window_hours', 24) or 24)
+        window_hours = max(1, min(window_hours, 24 * 14))
+        since = now - timedelta(hours=window_hours)
+
+        target_success_rate = float(getattr(settings, 'AGENT_SLO_TARGET_SUCCESS_RATE', 0.99))
+
+        runs = AgentWorkflowRun.objects.filter(created_by=request.user, created_at__gte=since)
+        total_runs = runs.count()
+        success_runs = runs.filter(status='succeeded').count()
+        failed_runs = runs.filter(status='failed').count()
+        success_rate = (success_runs / total_runs) if total_runs else 1.0
+
+        allowed_failure = max(1.0 - target_success_rate, 0.0001)
+        observed_failure = (failed_runs / total_runs) if total_runs else 0.0
+        consumed_ratio = observed_failure / allowed_failure
+        error_budget_remaining_percent = max(0.0, 100.0 * (1.0 - consumed_ratio))
+
+        durations = list(
+            runs.exclude(duration_ms=0).values_list('duration_ms', flat=True)
+        )
+        p95_duration_ms = self._percentile(durations, 95.0)
+
+        open_alerts = AgentReliabilityAlert.objects.filter(user=request.user, status='open')
+        open_alerts_total = open_alerts.count()
+        open_critical_alerts = open_alerts.filter(severity='critical').count()
+
+        resolved_alerts = AgentReliabilityAlert.objects.filter(
+            user=request.user,
+            resolved_at__isnull=False,
+            created_at__gte=since,
+        )
+        mttr_values = []
+        for alert in resolved_alerts:
+            if alert.resolved_at and alert.created_at:
+                mttr_values.append((alert.resolved_at - alert.created_at).total_seconds() / 60.0)
+        mean_time_to_resolve_minutes = (sum(mttr_values) / len(mttr_values)) if mttr_values else 0.0
+
+        all_alerts_window = AgentReliabilityAlert.objects.filter(user=request.user, created_at__gte=since)
+        delivered_alert_notifications = 0
+        for alert in all_alerts_window:
+            delivered = (alert.context_json or {}).get('delivered_channels', [])
+            if delivered:
+                delivered_alert_notifications += 1
+        notification_delivery_rate = (
+            delivered_alert_notifications / all_alerts_window.count()
+            if all_alerts_window.exists() else 0.0
+        )
+
+        uptime_timeseries = []
+        for days_ago in range(6, -1, -1):
+            day_start = (now - timedelta(days=days_ago)).replace(hour=0, minute=0, second=0, microsecond=0)
+            day_end = day_start + timedelta(days=1)
+            day_runs = AgentWorkflowRun.objects.filter(created_by=request.user, created_at__gte=day_start, created_at__lt=day_end)
+            day_total = day_runs.count()
+            day_success = day_runs.filter(status='succeeded').count()
+            uptime_timeseries.append({
+                'date': day_start.date().isoformat(),
+                'success_rate': round((day_success / day_total), 4) if day_total else 1.0,
+                'total_runs': day_total,
+            })
+
+        payload = {
+            'window_hours': window_hours,
+            'total_runs': total_runs,
+            'success_runs': success_runs,
+            'failed_runs': failed_runs,
+            'success_rate': round(success_rate, 6),
+            'target_success_rate': round(target_success_rate, 6),
+            'error_budget_remaining_percent': round(error_budget_remaining_percent, 2),
+            'p95_duration_ms': round(p95_duration_ms, 2),
+            'mean_time_to_resolve_minutes': round(mean_time_to_resolve_minutes, 2),
+            'open_alerts_total': open_alerts_total,
+            'open_critical_alerts': open_critical_alerts,
+            'delivered_alert_notifications': delivered_alert_notifications,
+            'notification_delivery_rate': round(notification_delivery_rate, 6),
+            'uptime_timeseries': uptime_timeseries,
+        }
+
+        return Response(AgentSLODashboardSerializer(payload).data)
 
 
 class AgentReliabilityAlertListView(APIView):

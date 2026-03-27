@@ -297,13 +297,35 @@ class AgentDashboardSerializer(serializers.Serializer):
     pending_approvals = serializers.IntegerField()
 
 
+class AgentSLODashboardSerializer(serializers.Serializer):
+    window_hours = serializers.IntegerField()
+    total_runs = serializers.IntegerField()
+    success_runs = serializers.IntegerField()
+    failed_runs = serializers.IntegerField()
+    success_rate = serializers.FloatField()
+    target_success_rate = serializers.FloatField()
+    error_budget_remaining_percent = serializers.FloatField()
+    p95_duration_ms = serializers.FloatField()
+    mean_time_to_resolve_minutes = serializers.FloatField()
+    open_alerts_total = serializers.IntegerField()
+    open_critical_alerts = serializers.IntegerField()
+    delivered_alert_notifications = serializers.IntegerField()
+    notification_delivery_rate = serializers.FloatField()
+    uptime_timeseries = serializers.ListField(child=serializers.DictField())
+
+
 class AgentReliabilityAlertSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source='user.email', read_only=True)
+    delivered_channels = serializers.SerializerMethodField()
+
+    def get_delivered_channels(self, obj):
+        context = obj.context_json or {}
+        return context.get('delivered_channels', [])
 
     class Meta:
         model = AgentReliabilityAlert
         fields = [
             'id', 'dedupe_key', 'alert_type', 'severity', 'status',
             'message', 'user', 'user_email', 'trigger', 'run',
-            'context_json', 'resolved_at', 'created_at', 'updated_at',
+            'context_json', 'delivered_channels', 'resolved_at', 'created_at', 'updated_at',
         ]

@@ -33,4 +33,5 @@ urlpatterns = [
     path('alerts/<uuid:id>/resolve/', views.AgentReliabilityAlertResolveView.as_view(), name='alert-resolve'),
 
     path('dashboard/', views.AgentDashboardView.as_view(), name='dashboard'),
+    path('dashboard/slo/', views.AgentSLODashboardView.as_view(), name='dashboard-slo'),
 ]
