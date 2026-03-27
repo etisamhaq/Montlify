@@ -1,3 +1,4 @@
+from django.conf import settings as django_settings
 from django.urls import path
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
@@ -6,14 +7,13 @@ from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView,
 
 app_name = 'api'
 
-# API documentation
 schema_view = get_schema_view(
     openapi.Info(
-        title="AI Writing Platform API",
+        title="Montlify API",
         default_version='v1',
         description="API for AI-powered writing and education tools",
-        terms_of_service="https://www.aiwritingplatform.com/terms/",
-        contact=openapi.Contact(email="api@aiwritingplatform.com"),
+        terms_of_service=f"{getattr(django_settings, 'SITE_URL', 'https://montlify.com')}/terms/",
+        contact=openapi.Contact(email=getattr(django_settings, 'API_CONTACT_EMAIL', 'support@montlify.com')),
         license=openapi.License(name="Proprietary License"),
     ),
     public=False,

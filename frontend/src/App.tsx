@@ -8,12 +8,18 @@ import { useAuthStore } from './store/authStore';
 import { analytics, usePageTracking } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { queryClient } from './services/queryClient';
-
-// Critical pages loaded eagerly
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import NotFoundPage from './pages/NotFoundPage';
+import MainLayout from './components/layouts/MainLayout';
+import AuthLayout from './components/layouts/AuthLayout';
+import PrivateRoute from './components/PrivateRoute';
+import LoadingScreen from './components/LoadingScreen';
+import ScrollToTop from './components/ScrollToTop';
+import ErrorBoundary from './components/ErrorBoundary';
+import { AppWithAnalytics } from './components/AppWithAnalytics';
+import ChatBot from './components/ChatBot';
 
 // Lazy-loaded pages for code splitting
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -53,18 +59,6 @@ const SolutionOptimizationPage = lazy(() => import('./pages/solutions/SolutionOp
 const RequestSuccessPage = lazy(() => import('./pages/solutions/RequestSuccessPage'));
 const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequestsPage'));
 const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
-
-// Layouts
-import MainLayout from './components/layouts/MainLayout';
-import AuthLayout from './components/layouts/AuthLayout';
-
-// Components
-import PrivateRoute from './components/PrivateRoute';
-import LoadingScreen from './components/LoadingScreen';
-import ScrollToTop from './components/ScrollToTop';
-import ErrorBoundary from './components/ErrorBoundary';
-import { AppWithAnalytics } from './components/AppWithAnalytics';
-import ChatBot from './components/ChatBot';
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 

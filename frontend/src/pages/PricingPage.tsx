@@ -7,6 +7,7 @@ import { apiClient } from '../services/api';
 import { toast } from 'react-hot-toast';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
+import { BRAND } from '../config/brand';
 
 const plans = [
   {
@@ -31,10 +32,10 @@ const plans = [
   },
   {
     name: 'Pro',
-    price: 5,
-    period: 'month',
-    productId: '7a620e51-4f87-4a0a-a28f-f4bb3de333b7', // Polar product ID
-    priceId: '5724c683-82a7-4085-b011-d78774adddeb', // Current active price ID
+    price: BRAND.pricing.pro.price,
+    period: BRAND.pricing.pro.period,
+    productId: BRAND.polar.proProductId,
+    priceId: BRAND.polar.proPriceId,
     features: [
       '2,000 uses per month',
       'All 38+ AI tools included',

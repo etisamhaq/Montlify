@@ -262,9 +262,14 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com')
+CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
+API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
 
 # Frontend URL for email links (verification, password reset, etc.)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+
+# Public site URL for sitemaps and canonical links
+SITE_URL = os.getenv('SITE_URL', 'https://montlify.com')
 
 # Google OAuth
 GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
@@ -273,6 +278,7 @@ GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
 POLAR_ACCESS_TOKEN = os.getenv('POLAR_ACCESS_TOKEN', '')
 POLAR_WEBHOOK_SECRET = os.getenv('POLAR_WEBHOOK_SECRET', '')
 POLAR_CUSTOMER_PORTAL_URL = os.getenv('POLAR_CUSTOMER_PORTAL_URL', 'https://polar.sh/portal')
+POLAR_PRO_MONTHLY_PRODUCT_ID = os.getenv('POLAR_PRO_MONTHLY_PRODUCT_ID', '')
 
 # Groq API Configuration with multiple keys support
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
@@ -384,12 +390,10 @@ PREMIUM_TOOL_SLUGS = [
 
 # Tell Django to trust X-Forwarded-Proto from nginx reverse proxy
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-CSRF_TRUSTED_ORIGINS = [
-    'https://montlify.com',
-    'https://www.montlify.com',
-    'http://montlify.com',
-    'http://www.montlify.com',
-]
+CSRF_TRUSTED_ORIGINS = os.getenv(
+    'CSRF_TRUSTED_ORIGINS',
+    'https://montlify.com,https://www.montlify.com,http://montlify.com,http://www.montlify.com'
+).split(',')
 
 # Security Settings (for production)
 if not DEBUG:

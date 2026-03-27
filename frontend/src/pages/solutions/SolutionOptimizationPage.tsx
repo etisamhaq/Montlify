@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowPathIcon, ArrowTrendingUpIcon, PuzzlePieceIcon, EyeIcon } from '@heroicons/react/24/outline';
 import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
 import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
+import { BRAND } from '../../config/brand';
+import { useSolutionPricing } from '../../hooks/useSolutionPricing';
 
 const benefits = [
   { icon: EyeIcon, title: 'Process Audit', description: 'We map your current workflows and identify every bottleneck, redundancy, and automation opportunity.' },
@@ -12,49 +14,21 @@ const benefits = [
   { icon: ArrowPathIcon, title: 'Continuous Optimization', description: 'AI-powered monitoring that suggests further improvements as your business evolves.' },
 ];
 
-const tiers: PricingTier[] = [
-  {
-    name: 'Starter',
-    price: 199,
+const TIER_FEATURES = {
+  starter: {
     description: 'Optimize a single workflow',
-    features: [
-      '1 workflow audit & optimization',
-      'Process mapping document',
-      'Implementation recommendations',
-      '5-day delivery',
-      '14 days of support',
-    ],
+    features: ['1 workflow audit & optimization', 'Process mapping document', 'Implementation recommendations', '5-day delivery', '14 days of support'],
   },
-  {
-    name: 'Growth',
-    price: 599,
+  growth: {
     description: 'Comprehensive workflow overhaul',
-    features: [
-      'Up to 5 workflow audits',
-      'End-to-end process mapping',
-      'Tool integration optimization',
-      'Before/after metrics report',
-      '14-day delivery',
-      '60 days of support',
-    ],
+    features: ['Up to 5 workflow audits', 'End-to-end process mapping', 'Tool integration optimization', 'Before/after metrics report', '14-day delivery', '60 days of support'],
     popular: true,
   },
-  {
-    name: 'Pro',
-    price: 1499,
+  pro: {
     description: 'Full business process transformation',
-    features: [
-      'Unlimited workflow audits',
-      'Organization-wide process mapping',
-      'Custom AI automation builds',
-      'Team training sessions',
-      'Continuous monitoring setup',
-      'Dedicated Slack channel',
-      '30-day delivery',
-      '6 months of support',
-    ],
+    features: ['Unlimited workflow audits', 'Organization-wide process mapping', 'Custom AI automation builds', 'Team training sessions', 'Continuous monitoring setup', 'Dedicated Slack channel', '30-day delivery', '6 months of support'],
   },
-];
+};
 
 const testimonials = [
   { name: 'Lisa Thompson', role: 'COO, StreamlineHQ', quote: 'They reduced our onboarding workflow from 23 steps to 8. New hires are productive in half the time.' },
@@ -65,7 +39,14 @@ const testimonials = [
 const SolutionOptimizationPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const [selectedPrice, setSelectedPrice] = useState(599);
+  const prices = useSolutionPricing('optimization');
+  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
+
+  const tiers: PricingTier[] = useMemo(() => [
+    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
+    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
+    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
+  ], [prices]);
 
   const handleSelectTier = (tier: PricingTier) => {
     setSelectedTier(tier.name.toLowerCase() as any);
@@ -100,13 +81,13 @@ const SolutionOptimizationPage: React.FC = () => {
             </p>
             <div className="mt-10 flex items-center justify-center gap-4">
               <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(599); setModalOpen(true); }}
+                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
                 Request Service
               </button>
               <a
-                href="https://calendly.com"
+                href={BRAND.bookCallUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
@@ -181,13 +162,13 @@ const SolutionOptimizationPage: React.FC = () => {
           <p className="mt-4 text-lg text-emerald-100">Start streamlining your operations today.</p>
           <div className="mt-8 flex justify-center gap-4">
             <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(599); setModalOpen(true); }}
+              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-700 hover:bg-gray-100 transition-colors"
             >
               Request Service
             </button>
             <a
-              href="https://calendly.com"
+              href={BRAND.bookCallUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"

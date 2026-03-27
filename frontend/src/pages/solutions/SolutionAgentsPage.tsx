@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { UserGroupIcon, SparklesIcon, CogIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
 import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
+import { BRAND } from '../../config/brand';
+import { useSolutionPricing } from '../../hooks/useSolutionPricing';
 
 const benefits = [
   { icon: SparklesIcon, title: 'Intelligent Agents', description: 'Custom AI agents that understand your domain and make smart decisions on your behalf.' },
@@ -12,50 +14,21 @@ const benefits = [
   { icon: UserGroupIcon, title: 'Multi-Agent Systems', description: 'Orchestrate multiple agents that collaborate to handle complex business processes end-to-end.' },
 ];
 
-const tiers: PricingTier[] = [
-  {
-    name: 'Starter',
-    price: 499,
+const TIER_FEATURES = {
+  starter: {
     description: 'A single custom AI agent for one task',
-    features: [
-      '1 custom AI agent',
-      'Single task automation',
-      'Basic memory & context',
-      '10-day delivery',
-      '30 days of support',
-    ],
+    features: ['1 custom AI agent', 'Single task automation', 'Basic memory & context', '10-day delivery', '30 days of support'],
   },
-  {
-    name: 'Growth',
-    price: 1299,
+  growth: {
     description: 'Multi-agent system with integrations',
-    features: [
-      'Up to 3 AI agents',
-      'Multi-step workflows',
-      'External API integrations',
-      'Memory & knowledge base',
-      'Human-in-the-loop approvals',
-      '21-day delivery',
-      '90 days of support',
-    ],
+    features: ['Up to 3 AI agents', 'Multi-step workflows', 'External API integrations', 'Memory & knowledge base', 'Human-in-the-loop approvals', '21-day delivery', '90 days of support'],
     popular: true,
   },
-  {
-    name: 'Pro',
-    price: 2999,
+  pro: {
     description: 'Enterprise-grade agent platform',
-    features: [
-      'Unlimited AI agents',
-      'Multi-agent orchestration',
-      'Custom LLM fine-tuning',
-      'Advanced RAG pipeline',
-      'Real-time monitoring',
-      'Dedicated Slack channel',
-      '30-day delivery',
-      '6 months of support',
-    ],
+    features: ['Unlimited AI agents', 'Multi-agent orchestration', 'Custom LLM fine-tuning', 'Advanced RAG pipeline', 'Real-time monitoring', 'Dedicated Slack channel', '30-day delivery', '6 months of support'],
   },
-];
+};
 
 const testimonials = [
   { name: 'Alex Rivera', role: 'CTO, TechBridge', quote: 'Our custom AI agents handle 80% of customer support tickets autonomously. Response times dropped from hours to seconds.' },
@@ -66,7 +39,14 @@ const testimonials = [
 const SolutionAgentsPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const [selectedPrice, setSelectedPrice] = useState(1299);
+  const prices = useSolutionPricing('agents');
+  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
+
+  const tiers: PricingTier[] = useMemo(() => [
+    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
+    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
+    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
+  ], [prices]);
 
   const handleSelectTier = (tier: PricingTier) => {
     setSelectedTier(tier.name.toLowerCase() as any);
@@ -101,13 +81,13 @@ const SolutionAgentsPage: React.FC = () => {
             </p>
             <div className="mt-10 flex items-center justify-center gap-4">
               <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(1299); setModalOpen(true); }}
+                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
                 Request Service
               </button>
               <a
-                href="https://calendly.com"
+                href={BRAND.bookCallUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
@@ -182,13 +162,13 @@ const SolutionAgentsPage: React.FC = () => {
           <p className="mt-4 text-lg text-indigo-100">Tell us what you need, and we'll build agents that deliver results.</p>
           <div className="mt-8 flex justify-center gap-4">
             <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(1299); setModalOpen(true); }}
+              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-indigo-700 hover:bg-gray-100 transition-colors"
             >
               Request Service
             </button>
             <a
-              href="https://calendly.com"
+              href={BRAND.bookCallUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"

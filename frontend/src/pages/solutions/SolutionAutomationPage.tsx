@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { CpuChipIcon, BoltIcon, ClockIcon, ChartBarIcon } from '@heroicons/react/24/outline';
 import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
 import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
+import { BRAND } from '../../config/brand';
+import { useSolutionPricing } from '../../hooks/useSolutionPricing';
 
 const benefits = [
   { icon: BoltIcon, title: 'Eliminate Manual Work', description: 'Automate repetitive data entry, report generation, and content scheduling so your team can focus on strategy.' },
@@ -12,10 +14,8 @@ const benefits = [
   { icon: CpuChipIcon, title: 'Custom-Built For You', description: 'No cookie-cutter templates. We build automations tailored to your exact business processes.' },
 ];
 
-const tiers: PricingTier[] = [
-  {
-    name: 'Starter',
-    price: 299,
+const TIER_FEATURES = {
+  starter: {
     description: 'Perfect for automating a single workflow',
     features: [
       '1 automated workflow',
@@ -25,9 +25,7 @@ const tiers: PricingTier[] = [
       '30 days of support',
     ],
   },
-  {
-    name: 'Growth',
-    price: 799,
+  growth: {
     description: 'For businesses ready to automate multiple processes',
     features: [
       'Up to 5 automated workflows',
@@ -39,9 +37,7 @@ const tiers: PricingTier[] = [
     ],
     popular: true,
   },
-  {
-    name: 'Pro',
-    price: 1999,
+  pro: {
     description: 'Full-scale automation transformation',
     features: [
       'Unlimited workflows',
@@ -53,7 +49,7 @@ const tiers: PricingTier[] = [
       '6 months of support',
     ],
   },
-];
+};
 
 const testimonials = [
   { name: 'Sarah Chen', role: 'CEO, DataFlow Inc', quote: 'Montlify automated our entire report pipeline. What took 3 people 2 days now happens in minutes.' },
@@ -64,7 +60,14 @@ const testimonials = [
 const SolutionAutomationPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const [selectedPrice, setSelectedPrice] = useState(799);
+  const prices = useSolutionPricing('automation');
+  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
+
+  const tiers: PricingTier[] = useMemo(() => [
+    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
+    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
+    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
+  ], [prices]);
 
   const handleSelectTier = (tier: PricingTier) => {
     setSelectedTier(tier.name.toLowerCase() as any);
@@ -99,13 +102,13 @@ const SolutionAutomationPage: React.FC = () => {
             </p>
             <div className="mt-10 flex items-center justify-center gap-4">
               <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(799); setModalOpen(true); }}
+                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-primary-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
                 Request Service
               </button>
               <a
-                href="https://calendly.com"
+                href={BRAND.bookCallUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
@@ -180,13 +183,13 @@ const SolutionAutomationPage: React.FC = () => {
           <p className="mt-4 text-lg text-primary-100">Get started today and see results within weeks.</p>
           <div className="mt-8 flex justify-center gap-4">
             <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(799); setModalOpen(true); }}
+              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-primary-700 hover:bg-gray-100 transition-colors"
             >
               Request Service
             </button>
             <a
-              href="https://calendly.com"
+              href={BRAND.bookCallUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"

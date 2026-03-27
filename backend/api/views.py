@@ -309,7 +309,7 @@ class ContactFormView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
-        admin_email = getattr(django_settings, 'CONTACT_FORM_EMAIL', None) or getattr(django_settings, 'DEFAULT_FROM_EMAIL', 'montlify.tech@gmail.com')
+        admin_email = getattr(django_settings, 'CONTACT_FORM_EMAIL', django_settings.DEFAULT_FROM_EMAIL)
         subject = f"[Montlify Contact] {data['subject']}"
         body = (
             f"New contact form submission:\n\n"
