@@ -51,18 +51,34 @@ def _memory_text(memory: AgentMemory) -> str:
     return f"{memory.memory_type} {memory.key} {_textify_payload(memory.value_json)}"
 
 
-def retrieve_ranked_memories(*, user_id, input_payload: Dict[str, Any], limit: int = 8) -> List[Dict[str, Any]]:
+def retrieve_ranked_memories(
+    *,
+    user_id,
+    input_payload: Dict[str, Any],
+    limit: int = 8,
+    include_workspace_memory: bool = False,
+    workspace_id=None,
+    semantic_weight: float = 0.8,
+    lexical_weight: float = 0.2,
+) -> List[Dict[str, Any]]:
     limit = max(1, min(int(limit or 8), 50))
     dimensions = int(getattr(settings, 'AGENT_MEMORY_VECTOR_DIMENSIONS', 128))
 
-    candidate_memories = list(
-        AgentMemory.objects.filter(
-            created_by_id=user_id,
-            is_active=True,
-            owner_type='user',
-            owner_id=user_id,
-        ).order_by('-updated_at')[:300]
+    user_memories = AgentMemory.objects.filter(
+        created_by_id=user_id,
+        is_active=True,
+        owner_type='user',
+        owner_id=user_id,
     )
+    workspace_memories = AgentMemory.objects.none()
+    if include_workspace_memory and workspace_id:
+        workspace_memories = AgentMemory.objects.filter(
+            is_active=True,
+            owner_type='workspace',
+            owner_id=workspace_id,
+        )
+
+    candidate_memories = list((user_memories | workspace_memories).order_by('-updated_at')[:300])
     if not candidate_memories:
         return []
 
@@ -97,7 +113,12 @@ def retrieve_ranked_memories(*, user_id, input_payload: Dict[str, Any], limit: i
         vec = _hash_vector(tokens, dimensions)
         cosine = _cosine_similarity(query_vec, vec)
         overlap = len(query_set.intersection(tokens)) / max(len(query_set), 1)
-        score = (0.8 * cosine) + (0.2 * overlap)
+        sem = max(0.0, float(semantic_weight))
+        lex = max(0.0, float(lexical_weight))
+        denom = sem + lex
+        if denom <= 0:
+            sem, lex, denom = 0.8, 0.2, 1.0
+        score = ((sem * cosine) + (lex * overlap)) / denom
         scored.append((score, memory))
 
     scored.sort(key=lambda row: row[0], reverse=True)

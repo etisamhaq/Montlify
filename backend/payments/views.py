@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
+from django.db.models import Sum
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import logging
@@ -169,6 +170,38 @@ class InvoiceListView(generics.ListAPIView):
 
     def get_queryset(self):
         return Invoice.objects.filter(user=self.request.user)
+
+
+class PaymentDashboardView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        quota, _ = UsageQuota.objects.get_or_create(user=user)
+        limit = user.get_usage_limit()
+        remaining = max(0, limit - user.monthly_usage_count)
+
+        payments = Payment.objects.filter(user=user)
+        completed_total = payments.filter(status='completed').aggregate(total=Sum('amount')).get('total') or 0
+        refunded_total = payments.filter(status='refunded').aggregate(total=Sum('amount')).get('total') or 0
+
+        marketplace_spend = payments.filter(
+            metadata__has_key='agent_marketplace_purchase_id',
+            status='completed',
+        ).aggregate(total=Sum('amount')).get('total') or 0
+
+        payload = {
+            'subscription_tier': user.subscription_tier,
+            'is_pro': user.is_pro,
+            'monthly_usage_count': user.monthly_usage_count,
+            'rate_limit_monthly': limit,
+            'rate_limit_remaining': remaining,
+            'bonus_credits': quota.bonus_credits,
+            'total_spend_usd': float(completed_total),
+            'total_refunds_usd': float(refunded_total),
+            'marketplace_spend_usd': float(marketplace_spend),
+        }
+        return Response(payload)
 
 
 @api_view(['POST'])

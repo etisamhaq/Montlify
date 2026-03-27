@@ -18,6 +18,11 @@ from .models import (
     AgentOrchestrationJobStep,
     AgentMarketplaceListing,
     AgentMarketplacePurchase,
+    AgentMarketplaceSettlement,
+    AgentWorkspaceSSOProvider,
+    AgentWorkspaceAuditEvent,
+    AgentTemplateMemoryPolicy,
+    AgentTemplateEditLock,
 )
 
 
@@ -151,3 +156,37 @@ class AgentMarketplacePurchaseAdmin(admin.ModelAdmin):
     list_display = ('listing', 'buyer', 'amount_usd', 'status', 'created_at')
     list_filter = ('status',)
     search_fields = ('buyer__email', 'listing__template__slug')
+
+
+@admin.register(AgentMarketplaceSettlement)
+class AgentMarketplaceSettlementAdmin(admin.ModelAdmin):
+    list_display = ('purchase', 'status', 'amount_gross_usd', 'amount_net_usd', 'settled_at', 'refunded_at')
+    list_filter = ('status',)
+    search_fields = ('purchase__buyer__email', 'purchase__listing__template__slug', 'payout_reference')
+
+
+@admin.register(AgentWorkspaceSSOProvider)
+class AgentWorkspaceSSOProviderAdmin(admin.ModelAdmin):
+    list_display = ('workspace', 'name', 'slug', 'provider_type', 'is_active', 'updated_at')
+    list_filter = ('provider_type', 'is_active')
+    search_fields = ('workspace__slug', 'name', 'slug')
+
+
+@admin.register(AgentWorkspaceAuditEvent)
+class AgentWorkspaceAuditEventAdmin(admin.ModelAdmin):
+    list_display = ('workspace', 'event_type', 'severity', 'actor', 'created_at')
+    list_filter = ('severity', 'event_type')
+    search_fields = ('workspace__slug', 'event_type', 'object_type', 'object_id', 'actor__email')
+
+
+@admin.register(AgentTemplateMemoryPolicy)
+class AgentTemplateMemoryPolicyAdmin(admin.ModelAdmin):
+    list_display = ('template', 'key', 'is_active', 'updated_by', 'updated_at')
+    list_filter = ('is_active',)
+    search_fields = ('template__slug', 'key')
+
+
+@admin.register(AgentTemplateEditLock)
+class AgentTemplateEditLockAdmin(admin.ModelAdmin):
+    list_display = ('template', 'locked_by', 'base_version', 'expires_at', 'updated_at')
+    search_fields = ('template__slug', 'locked_by__email')

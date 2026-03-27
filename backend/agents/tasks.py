@@ -21,6 +21,48 @@ from agents.services.crypto import TokenCipher
 from agents.services.reliability_notifications import notify_reliability_alert
 
 
+def _orchestration_dependencies_satisfied(step, status_by_sequence: dict[int, str]) -> bool:
+    deps = step.depends_on_json if isinstance(step.depends_on_json, list) else []
+    if not deps and step.sequence > 1:
+        deps = [step.sequence - 1]
+    for dep in deps:
+        dep_status = status_by_sequence.get(int(dep), 'pending')
+        if dep_status not in ('succeeded', 'skipped'):
+            return False
+    return True
+
+
+def _orchestration_condition_passes(step, status_by_sequence: dict[int, str], outputs_by_sequence: dict[int, dict]) -> bool:
+    cond = step.run_if_json if isinstance(step.run_if_json, dict) else {}
+    if not cond:
+        return True
+
+    step_status_cond = cond.get('step_status')
+    if isinstance(step_status_cond, dict):
+        sequence = int(step_status_cond.get('sequence', 0) or 0)
+        expected = str(step_status_cond.get('equals', '')).strip()
+        if sequence and expected:
+            return status_by_sequence.get(sequence) == expected
+
+    output_contains = cond.get('previous_output_contains')
+    if isinstance(output_contains, dict):
+        key = output_contains.get('key')
+        expected = output_contains.get('value')
+        if key:
+            prev_sequences = [s for s in outputs_by_sequence.keys() if s < step.sequence]
+            if not prev_sequences:
+                return False
+            latest = outputs_by_sequence[max(prev_sequences)] or {}
+            return latest.get(key) == expected
+
+    if 'any_step_failed' in cond:
+        expected = bool(cond.get('any_step_failed'))
+        has_failed = any(v == 'failed' for v in status_by_sequence.values())
+        return has_failed == expected
+
+    return True
+
+
 def _upsert_reliability_alert(
     *,
     dedupe_key: str,
@@ -103,52 +145,113 @@ def execute_agent_orchestration_job(self, job_id: str):
     job.save(update_fields=['status', 'started_at', 'finished_at', 'updated_at'])
 
     failed = False
-    for step in job.steps.select_related('template').order_by('sequence'):
-        step.status = 'queued'
-        step.save(update_fields=['status', 'updated_at'])
+    waiting_approval = False
+    status_by_sequence = {}
+    outputs_by_sequence = {}
 
-        run = AgentWorkflowRun.objects.create(
-            template=step.template,
-            created_by=job.created_by,
-            trigger_type='api',
-            input_payload_json=step.input_payload_json or {},
-            run_context_json={
-                'orchestration_job_id': str(job.id),
-                'orchestration_step_id': str(step.id),
-            },
-        )
+    while True:
+        steps = list(job.steps.select_related('template').order_by('sequence'))
+        for s in steps:
+            status_by_sequence[s.sequence] = s.status
+            if s.run_id:
+                outputs_by_sequence[s.sequence] = s.run.output_payload_json if s.run else {}
 
-        step.status = 'running'
-        step.run = run
-        step.save(update_fields=['status', 'run', 'updated_at'])
-
-        result = WorkflowEngine(run).execute()
-        run.refresh_from_db(fields=['status'])
-
-        if run.status == 'succeeded':
-            step.status = 'succeeded'
-            step.save(update_fields=['status', 'updated_at'])
-        else:
-            step.status = 'failed'
-            step.save(update_fields=['status', 'updated_at'])
-            failed = True
-            _upsert_reliability_alert(
-                dedupe_key=f'orchestration_failure:{job.id}:{step.id}',
-                alert_type='trigger_dispatch_failure',
-                severity='critical',
-                message=f"Orchestration job '{job.name}' failed at step '{step.name}'.",
-                context_json={
-                    'job_id': str(job.id),
-                    'step_id': str(step.id),
-                    'run_id': str(run.id),
-                    'errors': result.get('errors', []),
-                },
-                user_id=job.created_by_id,
-                run_id=run.id,
-            )
+        if any(s.status == 'awaiting_approval' for s in steps):
+            waiting_approval = True
             break
 
-    job.status = 'failed' if failed else 'succeeded'
+        runnable = []
+        for step in steps:
+            if step.status not in ('pending', 'queued'):
+                continue
+            if not _orchestration_dependencies_satisfied(step, status_by_sequence):
+                continue
+            if not _orchestration_condition_passes(step, status_by_sequence, outputs_by_sequence):
+                step.status = 'skipped'
+                step.save(update_fields=['status', 'updated_at'])
+                status_by_sequence[step.sequence] = 'skipped'
+                continue
+            runnable.append(step)
+
+        if not runnable:
+            if any(s.status in ('pending', 'queued', 'running') for s in steps):
+                # Deadlock or blocked graph
+                unresolved = [s.sequence for s in steps if s.status in ('pending', 'queued', 'running')]
+                _upsert_reliability_alert(
+                    dedupe_key=f'orchestration_deadlock:{job.id}',
+                    alert_type='trigger_dispatch_failure',
+                    severity='critical',
+                    message=f"Orchestration job '{job.name}' is blocked with unresolved steps {unresolved}.",
+                    context_json={'job_id': str(job.id), 'unresolved_steps': unresolved},
+                    user_id=job.created_by_id,
+                )
+                failed = True
+            break
+
+        for step in runnable:
+            if step.requires_approval and not step.approved_at:
+                step.status = 'awaiting_approval'
+                step.save(update_fields=['status', 'updated_at'])
+                waiting_approval = True
+                break
+
+            step.status = 'running'
+            step.save(update_fields=['status', 'updated_at'])
+
+            run = AgentWorkflowRun.objects.create(
+                template=step.template,
+                created_by=job.created_by,
+                trigger_type='api',
+                input_payload_json=step.input_payload_json or {},
+                run_context_json={
+                    'orchestration_job_id': str(job.id),
+                    'orchestration_step_id': str(step.id),
+                    'orchestration_step_sequence': step.sequence,
+                },
+            )
+
+            step.run = run
+            step.save(update_fields=['run', 'updated_at'])
+
+            result = WorkflowEngine(run).execute()
+            run.refresh_from_db(fields=['status', 'output_payload_json'])
+
+            if run.status == 'succeeded':
+                step.status = 'succeeded'
+                step.save(update_fields=['status', 'updated_at'])
+                status_by_sequence[step.sequence] = 'succeeded'
+                outputs_by_sequence[step.sequence] = run.output_payload_json or {}
+            else:
+                step.status = 'failed'
+                step.save(update_fields=['status', 'updated_at'])
+                status_by_sequence[step.sequence] = 'failed'
+                failed = True
+                _upsert_reliability_alert(
+                    dedupe_key=f'orchestration_failure:{job.id}:{step.id}',
+                    alert_type='trigger_dispatch_failure',
+                    severity='critical',
+                    message=f"Orchestration job '{job.name}' failed at step '{step.name}'.",
+                    context_json={
+                        'job_id': str(job.id),
+                        'step_id': str(step.id),
+                        'run_id': str(run.id),
+                        'errors': result.get('errors', []),
+                    },
+                    user_id=job.created_by_id,
+                    run_id=run.id,
+                )
+                break
+
+        if failed or waiting_approval:
+            break
+
+        if all(s.status in ('succeeded', 'failed', 'skipped') for s in job.steps.all()):
+            break
+
+    if waiting_approval:
+        job.status = 'waiting_approval'
+    else:
+        job.status = 'failed' if failed else 'succeeded'
     job.finished_at = timezone.now()
     job.save(update_fields=['status', 'finished_at', 'updated_at'])
 

@@ -619,6 +619,7 @@ class AgentOrchestrationJob(models.Model):
         ('draft', 'Draft'),
         ('queued', 'Queued'),
         ('running', 'Running'),
+        ('waiting_approval', 'Waiting Approval'),
         ('succeeded', 'Succeeded'),
         ('failed', 'Failed'),
         ('cancelled', 'Cancelled'),
@@ -662,6 +663,7 @@ class AgentOrchestrationJobStep(models.Model):
         ('pending', 'Pending'),
         ('queued', 'Queued'),
         ('running', 'Running'),
+        ('awaiting_approval', 'Awaiting Approval'),
         ('succeeded', 'Succeeded'),
         ('failed', 'Failed'),
         ('skipped', 'Skipped'),
@@ -682,6 +684,9 @@ class AgentOrchestrationJobStep(models.Model):
     )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     input_payload_json = models.JSONField(default=dict)
+    depends_on_json = models.JSONField(default=list, blank=True)
+    run_if_json = models.JSONField(default=dict, blank=True)
+    requires_approval = models.BooleanField(default=False)
     run = models.ForeignKey(
         AgentWorkflowRun,
         on_delete=models.SET_NULL,
@@ -689,6 +694,14 @@ class AgentOrchestrationJobStep(models.Model):
         blank=True,
         related_name='orchestration_steps',
     )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_orchestration_steps',
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -790,3 +803,178 @@ class AgentMarketplacePurchase(models.Model):
 
     def __str__(self):
         return f"{self.buyer_id}:{self.listing_id}:{self.status}"
+
+
+class AgentMarketplaceSettlement(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('settled', 'Settled'),
+        ('refunded', 'Refunded'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    purchase = models.OneToOneField(
+        AgentMarketplacePurchase,
+        on_delete=models.CASCADE,
+        related_name='settlement',
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    amount_gross_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    platform_fee_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    amount_net_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    payout_provider = models.CharField(max_length=50, blank=True, default='internal')
+    payout_reference = models.CharField(max_length=255, blank=True)
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    metadata_json = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_marketplace_settlements'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', '-created_at'], name='ag_mkt_set_status_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.purchase_id}:{self.status}"
+
+
+class AgentWorkspaceSSOProvider(models.Model):
+    PROVIDER_CHOICES = (
+        ('oidc', 'OIDC'),
+        ('saml', 'SAML'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.CASCADE,
+        related_name='sso_providers',
+    )
+    name = models.CharField(max_length=120)
+    slug = models.SlugField(max_length=120)
+    provider_type = models.CharField(max_length=20, choices=PROVIDER_CHOICES, default='oidc')
+    assertion_secret = models.CharField(max_length=255)
+    config_json = models.JSONField(default=dict, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_sso_providers',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_workspace_sso_providers'
+        unique_together = [('workspace', 'slug')]
+        ordering = ['workspace', 'name']
+        indexes = [
+            models.Index(fields=['workspace', 'is_active'], name='ag_sso_ws_active_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.workspace.slug}:{self.slug}"
+
+
+class AgentWorkspaceAuditEvent(models.Model):
+    SEVERITY_CHOICES = (
+        ('info', 'Info'),
+        ('warning', 'Warning'),
+        ('critical', 'Critical'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.CASCADE,
+        related_name='audit_events',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='agent_audit_events',
+    )
+    event_type = models.CharField(max_length=120)
+    severity = models.CharField(max_length=20, choices=SEVERITY_CHOICES, default='info')
+    object_type = models.CharField(max_length=80, blank=True)
+    object_id = models.CharField(max_length=80, blank=True)
+    ip_address = models.CharField(max_length=64, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    metadata_json = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_workspace_audit_events'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['workspace', '-created_at'], name='ag_audit_ws_created_idx'),
+            models.Index(fields=['event_type', '-created_at'], name='ag_audit_type_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.workspace.slug}:{self.event_type}"
+
+
+class AgentTemplateMemoryPolicy(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    template = models.ForeignKey(
+        AgentWorkflowTemplate,
+        on_delete=models.CASCADE,
+        related_name='memory_policies',
+    )
+    key = models.CharField(max_length=120)
+    value_json = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_template_memory_policies',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_template_memory_policies'
+        unique_together = [('template', 'key')]
+        indexes = [
+            models.Index(fields=['template', 'is_active'], name='ag_mem_pol_tpl_active_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.template.slug}:{self.key}"
+
+
+class AgentTemplateEditLock(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    template = models.OneToOneField(
+        AgentWorkflowTemplate,
+        on_delete=models.CASCADE,
+        related_name='edit_lock',
+    )
+    locked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='template_edit_locks',
+    )
+    base_version = models.PositiveIntegerField(default=1)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_template_edit_locks'
+        indexes = [
+            models.Index(fields=['expires_at'], name='ag_tpl_lock_expires_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.template.slug}:{self.locked_by_id}"

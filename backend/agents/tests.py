@@ -23,6 +23,11 @@ from agents.models import (
     AgentOrchestrationJob,
     AgentMarketplaceListing,
     AgentMarketplacePurchase,
+    AgentWorkspaceSSOProvider,
+    AgentWorkspaceAuditEvent,
+    AgentTemplateMemoryPolicy,
+    AgentTemplateEditLock,
+    AgentMarketplaceSettlement,
 )
 from agents.tasks import check_agent_connector_health, evaluate_agent_reliability_alerts
 from agents.services.workflow_engine import WorkflowEngine
@@ -623,3 +628,202 @@ class AgentsApiTests(APITestCase):
         purchased_template = AgentWorkflowTemplate.objects.get(id=purchase.purchased_template_id)
         self.assertEqual(purchased_template.created_by_id, self.user.id)
         self.assertFalse(purchased_template.is_public)
+
+        settlement = AgentMarketplaceSettlement.objects.get(purchase=purchase)
+        self.assertEqual(settlement.status, 'pending')
+
+    def test_workspace_sso_assertion_and_audit_export(self):
+        ws = self.client.post(reverse('agents:workspace-list-create'), {
+            'name': 'Enterprise WS',
+            'slug': 'enterprise-ws',
+            'is_active': True,
+        }, format='json')
+        self.assertEqual(ws.status_code, status.HTTP_201_CREATED)
+
+        provider_resp = self.client.post(
+            reverse('agents:workspace-identity-providers', kwargs={'workspace_slug': 'enterprise-ws'}),
+            {
+                'name': 'OIDC Prod',
+                'slug': 'oidc-prod',
+                'provider_type': 'oidc',
+                'assertion_secret': 'super-secret',
+                'config_json': {'issuer': 'https://issuer.example'},
+                'is_active': True,
+            },
+            format='json',
+        )
+        self.assertEqual(provider_resp.status_code, status.HTTP_201_CREATED)
+
+        anon = APIClient()
+        assert_resp = anon.post(
+            reverse('agents:workspace-sso-assert', kwargs={'workspace_slug': 'enterprise-ws'}),
+            {
+                'provider_slug': 'oidc-prod',
+                'assertion_secret': 'super-secret',
+                'email': 'sso-user@example.com',
+                'first_name': 'Sso',
+                'last_name': 'User',
+                'role': 'editor',
+            },
+            format='json',
+        )
+        self.assertEqual(assert_resp.status_code, status.HTTP_200_OK)
+        self.assertIn('tokens', assert_resp.data)
+
+        audit_count = AgentWorkspaceAuditEvent.objects.filter(workspace__slug='enterprise-ws').count()
+        self.assertGreaterEqual(audit_count, 1)
+
+        export_resp = self.client.get(
+            reverse('agents:workspace-audit-export', kwargs={'workspace_slug': 'enterprise-ws'}) + '?format=csv'
+        )
+        self.assertEqual(export_resp.status_code, status.HTTP_200_OK)
+        self.assertIn('text/csv', export_resp['Content-Type'])
+
+    def test_template_lock_conflict(self):
+        template = AgentWorkflowTemplate.objects.create(
+            name='Lock Me',
+            slug='lock-me-template',
+            template_type='custom',
+            definition_json={'steps': []},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=self.user,
+        )
+
+        lock_resp = self.client.post(reverse('agents:template-lock', kwargs={'slug': template.slug}), {}, format='json')
+        self.assertEqual(lock_resp.status_code, status.HTTP_200_OK)
+        self.assertTrue(AgentTemplateEditLock.objects.filter(template=template).exists())
+
+        other = User.objects.create_user(email='other-lock@example.com', password='Passw0rd!')
+        other_client = APIClient()
+        other_client.force_authenticate(other)
+        patch_resp = other_client.patch(
+            reverse('agents:template-detail', kwargs={'slug': template.slug}),
+            {'description': 'x'},
+            format='json',
+        )
+        self.assertIn(patch_resp.status_code, [status.HTTP_404_NOT_FOUND, status.HTTP_409_CONFLICT])
+
+    def test_template_memory_policy_saved(self):
+        template = AgentWorkflowTemplate.objects.create(
+            name='Policy Tpl',
+            slug='policy-tpl',
+            template_type='custom',
+            definition_json={'steps': []},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=self.user,
+        )
+
+        resp = self.client.post(
+            reverse('agents:template-memory-policies', kwargs={'slug': template.slug}),
+            {'key': 'memory_semantic_weight', 'value_json': {'value': 0.6}, 'is_active': True},
+            format='json',
+        )
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(
+            AgentTemplateMemoryPolicy.objects.filter(template=template, key='memory_semantic_weight').exists()
+        )
+
+    @patch('agents.views.execute_agent_orchestration_job.delay')
+    def test_orchestration_approval_gate(self, mocked_delay):
+        create_resp = self.client.post(
+            reverse('agents:orchestration-list-create'),
+            {
+                'name': 'Approval DAG',
+                'steps': [
+                    {
+                        'name': 'needs-approval',
+                        'template_slug': 'seo-execution-agent',
+                        'input_payload_json': {'prompt': 'a'},
+                        'requires_approval': True,
+                    },
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
+        job_id = create_resp.data['id']
+        step_id = create_resp.data['steps'][0]['id']
+
+        step = AgentOrchestrationJob.objects.get(id=job_id).steps.first()
+        step.status = 'awaiting_approval'
+        step.save(update_fields=['status'])
+
+        approve_resp = self.client.post(
+            reverse('agents:orchestration-step-approve', kwargs={'id': job_id, 'step_id': step_id}),
+            {},
+            format='json',
+        )
+        self.assertEqual(approve_resp.status_code, status.HTTP_200_OK)
+        mocked_delay.assert_called()
+
+    def test_marketplace_settle_refund_and_analytics(self):
+        seller = User.objects.create_user(email='seller2@example.com', password='Passw0rd!')
+        seller_template = AgentWorkflowTemplate.objects.create(
+            name='Seller2 Agent',
+            slug='seller2-agent-template',
+            template_type='custom',
+            definition_json={'steps': [{'key': 's1', 'type': 'transform', 'action': 'noop', 'config': {}}]},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=seller,
+        )
+        seller_client = APIClient()
+        seller_client.force_authenticate(seller)
+        listing_resp = seller_client.post(
+            reverse('agents:marketplace-listings'),
+            {
+                'template_slug': seller_template.slug,
+                'title': 'Seller2 Listing',
+                'summary': 'x',
+                'price_usd': '15.00',
+                'billing_cycle': 'one_time',
+                'status': 'published',
+            },
+            format='json',
+        )
+        self.assertEqual(listing_resp.status_code, status.HTTP_201_CREATED)
+        listing_id = listing_resp.data['id']
+
+        buy_resp = self.client.post(reverse('agents:marketplace-purchase', kwargs={'id': listing_id}), {}, format='json')
+        self.assertEqual(buy_resp.status_code, status.HTTP_201_CREATED)
+        purchase_id = buy_resp.data['id']
+
+        settle_resp = seller_client.post(
+            reverse('agents:marketplace-settlement-action', kwargs={'id': purchase_id, 'action': 'settle'}),
+            {'payout_reference': 'settle-1'},
+            format='json',
+        )
+        self.assertEqual(settle_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(settle_resp.data['status'], 'settled')
+
+        refund_resp = seller_client.post(
+            reverse('agents:marketplace-settlement-action', kwargs={'id': purchase_id, 'action': 'refund'}),
+            {},
+            format='json',
+        )
+        self.assertEqual(refund_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(refund_resp.data['status'], 'refunded')
+
+        analytics = seller_client.get(reverse('agents:marketplace-analytics'))
+        self.assertEqual(analytics.status_code, status.HTTP_200_OK)
+        self.assertIn('gross_revenue_usd', analytics.data)
+
+    def test_connector_reauth_url_endpoint(self):
+        connector = AgentConnectorAccount.objects.create(
+            user=self.user,
+            provider='gmail',
+            status='error',
+            scopes_json=['openid', 'email'],
+            metadata_json={
+                'client_id': 'test-client',
+                'redirect_uri': 'https://app.example.com/callback',
+            },
+        )
+        resp = self.client.post(reverse('agents:connector-reauth-url', kwargs={'id': connector.id}), {}, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        self.assertIn('reauth_url', resp.data)

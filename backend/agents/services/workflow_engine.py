@@ -13,6 +13,7 @@ from agents.models import (
     AgentRunMetric,
     AgentExternalAction,
     AgentConnectorAccount,
+    AgentTemplateMemoryPolicy,
 )
 from agents.services.crypto import TokenCipher
 from agents.services.connectors import ensure_connector_token_health
@@ -398,13 +399,28 @@ class WorkflowEngine:
         self.run.save(update_fields=['status', 'started_at', 'error_summary'])
 
     def _inject_memory_retrieval_context(self, state: Dict[str, Any]):
-        max_items = int((self.run.input_payload_json or {}).get('memory_retrieval_limit', 8) or 8)
+        policy_map = {
+            p.key: p.value_json
+            for p in AgentTemplateMemoryPolicy.objects.filter(template=self.template, is_active=True)
+        }
+
+        policy_limit = (policy_map.get('memory_retrieval_limit') or {}).get('value')
+        max_items = int((self.run.input_payload_json or {}).get('memory_retrieval_limit', policy_limit or 8) or 8)
         max_items = max(1, min(max_items, 50))
+
+        include_workspace_memory = bool((policy_map.get('include_workspace_memory') or {}).get('value', False))
+        semantic_weight = float((policy_map.get('memory_semantic_weight') or {}).get('value', 0.8) or 0.8)
+        lexical_weight = float((policy_map.get('memory_lexical_weight') or {}).get('value', 0.2) or 0.2)
+        workspace_id = self.template.workspace_id if include_workspace_memory else None
 
         memory_items = retrieve_ranked_memories(
             user_id=self.run.created_by_id,
             input_payload=self.run.input_payload_json or {},
             limit=max_items,
+            include_workspace_memory=include_workspace_memory,
+            workspace_id=workspace_id,
+            semantic_weight=semantic_weight,
+            lexical_weight=lexical_weight,
         )
 
         state.setdefault('context', {})['retrieved_memory_items'] = memory_items
@@ -416,6 +432,12 @@ class WorkflowEngine:
         run_context['retrieved_memory_keys'] = [f"{m['memory_type']}:{m['key']}" for m in memory_items[:20]]
         run_context['retrieved_memory_scores'] = [m.get('score', 0.0) for m in memory_items[:20]]
         run_context['memory_retrieval_strategy'] = 'vector_semantic_ranked'
+        run_context['memory_policy'] = {
+            'limit': max_items,
+            'include_workspace_memory': include_workspace_memory,
+            'semantic_weight': semantic_weight,
+            'lexical_weight': lexical_weight,
+        }
         self.run.run_context_json = run_context
         self.run.save(update_fields=['run_context_json', 'updated_at'])
 

@@ -18,6 +18,11 @@ from .models import (
     AgentOrchestrationJobStep,
     AgentMarketplaceListing,
     AgentMarketplacePurchase,
+    AgentMarketplaceSettlement,
+    AgentWorkspaceSSOProvider,
+    AgentWorkspaceAuditEvent,
+    AgentTemplateMemoryPolicy,
+    AgentTemplateEditLock,
 )
 
 
@@ -48,6 +53,47 @@ class AgentPolicyRuleSerializer(serializers.ModelSerializer):
             'id', 'workspace', 'key', 'value_json', 'is_active', 'created_at', 'updated_at',
         ]
         read_only_fields = ['created_at', 'updated_at']
+
+
+class AgentWorkspaceSSOProviderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentWorkspaceSSOProvider
+        fields = [
+            'id', 'workspace', 'name', 'slug', 'provider_type', 'assertion_secret',
+            'config_json', 'is_active', 'created_by', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['created_by', 'created_at', 'updated_at']
+
+
+class AgentWorkspaceAuditEventSerializer(serializers.ModelSerializer):
+    actor_email = serializers.EmailField(source='actor.email', read_only=True)
+
+    class Meta:
+        model = AgentWorkspaceAuditEvent
+        fields = [
+            'id', 'workspace', 'actor', 'actor_email', 'event_type', 'severity',
+            'object_type', 'object_id', 'ip_address', 'user_agent', 'metadata_json', 'created_at',
+        ]
+
+
+class AgentTemplateMemoryPolicySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentTemplateMemoryPolicy
+        fields = [
+            'id', 'template', 'key', 'value_json', 'is_active', 'updated_by', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['updated_by', 'created_at', 'updated_at']
+
+
+class AgentTemplateEditLockSerializer(serializers.ModelSerializer):
+    locked_by_email = serializers.EmailField(source='locked_by.email', read_only=True)
+
+    class Meta:
+        model = AgentTemplateEditLock
+        fields = [
+            'id', 'template', 'locked_by', 'locked_by_email', 'base_version', 'expires_at', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['locked_by', 'created_at', 'updated_at']
 
 
 class AgentWorkflowTemplateSerializer(serializers.ModelSerializer):
@@ -391,14 +437,17 @@ class AgentReliabilityAlertSerializer(serializers.ModelSerializer):
 class AgentOrchestrationJobStepSerializer(serializers.ModelSerializer):
     template_slug = serializers.CharField(source='template.slug', read_only=True)
     run_id = serializers.UUIDField(source='run.id', read_only=True)
+    approved_by_email = serializers.EmailField(source='approved_by.email', read_only=True)
 
     class Meta:
         model = AgentOrchestrationJobStep
         fields = [
             'id', 'job', 'sequence', 'name', 'template', 'template_slug',
-            'status', 'input_payload_json', 'run', 'run_id', 'created_at', 'updated_at',
+            'status', 'input_payload_json', 'depends_on_json', 'run_if_json',
+            'requires_approval', 'run', 'run_id', 'approved_by', 'approved_by_email', 'approved_at',
+            'created_at', 'updated_at',
         ]
-        read_only_fields = ['status', 'run', 'created_at', 'updated_at']
+        read_only_fields = ['status', 'run', 'approved_by', 'approved_at', 'created_at', 'updated_at']
 
 
 class AgentOrchestrationJobSerializer(serializers.ModelSerializer):
@@ -434,3 +483,14 @@ class AgentMarketplacePurchaseSerializer(serializers.ModelSerializer):
             'status', 'created_at', 'updated_at',
         ]
         read_only_fields = ['buyer', 'purchased_template', 'amount_usd', 'status', 'created_at', 'updated_at']
+
+
+class AgentMarketplaceSettlementSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentMarketplaceSettlement
+        fields = [
+            'id', 'purchase', 'status', 'amount_gross_usd', 'platform_fee_usd', 'amount_net_usd',
+            'payout_provider', 'payout_reference', 'refunded_at', 'settled_at', 'metadata_json',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['created_at', 'updated_at']

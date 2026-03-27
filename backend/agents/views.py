@@ -1,14 +1,19 @@
 import json
 import secrets
 import math
+import csv
+from decimal import Decimal
 from datetime import timedelta
 from django.conf import settings
 from django.db.models import Q, Avg, Sum, Count
+from django.http import HttpResponse
 from django.utils.text import slugify
 from django.utils import timezone
 from rest_framework import generics, permissions, status
+from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from agents.models import (
     AgentWorkspace,
@@ -27,11 +32,18 @@ from agents.models import (
     AgentOrchestrationJobStep,
     AgentMarketplaceListing,
     AgentMarketplacePurchase,
+    AgentMarketplaceSettlement,
+    AgentWorkspaceSSOProvider,
+    AgentWorkspaceAuditEvent,
+    AgentTemplateMemoryPolicy,
+    AgentTemplateEditLock,
 )
 from agents.serializers import (
     AgentWorkspaceSerializer,
     AgentWorkspaceMembershipSerializer,
     AgentPolicyRuleSerializer,
+    AgentWorkspaceSSOProviderSerializer,
+    AgentWorkspaceAuditEventSerializer,
     AgentWorkflowTemplateSerializer,
     AgentWorkflowTemplateListSerializer,
     AgentWorkflowTemplateVersionSerializer,
@@ -54,6 +66,9 @@ from agents.serializers import (
     AgentOrchestrationJobStepSerializer,
     AgentMarketplaceListingSerializer,
     AgentMarketplacePurchaseSerializer,
+    AgentMarketplaceSettlementSerializer,
+    AgentTemplateMemoryPolicySerializer,
+    AgentTemplateEditLockSerializer,
 )
 from agents.services.crypto import TokenCipher
 from agents.services.workflow_engine import WorkflowEngine
@@ -117,6 +132,63 @@ def _get_workspace_policy(workspace: AgentWorkspace, key: str):
     return AgentPolicyRule.objects.filter(workspace=workspace, key=key, is_active=True).first()
 
 
+def _record_workspace_audit_event(
+    *,
+    workspace: AgentWorkspace,
+    event_type: str,
+    actor=None,
+    severity: str = 'info',
+    object_type: str = '',
+    object_id: str = '',
+    metadata_json: dict | None = None,
+    request=None,
+):
+    ip_address = ''
+    user_agent = ''
+    if request is not None:
+        forwarded = request.META.get('HTTP_X_FORWARDED_FOR', '')
+        ip_address = (forwarded.split(',')[0] if forwarded else request.META.get('REMOTE_ADDR', ''))[:64]
+        user_agent = (request.META.get('HTTP_USER_AGENT', '') or '')[:255]
+
+    AgentWorkspaceAuditEvent.objects.create(
+        workspace=workspace,
+        actor=actor,
+        event_type=event_type,
+        severity=severity,
+        object_type=object_type,
+        object_id=object_id,
+        ip_address=ip_address,
+        user_agent=user_agent,
+        metadata_json=metadata_json or {},
+    )
+
+
+def _active_template_lock(template: AgentWorkflowTemplate):
+    lock = AgentTemplateEditLock.objects.filter(template=template).select_related('locked_by').first()
+    if not lock:
+        return None
+    if lock.expires_at <= timezone.now():
+        lock.delete()
+        return None
+    return lock
+
+
+class CSVRenderer(BaseRenderer):
+    media_type = 'text/csv'
+    format = 'csv'
+    charset = 'utf-8'
+    render_style = 'binary'
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        if data is None:
+            return b''
+        if isinstance(data, bytes):
+            return data
+        if isinstance(data, str):
+            return data.encode(self.charset)
+        return str(data).encode(self.charset)
+
+
 class AgentTemplateListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -177,6 +249,16 @@ class AgentTemplateListView(APIView):
             workspace=workspace,
         )
         _record_template_snapshot(template, request.user, change_note='initial create')
+        if workspace:
+            _record_workspace_audit_event(
+                workspace=workspace,
+                actor=request.user,
+                event_type='template.created',
+                object_type='template',
+                object_id=str(template.id),
+                metadata_json={'slug': template.slug, 'name': template.name},
+                request=request,
+            )
         return Response(AgentWorkflowTemplateSerializer(template).data, status=status.HTTP_201_CREATED)
 
 
@@ -201,6 +283,32 @@ class AgentTemplateDetailView(APIView):
             membership = AgentWorkspaceMembership.objects.filter(workspace=template.workspace, user=request.user).first()
             if not membership or not _require_workspace_role(membership, 'editor'):
                 return Response({'error': 'Workspace role does not allow template updates.'}, status=status.HTTP_403_FORBIDDEN)
+
+        lock = _active_template_lock(template)
+        if lock and lock.locked_by_id != request.user.id:
+            return Response(
+                {
+                    'error': 'Template is locked by another collaborator.',
+                    'locked_by': lock.locked_by.email,
+                    'expires_at': lock.expires_at,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        expected_version = request.headers.get('X-Agent-Template-Version')
+        if expected_version:
+            try:
+                expected = int(expected_version)
+                if expected != template.version:
+                    return Response(
+                        {
+                            'error': 'Template version conflict detected.',
+                            'current_version': template.version,
+                        },
+                        status=status.HTTP_409_CONFLICT,
+                    )
+            except ValueError:
+                return Response({'error': 'Invalid X-Agent-Template-Version header.'}, status=status.HTTP_400_BAD_REQUEST)
 
         previous_name = template.name
         previous_description = template.description
@@ -237,6 +345,16 @@ class AgentTemplateDetailView(APIView):
         if changed:
             note = request.data.get('change_note', '') if isinstance(request.data, dict) else ''
             _record_template_snapshot(template, request.user, change_note=note)
+            if template.workspace:
+                _record_workspace_audit_event(
+                    workspace=template.workspace,
+                    actor=request.user,
+                    event_type='template.updated',
+                    object_type='template',
+                    object_id=str(template.id),
+                    metadata_json={'slug': template.slug, 'version': template.version},
+                    request=request,
+                )
 
         return Response(AgentWorkflowTemplateSerializer(template).data)
 
@@ -247,6 +365,16 @@ class AgentTemplateDetailView(APIView):
 
         template.is_active = False
         template.save(update_fields=['is_active', 'updated_at'])
+        if template.workspace:
+            _record_workspace_audit_event(
+                workspace=template.workspace,
+                actor=request.user,
+                event_type='template.deleted',
+                object_type='template',
+                object_id=str(template.id),
+                metadata_json={'slug': template.slug},
+                request=request,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -340,6 +468,77 @@ class AgentTemplateRollbackView(APIView):
             change_note=f'rollback from v{version_number}'
         )
         return Response(AgentWorkflowTemplateSerializer(template).data)
+
+
+class AgentTemplateLockView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user, is_active=True).first()
+        if not template:
+            return Response({'error': 'Template not found or not lockable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        lock_minutes = int(request.data.get('lock_minutes', 15) or 15)
+        lock_minutes = max(1, min(lock_minutes, 120))
+        expires_at = timezone.now() + timedelta(minutes=lock_minutes)
+
+        lock = _active_template_lock(template)
+        if lock and lock.locked_by_id != request.user.id:
+            return Response({'error': 'Template already locked by another user.'}, status=status.HTTP_409_CONFLICT)
+
+        lock, _ = AgentTemplateEditLock.objects.update_or_create(
+            template=template,
+            defaults={
+                'locked_by': request.user,
+                'base_version': template.version,
+                'expires_at': expires_at,
+            },
+        )
+        return Response(AgentTemplateEditLockSerializer(lock).data)
+
+
+class AgentTemplateUnlockView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user, is_active=True).first()
+        if not template:
+            return Response({'error': 'Template not found or not unlockable.'}, status=status.HTTP_404_NOT_FOUND)
+        lock = AgentTemplateEditLock.objects.filter(template=template, locked_by=request.user).first()
+        if lock:
+            lock.delete()
+        return Response({'ok': True})
+
+
+class AgentTemplateMemoryPolicyListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, is_active=True).filter(
+            Q(created_by=request.user) | Q(is_public=True)
+        ).first()
+        if not template:
+            return Response({'error': 'Template not found.'}, status=status.HTTP_404_NOT_FOUND)
+        qs = AgentTemplateMemoryPolicy.objects.filter(template=template).order_by('key')
+        return Response(AgentTemplateMemoryPolicySerializer(qs, many=True).data)
+
+    def post(self, request, slug):
+        template = AgentWorkflowTemplate.objects.filter(slug=slug, created_by=request.user, is_active=True).first()
+        if not template:
+            return Response({'error': 'Template not found or not editable.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = AgentTemplateMemoryPolicySerializer(data={**request.data, 'template': str(template.id)})
+        serializer.is_valid(raise_exception=True)
+        policy, _ = AgentTemplateMemoryPolicy.objects.update_or_create(
+            template=template,
+            key=serializer.validated_data['key'],
+            defaults={
+                'value_json': serializer.validated_data.get('value_json', {}),
+                'is_active': serializer.validated_data.get('is_active', True),
+                'updated_by': request.user,
+            },
+        )
+        return Response(AgentTemplateMemoryPolicySerializer(policy).data, status=status.HTTP_201_CREATED)
 
 
 class AgentWorkflowRunDetailView(generics.RetrieveAPIView):
@@ -510,6 +709,38 @@ class AgentConnectorDetailView(generics.DestroyAPIView):
 
     def get_queryset(self):
         return AgentConnectorAccount.objects.filter(user=self.request.user)
+
+
+class AgentConnectorReauthUrlView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id):
+        connector = AgentConnectorAccount.objects.filter(id=id, user=request.user).first()
+        if not connector:
+            return Response({'error': 'Connector not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        meta = connector.metadata_json or {}
+        authorize_url = meta.get('authorize_url')
+        if not authorize_url:
+            provider = connector.provider.upper()
+            client_id = meta.get('client_id') or getattr(settings, f'{provider}_OAUTH_CLIENT_ID', '')
+            redirect_uri = meta.get('redirect_uri') or request.build_absolute_uri('/api/auth/google/')
+            scopes = ' '.join(meta.get('scopes', connector.scopes_json or []))
+            if connector.provider in ('gmail', 'google_calendar') and client_id:
+                authorize_url = (
+                    'https://accounts.google.com/o/oauth2/v2/auth'
+                    f'?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope={scopes}'
+                )
+            elif connector.provider == 'outlook' and client_id:
+                authorize_url = (
+                    'https://login.microsoftonline.com/common/oauth2/v2.0/authorize'
+                    f'?client_id={client_id}&redirect_uri={redirect_uri}&response_type=code&scope={scopes}'
+                )
+
+        if not authorize_url:
+            return Response({'error': 'Reauth URL is not configured for this connector.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({'provider': connector.provider, 'reauth_url': authorize_url})
 
 
 class AgentTriggerListCreateView(APIView):
@@ -818,6 +1049,14 @@ class AgentWorkspaceListCreateView(APIView):
             user=request.user,
             defaults={'role': 'owner'},
         )
+        _record_workspace_audit_event(
+            workspace=workspace,
+            actor=request.user,
+            event_type='workspace.created',
+            object_type='workspace',
+            object_id=str(workspace.id),
+            request=request,
+        )
         return Response(AgentWorkspaceSerializer(workspace).data, status=status.HTTP_201_CREATED)
 
 
@@ -850,6 +1089,15 @@ class AgentWorkspaceMembershipListCreateView(APIView):
             workspace=workspace,
             user=serializer.validated_data['user'],
             defaults={'role': serializer.validated_data['role']},
+        )
+        _record_workspace_audit_event(
+            workspace=workspace,
+            actor=request.user,
+            event_type='workspace.member.upserted',
+            object_type='membership',
+            object_id=str(member.id),
+            metadata_json={'role': member.role, 'user_id': str(member.user_id)},
+            request=request,
         )
         return Response(AgentWorkspaceMembershipSerializer(member).data, status=status.HTTP_201_CREATED)
 
@@ -889,7 +1137,201 @@ class AgentWorkspacePolicyListCreateView(APIView):
                 'created_by': request.user,
             },
         )
+        _record_workspace_audit_event(
+            workspace=workspace,
+            actor=request.user,
+            event_type='workspace.policy.updated',
+            object_type='policy_rule',
+            object_id=str(rule.id),
+            metadata_json={'key': rule.key},
+            request=request,
+        )
         return Response(AgentPolicyRuleSerializer(rule).data, status=status.HTTP_201_CREATED)
+
+
+class AgentWorkspaceIdentityProviderListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership:
+            return Response({'error': 'No workspace access.'}, status=status.HTTP_403_FORBIDDEN)
+        qs = AgentWorkspaceSSOProvider.objects.filter(workspace=workspace).order_by('name')
+        return Response(AgentWorkspaceSSOProviderSerializer(qs, many=True).data)
+
+    def post(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership or not _require_workspace_role(membership, 'admin'):
+            return Response({'error': 'Admin role required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = AgentWorkspaceSSOProviderSerializer(data={**request.data, 'workspace': str(workspace.id)})
+        serializer.is_valid(raise_exception=True)
+        provider, _ = AgentWorkspaceSSOProvider.objects.update_or_create(
+            workspace=workspace,
+            slug=serializer.validated_data['slug'],
+            defaults={
+                'name': serializer.validated_data['name'],
+                'provider_type': serializer.validated_data.get('provider_type', 'oidc'),
+                'assertion_secret': serializer.validated_data['assertion_secret'],
+                'config_json': serializer.validated_data.get('config_json', {}),
+                'is_active': serializer.validated_data.get('is_active', True),
+                'created_by': request.user,
+            },
+        )
+        _record_workspace_audit_event(
+            workspace=workspace,
+            actor=request.user,
+            event_type='workspace.identity_provider.upserted',
+            object_type='sso_provider',
+            object_id=str(provider.id),
+            metadata_json={'provider_slug': provider.slug, 'provider_type': provider.provider_type},
+            request=request,
+        )
+        return Response(AgentWorkspaceSSOProviderSerializer(provider).data, status=status.HTTP_201_CREATED)
+
+
+class AgentWorkspaceSSOAssertionView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        provider_slug = request.data.get('provider_slug', '')
+        assertion_secret = request.data.get('assertion_secret', '')
+        email = request.data.get('email', '')
+        role = request.data.get('role', 'viewer')
+
+        provider = AgentWorkspaceSSOProvider.objects.filter(
+            workspace=workspace,
+            slug=provider_slug,
+            is_active=True,
+        ).first()
+        if not provider:
+            return Response({'error': 'Identity provider not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if provider.assertion_secret != assertion_secret:
+            return Response({'error': 'Invalid assertion secret.'}, status=status.HTTP_403_FORBIDDEN)
+        if not email:
+            return Response({'error': 'email is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        from accounts.models import User
+
+        username = (email.split('@')[0] or 'user')[:120]
+        user, _ = User.objects.get_or_create(
+            email=email,
+            defaults={
+                'username': username,
+                'first_name': request.data.get('first_name', ''),
+                'last_name': request.data.get('last_name', ''),
+                'is_verified': True,
+            },
+        )
+
+        if role not in dict(AgentWorkspaceMembership.ROLE_CHOICES):
+            role = 'viewer'
+
+        membership, _ = AgentWorkspaceMembership.objects.update_or_create(
+            workspace=workspace,
+            user=user,
+            defaults={'role': role},
+        )
+
+        _record_workspace_audit_event(
+            workspace=workspace,
+            actor=user,
+            event_type='workspace.sso.login',
+            object_type='membership',
+            object_id=str(membership.id),
+            metadata_json={'provider_slug': provider.slug, 'provider_type': provider.provider_type, 'role': membership.role},
+            request=request,
+        )
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            'user_id': str(user.id),
+            'workspace': workspace.slug,
+            'role': membership.role,
+            'tokens': {
+                'refresh': str(refresh),
+                'access': str(refresh.access_token),
+            },
+        })
+
+
+class AgentWorkspaceAuditEventListView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership or not _require_workspace_role(membership, 'admin'):
+            return Response({'error': 'Admin role required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        qs = AgentWorkspaceAuditEvent.objects.filter(workspace=workspace).order_by('-created_at')
+        event_type = request.query_params.get('event_type')
+        severity = request.query_params.get('severity')
+        if event_type:
+            qs = qs.filter(event_type=event_type)
+        if severity:
+            qs = qs.filter(severity=severity)
+        return Response(AgentWorkspaceAuditEventSerializer(qs[:500], many=True).data)
+
+
+class AgentWorkspaceAuditExportView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    renderer_classes = [JSONRenderer, CSVRenderer]
+    format_kwarg = None
+
+    def get(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership or not _require_workspace_role(membership, 'admin'):
+            return Response({'error': 'Admin role required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        export_format = (request.query_params.get('format') or 'json').lower()
+        events = AgentWorkspaceAuditEvent.objects.filter(workspace=workspace).order_by('-created_at')[:5000]
+
+        if export_format == 'csv':
+            response = HttpResponse(content_type='text/csv')
+            response['Content-Disposition'] = f'attachment; filename="{workspace.slug}-audit.csv"'
+            writer = csv.writer(response)
+            writer.writerow(['id', 'created_at', 'event_type', 'severity', 'actor', 'object_type', 'object_id', 'ip_address'])
+            for e in events:
+                writer.writerow([
+                    str(e.id),
+                    e.created_at.isoformat(),
+                    e.event_type,
+                    e.severity,
+                    e.actor.email if e.actor else '',
+                    e.object_type,
+                    e.object_id,
+                    e.ip_address,
+                ])
+            return response
+
+        payload = AgentWorkspaceAuditEventSerializer(events, many=True).data
+        return Response({'workspace': workspace.slug, 'count': len(payload), 'events': payload})
 
 
 class AgentOrchestrationJobListCreateView(APIView):
@@ -944,6 +1386,20 @@ class AgentOrchestrationJobListCreateView(APIView):
                 template=template,
                 status='pending',
                 input_payload_json=step.get('input_payload_json') if isinstance(step, dict) else {},
+                depends_on_json=(step.get('depends_on_json') if isinstance(step, dict) else None) or [],
+                run_if_json=(step.get('run_if_json') if isinstance(step, dict) else None) or {},
+                requires_approval=bool(step.get('requires_approval', False)) if isinstance(step, dict) else False,
+            )
+
+        if workspace:
+            _record_workspace_audit_event(
+                workspace=workspace,
+                actor=request.user,
+                event_type='orchestration.created',
+                object_type='orchestration_job',
+                object_id=str(job.id),
+                metadata_json={'steps_count': len(steps)},
+                request=request,
             )
 
         return Response(AgentOrchestrationJobSerializer(job).data, status=status.HTTP_201_CREATED)
@@ -971,7 +1427,40 @@ class AgentOrchestrationJobExecuteView(APIView):
         job.status = 'queued'
         job.save(update_fields=['status', 'updated_at'])
         execute_agent_orchestration_job.delay(str(job.id))
+        if job.workspace:
+            _record_workspace_audit_event(
+                workspace=job.workspace,
+                actor=request.user,
+                event_type='orchestration.executed',
+                object_type='orchestration_job',
+                object_id=str(job.id),
+                request=request,
+            )
         return Response({'ok': True, 'status': job.status})
+
+
+class AgentOrchestrationJobStepApproveView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id, step_id):
+        job = AgentOrchestrationJob.objects.filter(id=id, created_by=request.user).first()
+        if not job:
+            return Response({'error': 'Orchestration job not found.'}, status=status.HTTP_404_NOT_FOUND)
+        step = AgentOrchestrationJobStep.objects.filter(id=step_id, job=job).first()
+        if not step:
+            return Response({'error': 'Orchestration step not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if step.status != 'awaiting_approval':
+            return Response({'error': 'Step is not awaiting approval.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        step.approved_by = request.user
+        step.approved_at = timezone.now()
+        step.status = 'queued'
+        step.save(update_fields=['approved_by', 'approved_at', 'status', 'updated_at'])
+
+        job.status = 'queued'
+        job.save(update_fields=['status', 'updated_at'])
+        execute_agent_orchestration_job.delay(str(job.id))
+        return Response({'ok': True, 'step_status': step.status, 'job_status': job.status})
 
 
 class AgentMarketplaceListingListCreateView(APIView):
@@ -1003,6 +1492,16 @@ class AgentMarketplaceListingListCreateView(APIView):
                 'status': request.data.get('status', 'published'),
             },
         )
+        if template.workspace:
+            _record_workspace_audit_event(
+                workspace=template.workspace,
+                actor=request.user,
+                event_type='marketplace.listing.published',
+                object_type='marketplace_listing',
+                object_id=str(listing.id),
+                metadata_json={'template_slug': template.slug, 'price_usd': str(listing.price_usd)},
+                request=request,
+            )
         return Response(AgentMarketplaceListingSerializer(listing).data, status=status.HTTP_201_CREATED)
 
 
@@ -1051,7 +1550,144 @@ class AgentMarketplacePurchaseCreateView(APIView):
             status='active',
         )
 
+        platform_fee = (Decimal(listing.price_usd) * Decimal('0.10')).quantize(Decimal('0.01'))
+        net_amount = (Decimal(listing.price_usd) - platform_fee).quantize(Decimal('0.01'))
+        settlement = AgentMarketplaceSettlement.objects.create(
+            purchase=purchase,
+            status='pending',
+            amount_gross_usd=listing.price_usd,
+            platform_fee_usd=platform_fee,
+            amount_net_usd=net_amount,
+            payout_provider='internal',
+        )
+
+        try:
+            from payments.models import Payment
+
+            Payment.objects.update_or_create(
+                polar_transaction_id=f'agent-marketplace-{purchase.id}',
+                defaults={
+                    'user': request.user,
+                    'subscription': None,
+                    'polar_checkout_id': f'agent-marketplace-{listing.id}',
+                    'amount': listing.price_usd,
+                    'currency': 'USD',
+                    'status': 'completed',
+                    'description': f'Agent marketplace purchase: {listing.title}',
+                    'metadata': {
+                        'agent_marketplace_purchase_id': str(purchase.id),
+                        'agent_marketplace_listing_id': str(listing.id),
+                        'agent_marketplace_settlement_id': str(settlement.id),
+                    },
+                },
+            )
+        except Exception:
+            pass
+
         listing.installs_count += 1
         listing.save(update_fields=['installs_count', 'updated_at'])
 
+        template_workspace = listing.template.workspace
+        if template_workspace:
+            _record_workspace_audit_event(
+                workspace=template_workspace,
+                actor=request.user,
+                event_type='marketplace.purchase.created',
+                object_type='marketplace_purchase',
+                object_id=str(purchase.id),
+                metadata_json={'listing_id': str(listing.id), 'amount_usd': str(listing.price_usd)},
+                request=request,
+            )
+
         return Response(AgentMarketplacePurchaseSerializer(purchase).data, status=status.HTTP_201_CREATED)
+
+
+class AgentMarketplaceSettlementActionView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id, action):
+        purchase = AgentMarketplacePurchase.objects.filter(id=id).select_related('listing__template__workspace', 'listing__published_by').first()
+        if not purchase:
+            return Response({'error': 'Marketplace purchase not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        workspace = purchase.listing.template.workspace
+        is_seller = purchase.listing.published_by_id == request.user.id
+        is_workspace_admin = False
+        if workspace:
+            membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+            is_workspace_admin = bool(membership and _require_workspace_role(membership, 'admin'))
+        if not (is_seller or is_workspace_admin):
+            return Response({'error': 'Not authorized to manage settlement.'}, status=status.HTTP_403_FORBIDDEN)
+
+        settlement = AgentMarketplaceSettlement.objects.filter(purchase=purchase).first()
+        if not settlement:
+            return Response({'error': 'Settlement record not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        action = (action or '').lower()
+        if action == 'settle':
+            if settlement.status != 'pending':
+                return Response({'error': f'Cannot settle from status {settlement.status}.'}, status=status.HTTP_400_BAD_REQUEST)
+            settlement.status = 'settled'
+            settlement.settled_at = timezone.now()
+            settlement.payout_reference = request.data.get('payout_reference', settlement.payout_reference)
+            settlement.save(update_fields=['status', 'settled_at', 'payout_reference', 'updated_at'])
+        elif action == 'refund':
+            if settlement.status == 'refunded':
+                return Response({'error': 'Settlement already refunded.'}, status=status.HTTP_400_BAD_REQUEST)
+            settlement.status = 'refunded'
+            settlement.refunded_at = timezone.now()
+            settlement.save(update_fields=['status', 'refunded_at', 'updated_at'])
+            purchase.status = 'refunded'
+            purchase.save(update_fields=['status', 'updated_at'])
+            try:
+                from payments.models import Payment
+
+                payment = Payment.objects.filter(
+                    metadata__agent_marketplace_purchase_id=str(purchase.id)
+                ).order_by('-created_at').first()
+                if payment:
+                    payment.status = 'refunded'
+                    payment.save(update_fields=['status', 'updated_at'])
+            except Exception:
+                pass
+        else:
+            return Response({'error': 'Unsupported settlement action.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        if workspace:
+            _record_workspace_audit_event(
+                workspace=workspace,
+                actor=request.user,
+                event_type=f'marketplace.settlement.{action}',
+                object_type='marketplace_settlement',
+                object_id=str(settlement.id),
+                metadata_json={'purchase_id': str(purchase.id), 'status': settlement.status},
+                request=request,
+            )
+        return Response(AgentMarketplaceSettlementSerializer(settlement).data)
+
+
+class AgentMarketplaceAnalyticsView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        listings = AgentMarketplaceListing.objects.filter(published_by=request.user)
+        purchases = AgentMarketplacePurchase.objects.filter(listing__published_by=request.user)
+        settlements = AgentMarketplaceSettlement.objects.filter(purchase__listing__published_by=request.user)
+
+        gross = settlements.aggregate(total=Sum('amount_gross_usd')).get('total') or Decimal('0')
+        fees = settlements.aggregate(total=Sum('platform_fee_usd')).get('total') or Decimal('0')
+        net = settlements.aggregate(total=Sum('amount_net_usd')).get('total') or Decimal('0')
+
+        payload = {
+            'listings_total': listings.count(),
+            'installs_total': int(listings.aggregate(total=Sum('installs_count')).get('total') or 0),
+            'purchases_total': purchases.count(),
+            'active_purchases': purchases.filter(status='active').count(),
+            'refunded_purchases': purchases.filter(status='refunded').count(),
+            'settlements_pending': settlements.filter(status='pending').count(),
+            'settlements_settled': settlements.filter(status='settled').count(),
+            'gross_revenue_usd': float(gross),
+            'platform_fees_usd': float(fees),
+            'net_revenue_usd': float(net),
+        }
+        return Response(payload)

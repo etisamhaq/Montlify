@@ -126,6 +126,59 @@ interface ReliabilityAlertItem {
   delivered_channels?: string[];
 }
 
+interface TraceItem {
+  run_id: string;
+  template_slug: string;
+  status: string;
+  trigger_type: string;
+  created_at: string;
+  trigger_id?: string | null;
+  orchestration_job_id?: string | null;
+  orchestration_step_id?: string | null;
+  retrieved_memory_count: number;
+  external_actions_count: number;
+  error_summary: string;
+}
+
+interface TraceDashboard {
+  total_runs: number;
+  failed_runs: number;
+  waiting_approval_runs: number;
+  traces: TraceItem[];
+}
+
+interface ConnectorItem {
+  id: string;
+  provider: string;
+  status: 'connected' | 'expired' | 'error';
+  last_sync_at?: string | null;
+}
+
+interface PaymentDashboard {
+  subscription_tier: string;
+  is_pro: boolean;
+  monthly_usage_count: number;
+  rate_limit_monthly: number;
+  rate_limit_remaining: number;
+  bonus_credits: number;
+  total_spend_usd: number;
+  total_refunds_usd: number;
+  marketplace_spend_usd: number;
+}
+
+interface MarketplaceAnalytics {
+  listings_total: number;
+  installs_total: number;
+  purchases_total: number;
+  active_purchases: number;
+  refunded_purchases: number;
+  settlements_pending: number;
+  settlements_settled: number;
+  gross_revenue_usd: number;
+  platform_fees_usd: number;
+  net_revenue_usd: number;
+}
+
 const ACTION_OPTIONS_BY_TYPE: Record<WorkflowStep['type'], string[]> = {
   tool: ['content_repurposer_process', 'content_repurposer_generate', 'draft_followup_email'],
   llm: ['llm_generate'],
@@ -173,6 +226,10 @@ const AgentsPage: React.FC = () => {
   const [triggerTemplateSlug, setTriggerTemplateSlug] = useState('seo-execution-agent');
   const [triggerScheduleMinutes, setTriggerScheduleMinutes] = useState<number>(15);
   const [triggerWebhookSecret, setTriggerWebhookSecret] = useState('');
+  const [memoryLimit, setMemoryLimit] = useState<number>(8);
+  const [memorySemanticWeight, setMemorySemanticWeight] = useState<number>(0.8);
+  const [memoryLexicalWeight, setMemoryLexicalWeight] = useState<number>(0.2);
+  const [includeWorkspaceMemory, setIncludeWorkspaceMemory] = useState<boolean>(false);
 
   const { data: templates } = useQuery<Template[]>({
     queryKey: ['agent-templates'],
@@ -228,6 +285,30 @@ const AgentsPage: React.FC = () => {
     refetchInterval: 10000,
   });
 
+  const { data: traceDashboard } = useQuery<TraceDashboard>({
+    queryKey: ['agent-dashboard-traces'],
+    queryFn: () => apiClient.get<TraceDashboard>('/agents/dashboard/traces/?limit=25'),
+    refetchInterval: 15000,
+  });
+
+  const { data: connectors } = useQuery<ConnectorItem[]>({
+    queryKey: ['agent-connectors'],
+    queryFn: () => apiClient.get<ConnectorItem[]>('/agents/connectors/'),
+    refetchInterval: 15000,
+  });
+
+  const { data: paymentDashboard } = useQuery<PaymentDashboard>({
+    queryKey: ['payments-dashboard'],
+    queryFn: () => apiClient.get<PaymentDashboard>('/payments/dashboard/'),
+    refetchInterval: 20000,
+  });
+
+  const { data: marketplaceAnalytics } = useQuery<MarketplaceAnalytics>({
+    queryKey: ['agent-marketplace-analytics'],
+    queryFn: () => apiClient.get<MarketplaceAnalytics>('/agents/marketplace/analytics/'),
+    refetchInterval: 20000,
+  });
+
   useEffect(() => {
     if (!templates?.length || builderTemplateSlug) return;
     const custom = templates.find((t) => t.template_type === 'custom');
@@ -242,6 +323,19 @@ const AgentsPage: React.FC = () => {
     setBuilderDefinitionJson(definition);
     setBuilderBaselineDefinitionJson(definition);
   }, [builderTemplateDetail]);
+
+  useEffect(() => {
+    if (!builderTemplateSlug) return;
+    apiClient.get<Array<{ key: string; value_json?: { value?: unknown } }>>(`/agents/templates/${builderTemplateSlug}/memory-policies/`)
+      .then((rows) => {
+        const map = new Map(rows.map((r) => [r.key, r.value_json?.value]));
+        if (typeof map.get('memory_retrieval_limit') === 'number') setMemoryLimit(Number(map.get('memory_retrieval_limit')));
+        if (typeof map.get('memory_semantic_weight') === 'number') setMemorySemanticWeight(Number(map.get('memory_semantic_weight')));
+        if (typeof map.get('memory_lexical_weight') === 'number') setMemoryLexicalWeight(Number(map.get('memory_lexical_weight')));
+        if (typeof map.get('include_workspace_memory') === 'boolean') setIncludeWorkspaceMemory(Boolean(map.get('include_workspace_memory')));
+      })
+      .catch(() => undefined);
+  }, [builderTemplateSlug]);
 
   const parsedBaselineDefinition = useMemo(() => {
     try {
@@ -551,6 +645,49 @@ const AgentsPage: React.FC = () => {
     onError: () => toast.error('Failed to resolve alert'),
   });
 
+  const connectorReauthMutation = useMutation({
+    mutationFn: (connectorId: string) => apiClient.post<{ reauth_url: string }>(`/agents/connectors/${connectorId}/reauth-url/`, {}),
+    onSuccess: (data) => {
+      if (data?.reauth_url) {
+        window.open(data.reauth_url, '_blank', 'noopener,noreferrer');
+        toast.success('Opened re-auth flow in new tab');
+      }
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to generate re-auth URL'),
+  });
+
+  const saveMemoryPolicyMutation = useMutation({
+    mutationFn: async () => {
+      if (!builderTemplateSlug) throw new Error('Select a template first');
+      const endpoint = `/agents/templates/${builderTemplateSlug}/memory-policies/`;
+      await apiClient.post(endpoint, { key: 'memory_retrieval_limit', value_json: { value: memoryLimit }, is_active: true });
+      await apiClient.post(endpoint, { key: 'memory_semantic_weight', value_json: { value: memorySemanticWeight }, is_active: true });
+      await apiClient.post(endpoint, { key: 'memory_lexical_weight', value_json: { value: memoryLexicalWeight }, is_active: true });
+      await apiClient.post(endpoint, { key: 'include_workspace_memory', value_json: { value: includeWorkspaceMemory }, is_active: true });
+      return true;
+    },
+    onSuccess: () => toast.success('Memory policy saved'),
+    onError: (e: any) => toast.error(e?.message || 'Failed to save memory policy'),
+  });
+
+  const templateLockMutation = useMutation({
+    mutationFn: () => {
+      if (!builderTemplateSlug) throw new Error('Select a template first');
+      return apiClient.post(`/agents/templates/${builderTemplateSlug}/lock/`, { lock_minutes: 20 });
+    },
+    onSuccess: () => toast.success('Template lock acquired'),
+    onError: (e: any) => toast.error(e?.message || 'Failed to lock template'),
+  });
+
+  const templateUnlockMutation = useMutation({
+    mutationFn: () => {
+      if (!builderTemplateSlug) throw new Error('Select a template first');
+      return apiClient.post(`/agents/templates/${builderTemplateSlug}/unlock/`, {});
+    },
+    onSuccess: () => toast.success('Template lock released'),
+    onError: (e: any) => toast.error(e?.message || 'Failed to unlock template'),
+  });
+
   const pendingApprovals = useMemo(() => (approvals || []).filter((a) => a.status === 'pending'), [approvals]);
 
   return (
@@ -710,6 +847,99 @@ const AgentsPage: React.FC = () => {
                   className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex items-center justify-between"
                 >
                   <div>
+
+                  <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Trace Explorer</h2>
+                      <p className="mt-1 text-sm text-gray-500">Cross-run correlation for triggers, orchestrations, and external actions.</p>
+                      <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
+                        {(traceDashboard?.traces || []).length === 0 ? (
+                          <p className="text-sm text-gray-500">No trace records yet.</p>
+                        ) : (traceDashboard?.traces || []).map((trace) => (
+                          <div key={trace.run_id} className="rounded border border-gray-200 dark:border-gray-700 p-3 text-xs">
+                            <p className="font-semibold text-gray-900 dark:text-white">{trace.template_slug} • {trace.status}</p>
+                            <p className="text-gray-500">run: {trace.run_id}</p>
+                            <p className="text-gray-500">trigger: {trace.trigger_id || 'n/a'} • orch: {trace.orchestration_job_id || 'n/a'}</p>
+                            <p className="text-gray-500">memory: {trace.retrieved_memory_count} • external actions: {trace.external_actions_count}</p>
+                            {trace.error_summary && <p className="text-red-600 mt-1">{trace.error_summary}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Connector Re-auth Wizard</h2>
+                      <p className="mt-1 text-sm text-gray-500">Reconnect expired or errored connectors with one click.</p>
+                      <div className="mt-3 space-y-2 max-h-[280px] overflow-auto">
+                        {(connectors || []).length === 0 ? (
+                          <p className="text-sm text-gray-500">No connectors configured.</p>
+                        ) : (connectors || []).map((connector) => (
+                          <div key={connector.id} className="rounded border border-gray-200 dark:border-gray-700 p-3 flex items-center justify-between gap-3">
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-white">{connector.provider}</p>
+                              <p className="text-xs text-gray-500">status: {connector.status}</p>
+                            </div>
+                            {(connector.status === 'expired' || connector.status === 'error') ? (
+                              <button
+                                onClick={() => connectorReauthMutation.mutate(connector.id)}
+                                className="text-xs rounded-md border border-primary-500 text-primary-700 px-2 py-1 hover:bg-primary-50"
+                              >
+                                Re-auth
+                              </button>
+                            ) : (
+                              <span className="text-xs text-green-600">Healthy</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Billing & Rate Limits</h2>
+                      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Tier</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.subscription_tier || 'free'}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Usage</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.monthly_usage_count ?? 0}/{paymentDashboard?.rate_limit_monthly ?? 0}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Remaining</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.rate_limit_remaining ?? 0}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Bonus Credits</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{paymentDashboard?.bonus_credits ?? 0}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+                      <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Marketplace Revenue Analytics</h2>
+                      <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Gross</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.gross_revenue_usd ?? 0).toFixed(2)}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Net</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">${(marketplaceAnalytics?.net_revenue_usd ?? 0).toFixed(2)}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Pending Settlements</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.settlements_pending ?? 0}</p>
+                        </div>
+                        <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
+                          <p className="text-xs text-gray-500">Refunded Purchases</p>
+                          <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.refunded_purchases ?? 0}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                     <p className="font-semibold text-gray-900 dark:text-white">{run.template_slug}</p>
                     <div className="mt-1 flex items-center gap-2 text-xs text-gray-500">
                       <ClockIcon className="h-3.5 w-3.5" />
@@ -951,6 +1181,55 @@ const AgentsPage: React.FC = () => {
                       </button>
                     </div>
                   ))}
+                </div>
+              </div>
+
+              <div className="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-3">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">Memory Retrieval Policy</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-gray-600 dark:text-gray-300">Retrieval limit</span>
+                    <input className="input" type="number" min={1} max={50} value={memoryLimit} onChange={(e) => setMemoryLimit(Number(e.target.value) || 8)} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-gray-600 dark:text-gray-300">Semantic weight</span>
+                    <input className="input" type="number" step="0.05" min={0} max={1} value={memorySemanticWeight} onChange={(e) => setMemorySemanticWeight(Number(e.target.value) || 0.8)} />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-gray-600 dark:text-gray-300">Lexical weight</span>
+                    <input className="input" type="number" step="0.05" min={0} max={1} value={memoryLexicalWeight} onChange={(e) => setMemoryLexicalWeight(Number(e.target.value) || 0.2)} />
+                  </label>
+                  <label className="inline-flex items-center gap-2 mt-6">
+                    <input type="checkbox" checked={includeWorkspaceMemory} onChange={(e) => setIncludeWorkspaceMemory(e.target.checked)} />
+                    <span className="text-gray-600 dark:text-gray-300">Include workspace memory</span>
+                  </label>
+                </div>
+                <button
+                  onClick={() => saveMemoryPolicyMutation.mutate()}
+                  disabled={!builderTemplateSlug || saveMemoryPolicyMutation.isPending}
+                  className="w-full inline-flex items-center justify-center rounded-lg border border-primary-600 px-3 py-2 text-primary-700 dark:text-primary-300 font-semibold hover:bg-primary-50 dark:hover:bg-primary-900/20 disabled:opacity-60"
+                >
+                  {saveMemoryPolicyMutation.isPending ? 'Saving policy...' : 'Save Memory Policy'}
+                </button>
+              </div>
+
+              <div className="rounded-md border border-gray-200 dark:border-gray-700 p-3 space-y-2">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">Collaborative Edit Lock</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <button
+                    onClick={() => templateLockMutation.mutate()}
+                    disabled={!builderTemplateSlug || templateLockMutation.isPending}
+                    className="inline-flex items-center justify-center rounded-lg border border-amber-500 text-amber-700 px-3 py-2 hover:bg-amber-50 disabled:opacity-60"
+                  >
+                    {templateLockMutation.isPending ? 'Locking...' : 'Acquire Lock'}
+                  </button>
+                  <button
+                    onClick={() => templateUnlockMutation.mutate()}
+                    disabled={!builderTemplateSlug || templateUnlockMutation.isPending}
+                    className="inline-flex items-center justify-center rounded-lg border border-gray-400 text-gray-700 px-3 py-2 hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    {templateUnlockMutation.isPending ? 'Unlocking...' : 'Release Lock'}
+                  </button>
                 </div>
               </div>
             </div>

@@ -21,6 +21,7 @@ urlpatterns = [
     path('usage-quota/', views.UsageQuotaView.as_view(), name='usage_quota'),
     path('history/', views.PaymentHistoryView.as_view(), name='payment_history'),
     path('invoices/', views.InvoiceListView.as_view(), name='invoices'),
+    path('dashboard/', views.PaymentDashboardView.as_view(), name='payment_dashboard'),
 
     # Webhooks
     path('webhook/polar/', views.PolarWebhookView.as_view(), name='polar_webhook'),
