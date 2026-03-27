@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
@@ -23,6 +23,26 @@ interface Template {
   description: string;
   template_type: string;
   version: number;
+  is_public?: boolean;
+}
+
+interface WorkflowStep {
+  key: string;
+  type: 'tool' | 'llm' | 'api_call' | 'transform' | 'approval';
+  action: string;
+  input_from?: string | null;
+  requires_approval?: boolean;
+  provider?: string;
+  config?: Record<string, unknown>;
+}
+
+interface TemplateDetail extends Template {
+  definition_json: {
+    steps: WorkflowStep[];
+  };
+  default_config_json: Record<string, unknown>;
+  is_public: boolean;
+  is_active: boolean;
 }
 
 interface RunItem {
@@ -56,6 +76,44 @@ interface Dashboard {
   pending_approvals: number;
 }
 
+interface TriggerItem {
+  id: string;
+  name: string;
+  trigger_type: 'webhook' | 'schedule';
+  is_active: boolean;
+  template_slug: string;
+  webhook_key: string;
+  schedule_every_minutes: number | null;
+  updated_at: string;
+}
+
+interface TemplateVersionItem {
+  id: string;
+  version_number: number;
+  change_note: string;
+  created_at: string;
+  changed_by_email?: string;
+}
+
+interface ReliabilityAlertItem {
+  id: string;
+  alert_type: 'failed_run_ratio' | 'trigger_dispatch_failure' | 'schedule_trigger_stalled';
+  severity: 'info' | 'warning' | 'critical';
+  status: 'open' | 'resolved';
+  message: string;
+  created_at: string;
+}
+
+const ACTION_OPTIONS_BY_TYPE: Record<WorkflowStep['type'], string[]> = {
+  tool: ['content_repurposer_process', 'content_repurposer_generate', 'draft_followup_email'],
+  llm: ['llm_generate'],
+  api_call: ['custom_webhook_post'],
+  transform: ['detect_stale_deals', 'prepare_followup_payloads', 'noop'],
+  approval: ['approval_checkpoint'],
+};
+
+const PROVIDER_OPTIONS = ['hubspot', 'pipedrive', 'gmail', 'outlook', 'google_calendar', 'custom_api'];
+
 const statusBadge: Record<RunItem['status'], string> = {
   queued: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
   running: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
@@ -71,6 +129,28 @@ const AgentsPage: React.FC = () => {
 
   const [selectedTemplate, setSelectedTemplate] = useState('content-repurposing-agent');
   const [runInput, setRunInput] = useState<string>(JSON.stringify({ prompt: 'Create a growth content strategy for AI SaaS' }, null, 2));
+  const [builderTemplateSlug, setBuilderTemplateSlug] = useState('');
+  const [builderTemplateName, setBuilderTemplateName] = useState('');
+  const [builderTemplateDescription, setBuilderTemplateDescription] = useState('');
+  const [builderDefinitionJson, setBuilderDefinitionJson] = useState<string>(JSON.stringify({
+    steps: [
+      {
+        key: 'draft_plan',
+        type: 'llm',
+        action: 'llm_generate',
+        config: {},
+      },
+    ],
+  }, null, 2));
+  const [builderDraggingIndex, setBuilderDraggingIndex] = useState<number | null>(null);
+  const [builderBaselineDefinitionJson, setBuilderBaselineDefinitionJson] = useState<string>('');
+  const [bumpVersionOnUpdate, setBumpVersionOnUpdate] = useState(true);
+
+  const [triggerName, setTriggerName] = useState('');
+  const [triggerType, setTriggerType] = useState<'webhook' | 'schedule'>('webhook');
+  const [triggerTemplateSlug, setTriggerTemplateSlug] = useState('seo-execution-agent');
+  const [triggerScheduleMinutes, setTriggerScheduleMinutes] = useState<number>(15);
+  const [triggerWebhookSecret, setTriggerWebhookSecret] = useState('');
 
   const { data: templates } = useQuery<Template[]>({
     queryKey: ['agent-templates'],
@@ -94,6 +174,190 @@ const AgentsPage: React.FC = () => {
     queryFn: () => apiClient.get('/agents/dashboard/'),
     refetchInterval: 10000,
   });
+
+  const { data: triggers } = useQuery<TriggerItem[]>({
+    queryKey: ['agent-triggers'],
+    queryFn: () => apiClient.get('/agents/triggers/'),
+    refetchInterval: 10000,
+  });
+
+  const { data: builderTemplateDetail, isFetching: isBuilderTemplateLoading } = useQuery<TemplateDetail>({
+    queryKey: ['agent-template-detail', builderTemplateSlug],
+    queryFn: () => apiClient.get<TemplateDetail>(`/agents/templates/${builderTemplateSlug}/`),
+    enabled: !!builderTemplateSlug,
+  });
+
+  const { data: builderVersions } = useQuery<TemplateVersionItem[]>({
+    queryKey: ['agent-template-versions', builderTemplateSlug],
+    queryFn: () => apiClient.get<TemplateVersionItem[]>(`/agents/templates/${builderTemplateSlug}/versions/`),
+    enabled: !!builderTemplateSlug,
+    refetchInterval: 10000,
+  });
+
+  const { data: reliabilityAlerts } = useQuery<ReliabilityAlertItem[]>({
+    queryKey: ['agent-reliability-alerts'],
+    queryFn: () => apiClient.get<ReliabilityAlertItem[]>('/agents/alerts/?status=open'),
+    refetchInterval: 10000,
+  });
+
+  useEffect(() => {
+    if (!templates?.length || builderTemplateSlug) return;
+    const custom = templates.find((t) => t.template_type === 'custom');
+    setBuilderTemplateSlug((custom || templates[0]).slug);
+  }, [templates, builderTemplateSlug]);
+
+  useEffect(() => {
+    if (!builderTemplateDetail) return;
+    setBuilderTemplateName(builderTemplateDetail.name || '');
+    setBuilderTemplateDescription(builderTemplateDetail.description || '');
+    const definition = JSON.stringify(builderTemplateDetail.definition_json || { steps: [] }, null, 2);
+    setBuilderDefinitionJson(definition);
+    setBuilderBaselineDefinitionJson(definition);
+  }, [builderTemplateDetail]);
+
+  const parsedBaselineDefinition = useMemo(() => {
+    try {
+      const parsed = JSON.parse(builderBaselineDefinitionJson || '{}');
+      if (!parsed || typeof parsed !== 'object') return null;
+      return parsed as { steps?: WorkflowStep[]; [key: string]: unknown };
+    } catch {
+      return null;
+    }
+  }, [builderBaselineDefinitionJson]);
+
+  const parsedBuilderDefinition = useMemo(() => {
+    try {
+      const parsed = JSON.parse(builderDefinitionJson || '{}');
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (!Array.isArray((parsed as any).steps)) {
+        return { ...(parsed as Record<string, unknown>), steps: [] };
+      }
+      return parsed as { steps: WorkflowStep[]; [key: string]: unknown };
+    } catch {
+      return null;
+    }
+  }, [builderDefinitionJson]);
+
+  const visualSteps = useMemo<WorkflowStep[]>(() => {
+    if (!parsedBuilderDefinition?.steps) return [];
+    return parsedBuilderDefinition.steps;
+  }, [parsedBuilderDefinition]);
+
+  const syncStepsIntoDefinition = (nextSteps: WorkflowStep[]) => {
+    const base = parsedBuilderDefinition || { steps: [] as WorkflowStep[] };
+    const next = {
+      ...base,
+      steps: nextSteps,
+    };
+    setBuilderDefinitionJson(JSON.stringify(next, null, 2));
+  };
+
+  const updateStepField = (index: number, field: keyof WorkflowStep, value: unknown) => {
+    const next = [...visualSteps];
+    if (!next[index]) return;
+    next[index] = {
+      ...next[index],
+      [field]: value,
+    };
+    syncStepsIntoDefinition(next);
+  };
+
+  const updateStepConfigFromText = (index: number, text: string) => {
+    try {
+      const parsed = text.trim() ? JSON.parse(text) : {};
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Config must be a JSON object');
+      }
+      updateStepField(index, 'config', parsed);
+    } catch {
+      // Keep editor stable; JSON validation feedback shown in builderErrors.
+    }
+  };
+
+  const addStep = () => {
+    const suffix = visualSteps.length + 1;
+    const next = [
+      ...visualSteps,
+      {
+        key: `step_${suffix}`,
+        type: 'transform' as const,
+        action: 'noop',
+        config: {},
+      },
+    ];
+    syncStepsIntoDefinition(next);
+  };
+
+  const removeStep = (index: number) => {
+    const next = visualSteps.filter((_, i) => i !== index);
+    syncStepsIntoDefinition(next);
+  };
+
+  const reorderSteps = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= visualSteps.length || to >= visualSteps.length) return;
+    const next = [...visualSteps];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    syncStepsIntoDefinition(next);
+  };
+
+  const builderErrors = useMemo(() => {
+    const errors: string[] = [];
+    if (!parsedBuilderDefinition) {
+      errors.push('Definition JSON is invalid.');
+      return errors;
+    }
+
+    const steps = Array.isArray(parsedBuilderDefinition.steps) ? parsedBuilderDefinition.steps : [];
+    const keys = new Set<string>();
+
+    steps.forEach((step, index) => {
+      const label = `Step ${index + 1}`;
+      if (!step.key?.trim()) errors.push(`${label}: key is required.`);
+      if (step.key && keys.has(step.key)) errors.push(`${label}: duplicate key '${step.key}'.`);
+      if (step.key) keys.add(step.key);
+
+      if (!step.action?.trim()) errors.push(`${label}: action is required.`);
+      if (step.type === 'api_call' && !step.provider) errors.push(`${label}: provider is required for api_call.`);
+      if (step.type === 'approval' && step.action !== 'approval_checkpoint') {
+        errors.push(`${label}: approval step action must be approval_checkpoint.`);
+      }
+      if (step.type === 'approval' && !step.requires_approval) {
+        errors.push(`${label}: approval step requires_approval must be true.`);
+      }
+
+      if (step.config !== undefined && (typeof step.config !== 'object' || Array.isArray(step.config))) {
+        errors.push(`${label}: config must be an object.`);
+      }
+    });
+
+    return errors;
+  }, [parsedBuilderDefinition]);
+
+  const builderDiffSummary = useMemo(() => {
+    const beforeSteps = Array.isArray(parsedBaselineDefinition?.steps) ? parsedBaselineDefinition!.steps : [];
+    const afterSteps = Array.isArray(parsedBuilderDefinition?.steps) ? parsedBuilderDefinition!.steps : [];
+
+    const beforeMap = new Map(beforeSteps.map((s) => [s.key, JSON.stringify(s)]));
+    const afterMap = new Map(afterSteps.map((s) => [s.key, JSON.stringify(s)]));
+
+    const added = afterSteps.filter((s) => !beforeMap.has(s.key)).map((s) => s.key);
+    const removed = beforeSteps.filter((s) => !afterMap.has(s.key)).map((s) => s.key);
+    const changed = afterSteps
+      .filter((s) => beforeMap.has(s.key) && beforeMap.get(s.key) !== afterMap.get(s.key))
+      .map((s) => s.key);
+
+    const orderChanged =
+      beforeSteps.length === afterSteps.length
+      && beforeSteps.map((s) => s.key).join('|') !== afterSteps.map((s) => s.key).join('|');
+
+    return {
+      added,
+      removed,
+      changed,
+      orderChanged,
+    };
+  }, [parsedBaselineDefinition, parsedBuilderDefinition]);
 
   const startRun = useMutation({
     mutationFn: async () => {
@@ -136,6 +400,126 @@ const AgentsPage: React.FC = () => {
       qc.invalidateQueries({ queryKey: ['agent-dashboard'] });
     },
     onError: () => toast.error('Failed to reject'),
+  });
+
+  const createTemplateMutation = useMutation({
+    mutationFn: async () => {
+      if (!parsedBuilderDefinition) {
+        throw new Error('Template definition JSON is invalid');
+      }
+      return apiClient.post<Template>('/agents/templates/', {
+        name: builderTemplateName,
+        description: builderTemplateDescription,
+        template_type: 'custom',
+        is_public: false,
+        definition_json: parsedBuilderDefinition,
+        default_config_json: {},
+      });
+    },
+    onSuccess: (data: Template) => {
+      toast.success('Template saved');
+      setSelectedTemplate(data.slug);
+      setTriggerTemplateSlug(data.slug);
+      setBuilderTemplateSlug(data.slug);
+      qc.invalidateQueries({ queryKey: ['agent-templates'] });
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to create template'),
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async () => {
+      if (!builderTemplateSlug) {
+        throw new Error('Select a template first');
+      }
+      if (!parsedBuilderDefinition) {
+        throw new Error('Template definition JSON is invalid');
+      }
+
+      return apiClient.patch<TemplateDetail>(`/agents/templates/${builderTemplateSlug}/`, {
+        name: builderTemplateName,
+        description: builderTemplateDescription,
+        definition_json: parsedBuilderDefinition,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Template updated');
+      qc.invalidateQueries({ queryKey: ['agent-templates'] });
+      qc.invalidateQueries({ queryKey: ['agent-template-detail', builderTemplateSlug] });
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to update template (must be your custom template)'),
+  });
+
+  const updateTemplateWithVersionMutation = useMutation({
+    mutationFn: async () => {
+      if (!builderTemplateSlug) {
+        throw new Error('Select a template first');
+      }
+      if (!parsedBuilderDefinition) {
+        throw new Error('Template definition JSON is invalid');
+      }
+
+      const url = `/agents/templates/${builderTemplateSlug}/?bump_version=${bumpVersionOnUpdate ? 'true' : 'false'}`;
+      return apiClient.patch<TemplateDetail>(url, {
+        name: builderTemplateName,
+        description: builderTemplateDescription,
+        definition_json: parsedBuilderDefinition,
+      });
+    },
+    onSuccess: () => {
+      toast.success('Template updated');
+      qc.invalidateQueries({ queryKey: ['agent-templates'] });
+      qc.invalidateQueries({ queryKey: ['agent-template-detail', builderTemplateSlug] });
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to update template (must be your custom template)'),
+  });
+
+  const createTriggerMutation = useMutation({
+    mutationFn: () => apiClient.post('/agents/triggers/', {
+      name: triggerName,
+      template_slug: triggerTemplateSlug,
+      trigger_type: triggerType,
+      schedule_every_minutes: triggerType === 'schedule' ? triggerScheduleMinutes : undefined,
+      webhook_secret: triggerType === 'webhook' ? triggerWebhookSecret : undefined,
+      input_defaults_json: {},
+    }),
+    onSuccess: () => {
+      toast.success('Trigger created');
+      setTriggerName('');
+      setTriggerWebhookSecret('');
+      qc.invalidateQueries({ queryKey: ['agent-triggers'] });
+    },
+    onError: (e: any) => toast.error(e?.message || 'Failed to create trigger'),
+  });
+
+  const rotateSecretMutation = useMutation({
+    mutationFn: (id: string) => apiClient.post(`/agents/triggers/${id}/rotate-secret/`),
+    onSuccess: () => {
+      toast.success('Webhook secret rotated');
+      qc.invalidateQueries({ queryKey: ['agent-triggers'] });
+    },
+    onError: () => toast.error('Failed to rotate secret'),
+  });
+
+  const rollbackTemplateMutation = useMutation({
+    mutationFn: (versionNumber: number) => apiClient.post<TemplateDetail>(
+      `/agents/templates/${builderTemplateSlug}/rollback/${versionNumber}/`
+    ),
+    onSuccess: () => {
+      toast.success('Template rolled back to selected version');
+      qc.invalidateQueries({ queryKey: ['agent-templates'] });
+      qc.invalidateQueries({ queryKey: ['agent-template-detail', builderTemplateSlug] });
+      qc.invalidateQueries({ queryKey: ['agent-template-versions', builderTemplateSlug] });
+    },
+    onError: () => toast.error('Failed to rollback template'),
+  });
+
+  const resolveAlertMutation = useMutation({
+    mutationFn: (alertId: string) => apiClient.post(`/agents/alerts/${alertId}/resolve/`),
+    onSuccess: () => {
+      toast.success('Alert resolved');
+      qc.invalidateQueries({ queryKey: ['agent-reliability-alerts'] });
+    },
+    onError: () => toast.error('Failed to resolve alert'),
   });
 
   const pendingApprovals = useMemo(() => (approvals || []).filter((a) => a.status === 'pending'), [approvals]);
@@ -252,6 +636,326 @@ const AgentsPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Visual Workflow Builder</h2>
+            <p className="mt-1 text-sm text-gray-500">Drag/drop step ordering with JSON editor and save/update UX.</p>
+
+            <div className="mt-4 grid grid-cols-1 gap-3">
+              <select
+                className="input"
+                value={builderTemplateSlug}
+                onChange={(e) => setBuilderTemplateSlug(e.target.value)}
+              >
+                <option value="">Select template...</option>
+                {(templates || []).map((t) => (
+                  <option key={t.id} value={t.slug}>{t.name} ({t.template_type})</option>
+                ))}
+              </select>
+
+              <input
+                className="input"
+                placeholder="Template name"
+                value={builderTemplateName}
+                onChange={(e) => setBuilderTemplateName(e.target.value)}
+              />
+
+              <textarea
+                className="input min-h-[72px]"
+                placeholder="Description"
+                value={builderTemplateDescription}
+                onChange={(e) => setBuilderTemplateDescription(e.target.value)}
+              />
+
+              <div className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-100">Step Flow (drag to reorder)</p>
+                  <button
+                    onClick={addStep}
+                    className="text-xs rounded-md border border-gray-300 dark:border-gray-700 px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  >
+                    Add Step
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-[250px] overflow-auto">
+                  {visualSteps.length === 0 ? (
+                    <p className="text-xs text-gray-500">No steps in definition.</p>
+                  ) : visualSteps.map((step, idx) => (
+                    <div
+                      key={`${step.key}-${idx}`}
+                      draggable
+                      onDragStart={() => setBuilderDraggingIndex(idx)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (builderDraggingIndex !== null) reorderSteps(builderDraggingIndex, idx);
+                        setBuilderDraggingIndex(null);
+                      }}
+                      className="rounded-md border border-gray-200 dark:border-gray-700 p-2 bg-gray-50 dark:bg-gray-800/40"
+                    >
+                      <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
+                        <input
+                          className="input md:col-span-2 text-xs"
+                          value={step.key}
+                          onChange={(e) => updateStepField(idx, 'key', e.target.value)}
+                          placeholder="step key"
+                        />
+                        <select
+                          className="input text-xs"
+                          value={step.type}
+                          onChange={(e) => {
+                            const nextType = e.target.value as WorkflowStep['type'];
+                            updateStepField(idx, 'type', nextType);
+                            if (nextType === 'approval') {
+                              updateStepField(idx, 'action', 'approval_checkpoint');
+                              updateStepField(idx, 'requires_approval', true);
+                            } else if (!ACTION_OPTIONS_BY_TYPE[nextType].includes(step.action)) {
+                              updateStepField(idx, 'action', ACTION_OPTIONS_BY_TYPE[nextType][0]);
+                            }
+                          }}
+                        >
+                          <option value="tool">tool</option>
+                          <option value="llm">llm</option>
+                          <option value="api_call">api_call</option>
+                          <option value="transform">transform</option>
+                          <option value="approval">approval</option>
+                        </select>
+                        <select
+                          className="input text-xs"
+                          value={step.action || ''}
+                          onChange={(e) => updateStepField(idx, 'action', e.target.value)}
+                        >
+                          {ACTION_OPTIONS_BY_TYPE[step.type].map((action) => (
+                            <option key={action} value={action}>{action}</option>
+                          ))}
+                        </select>
+
+                        <select
+                          className="input text-xs"
+                          value={step.input_from || ''}
+                          onChange={(e) => updateStepField(idx, 'input_from', e.target.value || null)}
+                        >
+                          <option value="">input: root/default</option>
+                          <option value="previous_output">previous_output</option>
+                          {visualSteps
+                            .slice(0, idx)
+                            .map((prior) => (
+                              <option key={prior.key} value={`step:${prior.key}`}>{`step:${prior.key}`}</option>
+                            ))}
+                        </select>
+
+                        <label className="inline-flex items-center text-xs text-gray-700 dark:text-gray-300 px-2">
+                          <input
+                            type="checkbox"
+                            className="mr-2"
+                            checked={Boolean(step.requires_approval)}
+                            onChange={(e) => updateStepField(idx, 'requires_approval', e.target.checked)}
+                          />
+                          requires_approval
+                        </label>
+
+                        {step.type === 'api_call' && (
+                          <select
+                            className="input text-xs md:col-span-2"
+                            value={step.provider || ''}
+                            onChange={(e) => updateStepField(idx, 'provider', e.target.value)}
+                          >
+                            <option value="">provider...</option>
+                            {PROVIDER_OPTIONS.map((provider) => (
+                              <option key={provider} value={provider}>{provider}</option>
+                            ))}
+                          </select>
+                        )}
+
+                        <textarea
+                          className="input md:col-span-6 min-h-[64px] font-mono text-xs"
+                          value={JSON.stringify(step.config || {}, null, 2)}
+                          onChange={(e) => updateStepConfigFromText(idx, e.target.value)}
+                          placeholder="config JSON"
+                        />
+                        <button
+                          onClick={() => removeStep(idx)}
+                          className="text-xs rounded-md border border-red-300 text-red-600 px-2 py-1 hover:bg-red-50 md:col-span-1"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {builderErrors.length > 0 && (
+                <div className="rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                  <p className="font-semibold mb-1">Validation issues</p>
+                  <ul className="list-disc pl-4 space-y-1">
+                    {builderErrors.slice(0, 8).map((error, idx) => (
+                      <li key={idx}>{error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="rounded-md border border-gray-200 dark:border-gray-700 p-3 text-xs">
+                <p className="font-semibold text-gray-800 dark:text-gray-100 mb-1">Template Diff Summary</p>
+                <p className="text-gray-600 dark:text-gray-300">Added: {builderDiffSummary.added.length} • Removed: {builderDiffSummary.removed.length} • Changed: {builderDiffSummary.changed.length} • Reordered: {builderDiffSummary.orderChanged ? 'yes' : 'no'}</p>
+              </div>
+
+              <textarea
+                className="input min-h-[220px] font-mono text-xs"
+                value={builderDefinitionJson}
+                onChange={(e) => setBuilderDefinitionJson(e.target.value)}
+              />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                <button
+                  onClick={() => createTemplateMutation.mutate()}
+                  disabled={!builderTemplateName.trim() || createTemplateMutation.isPending || !parsedBuilderDefinition || builderErrors.length > 0}
+                  className="w-full inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2.5 text-white font-semibold hover:bg-primary-500 disabled:opacity-60"
+                >
+                  {createTemplateMutation.isPending ? 'Saving...' : 'Save as New Template'}
+                </button>
+
+                <button
+                  onClick={() => updateTemplateWithVersionMutation.mutate()}
+                  disabled={!builderTemplateSlug || updateTemplateWithVersionMutation.isPending || !parsedBuilderDefinition || builderErrors.length > 0}
+                  className="w-full inline-flex items-center justify-center rounded-lg border border-primary-600 px-4 py-2.5 text-primary-700 dark:text-primary-300 font-semibold hover:bg-primary-50 dark:hover:bg-primary-900/20 disabled:opacity-60"
+                >
+                  {updateTemplateWithVersionMutation.isPending ? 'Updating...' : 'Update Selected Template'}
+                </button>
+              </div>
+
+              <label className="inline-flex items-center text-xs text-gray-600 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  className="mr-2"
+                  checked={bumpVersionOnUpdate}
+                  onChange={(e) => setBumpVersionOnUpdate(e.target.checked)}
+                />
+                Bump template version on update (recommended)
+              </label>
+
+              <p className="text-xs text-gray-500">
+                {isBuilderTemplateLoading
+                  ? 'Loading selected template…'
+                  : `Tip: Update works only for templates you created. Current version: ${builderTemplateDetail?.version ?? 'n/a'}`}
+              </p>
+
+              <div className="rounded-md border border-gray-200 dark:border-gray-700 p-3">
+                <p className="text-sm font-semibold text-gray-900 dark:text-white mb-2">Version History</p>
+                <div className="space-y-2 max-h-[180px] overflow-auto">
+                  {(builderVersions || []).length === 0 ? (
+                    <p className="text-xs text-gray-500">No version snapshots yet.</p>
+                  ) : (builderVersions || []).map((version) => (
+                    <div key={version.id} className="flex items-center justify-between rounded border border-gray-200 dark:border-gray-700 p-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-gray-800 dark:text-gray-100">v{version.version_number}</p>
+                        <p className="text-gray-500">{new Date(version.created_at).toLocaleString()} {version.change_note ? `• ${version.change_note}` : ''}</p>
+                      </div>
+                      <button
+                        onClick={() => rollbackTemplateMutation.mutate(version.version_number)}
+                        disabled={rollbackTemplateMutation.isPending || !builderTemplateSlug}
+                        className="rounded border border-amber-400 text-amber-700 px-2 py-1 hover:bg-amber-50 disabled:opacity-60"
+                      >
+                        Rollback
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Automation Triggers</h2>
+            <p className="mt-1 text-sm text-gray-500">Create webhook and schedule triggers for hands-free runs.</p>
+
+            <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+              <input
+                className="input"
+                placeholder="Trigger name"
+                value={triggerName}
+                onChange={(e) => setTriggerName(e.target.value)}
+              />
+
+              <select
+                className="input"
+                value={triggerType}
+                onChange={(e) => setTriggerType(e.target.value as 'webhook' | 'schedule')}
+              >
+                <option value="webhook">Webhook</option>
+                <option value="schedule">Schedule</option>
+              </select>
+
+              <select
+                className="input md:col-span-2"
+                value={triggerTemplateSlug}
+                onChange={(e) => setTriggerTemplateSlug(e.target.value)}
+              >
+                {(templates || []).map((t) => (
+                  <option key={t.id} value={t.slug}>{t.name}</option>
+                ))}
+              </select>
+
+              {triggerType === 'schedule' ? (
+                <input
+                  className="input md:col-span-2"
+                  type="number"
+                  min={1}
+                  value={triggerScheduleMinutes}
+                  onChange={(e) => setTriggerScheduleMinutes(Number(e.target.value) || 1)}
+                  placeholder="Run every N minutes"
+                />
+              ) : (
+                <input
+                  className="input md:col-span-2"
+                  placeholder="Webhook secret (optional)"
+                  value={triggerWebhookSecret}
+                  onChange={(e) => setTriggerWebhookSecret(e.target.value)}
+                />
+              )}
+            </div>
+
+            <button
+              onClick={() => createTriggerMutation.mutate()}
+              disabled={!triggerName.trim() || createTriggerMutation.isPending}
+              className="mt-3 w-full inline-flex items-center justify-center rounded-lg bg-primary-600 px-4 py-2.5 text-white font-semibold hover:bg-primary-500 disabled:opacity-60"
+            >
+              {createTriggerMutation.isPending ? 'Creating...' : 'Create Trigger'}
+            </button>
+
+            <div className="mt-4 space-y-2 max-h-[280px] overflow-auto">
+              {(triggers || []).length === 0 ? (
+                <p className="text-sm text-gray-500">No triggers yet.</p>
+              ) : (triggers || []).map((trigger) => (
+                <div key={trigger.id} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium text-gray-900 dark:text-white">{trigger.name}</p>
+                      <p className="text-xs text-gray-500">
+                        {trigger.trigger_type} • {trigger.template_slug}
+                        {trigger.trigger_type === 'schedule' && trigger.schedule_every_minutes ? ` • every ${trigger.schedule_every_minutes}m` : ''}
+                      </p>
+                      {trigger.trigger_type === 'webhook' && (
+                        <p className="mt-1 text-xs text-gray-500 break-all">/api/agents/hooks/{trigger.webhook_key}/</p>
+                      )}
+                    </div>
+
+                    {trigger.trigger_type === 'webhook' && (
+                      <button
+                        onClick={() => rotateSecretMutation.mutate(trigger.id)}
+                        className="text-xs rounded-md border border-gray-300 dark:border-gray-700 px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800"
+                      >
+                        Rotate Secret
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Pending Approvals</h2>
           <div className="mt-4 space-y-3">
@@ -285,6 +989,28 @@ const AgentsPage: React.FC = () => {
         <div className="mt-8 text-sm text-gray-500 flex items-center gap-2">
           <PauseCircleIcon className="h-4 w-4" />
           Runs in waiting approval state resume automatically after approval.
+        </div>
+
+        <div className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Reliability Alerts</h2>
+          <div className="mt-4 space-y-2">
+            {(reliabilityAlerts || []).length === 0 ? (
+              <p className="text-sm text-gray-500">No open reliability alerts.</p>
+            ) : (reliabilityAlerts || []).map((alert) => (
+              <div key={alert.id} className="rounded border border-gray-200 dark:border-gray-700 p-3 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{alert.alert_type} ({alert.severity})</p>
+                  <p className="text-xs text-gray-500">{alert.message}</p>
+                </div>
+                <button
+                  onClick={() => resolveAlertMutation.mutate(alert.id)}
+                  className="text-xs rounded-md border border-gray-300 dark:border-gray-700 px-2 py-1 hover:bg-gray-50 dark:hover:bg-gray-800"
+                >
+                  Resolve
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>
