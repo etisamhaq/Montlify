@@ -1,5 +1,8 @@
 from rest_framework import serializers
 from .models import (
+    AgentWorkspace,
+    AgentWorkspaceMembership,
+    AgentPolicyRule,
     AgentWorkflowTemplate,
     AgentWorkflowTemplateVersion,
     AgentWorkflowTrigger,
@@ -11,7 +14,40 @@ from .models import (
     AgentConnectorAccount,
     AgentExternalAction,
     AgentReliabilityAlert,
+    AgentOrchestrationJob,
+    AgentOrchestrationJobStep,
+    AgentMarketplaceListing,
+    AgentMarketplacePurchase,
 )
+
+
+class AgentWorkspaceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentWorkspace
+        fields = [
+            'id', 'name', 'slug', 'created_by', 'is_active', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['created_by', 'created_at', 'updated_at']
+
+
+class AgentWorkspaceMembershipSerializer(serializers.ModelSerializer):
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+
+    class Meta:
+        model = AgentWorkspaceMembership
+        fields = [
+            'id', 'workspace', 'user', 'user_email', 'role', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['created_at', 'updated_at']
+
+
+class AgentPolicyRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentPolicyRule
+        fields = [
+            'id', 'workspace', 'key', 'value_json', 'is_active', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['created_at', 'updated_at']
 
 
 class AgentWorkflowTemplateSerializer(serializers.ModelSerializer):
@@ -19,7 +55,7 @@ class AgentWorkflowTemplateSerializer(serializers.ModelSerializer):
         model = AgentWorkflowTemplate
         fields = [
             'id', 'name', 'slug', 'description', 'template_type', 'version',
-            'definition_json', 'default_config_json', 'is_public', 'is_active',
+            'definition_json', 'default_config_json', 'is_public', 'is_active', 'workspace',
             'created_at', 'updated_at',
         ]
 
@@ -31,7 +67,7 @@ class AgentWorkflowTemplateCreateSerializer(serializers.ModelSerializer):
         model = AgentWorkflowTemplate
         fields = [
             'name', 'slug', 'description', 'template_type',
-            'definition_json', 'default_config_json', 'is_public', 'is_active',
+            'definition_json', 'default_config_json', 'is_public', 'is_active', 'workspace',
         ]
         extra_kwargs = {
             'slug': {'required': False, 'allow_blank': True},
@@ -329,3 +365,51 @@ class AgentReliabilityAlertSerializer(serializers.ModelSerializer):
             'message', 'user', 'user_email', 'trigger', 'run',
             'context_json', 'delivered_channels', 'resolved_at', 'created_at', 'updated_at',
         ]
+
+
+class AgentOrchestrationJobStepSerializer(serializers.ModelSerializer):
+    template_slug = serializers.CharField(source='template.slug', read_only=True)
+    run_id = serializers.UUIDField(source='run.id', read_only=True)
+
+    class Meta:
+        model = AgentOrchestrationJobStep
+        fields = [
+            'id', 'job', 'sequence', 'name', 'template', 'template_slug',
+            'status', 'input_payload_json', 'run', 'run_id', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['status', 'run', 'created_at', 'updated_at']
+
+
+class AgentOrchestrationJobSerializer(serializers.ModelSerializer):
+    steps = AgentOrchestrationJobStepSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = AgentOrchestrationJob
+        fields = [
+            'id', 'name', 'status', 'definition_json', 'workspace',
+            'created_by', 'started_at', 'finished_at', 'created_at', 'updated_at', 'steps',
+        ]
+        read_only_fields = ['created_by', 'status', 'started_at', 'finished_at', 'created_at', 'updated_at']
+
+
+class AgentMarketplaceListingSerializer(serializers.ModelSerializer):
+    template_slug = serializers.CharField(source='template.slug', read_only=True)
+
+    class Meta:
+        model = AgentMarketplaceListing
+        fields = [
+            'id', 'template', 'template_slug', 'published_by', 'title', 'summary',
+            'price_usd', 'billing_cycle', 'status', 'installs_count',
+            'rating_avg', 'rating_count', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['published_by', 'installs_count', 'rating_avg', 'rating_count', 'created_at', 'updated_at']
+
+
+class AgentMarketplacePurchaseSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AgentMarketplacePurchase
+        fields = [
+            'id', 'listing', 'buyer', 'purchased_template', 'amount_usd',
+            'status', 'created_at', 'updated_at',
+        ]
+        read_only_fields = ['buyer', 'purchased_template', 'amount_usd', 'status', 'created_at', 'updated_at']

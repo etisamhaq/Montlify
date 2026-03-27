@@ -4,6 +4,10 @@ from . import views
 app_name = 'agents'
 
 urlpatterns = [
+    path('workspaces/', views.AgentWorkspaceListCreateView.as_view(), name='workspace-list-create'),
+    path('workspaces/<slug:workspace_slug>/members/', views.AgentWorkspaceMembershipListCreateView.as_view(), name='workspace-members'),
+    path('workspaces/<slug:workspace_slug>/policies/', views.AgentWorkspacePolicyListCreateView.as_view(), name='workspace-policies'),
+
     path('templates/', views.AgentTemplateListView.as_view(), name='template-list'),
     path('templates/<slug:slug>/', views.AgentTemplateDetailView.as_view(), name='template-detail'),
     path('templates/<slug:slug>/versions/', views.AgentTemplateVersionListView.as_view(), name='template-versions'),
@@ -31,6 +35,13 @@ urlpatterns = [
 
     path('alerts/', views.AgentReliabilityAlertListView.as_view(), name='alert-list'),
     path('alerts/<uuid:id>/resolve/', views.AgentReliabilityAlertResolveView.as_view(), name='alert-resolve'),
+
+    path('orchestrations/', views.AgentOrchestrationJobListCreateView.as_view(), name='orchestration-list-create'),
+    path('orchestrations/<uuid:id>/', views.AgentOrchestrationJobDetailView.as_view(), name='orchestration-detail'),
+    path('orchestrations/<uuid:id>/execute/', views.AgentOrchestrationJobExecuteView.as_view(), name='orchestration-execute'),
+
+    path('marketplace/listings/', views.AgentMarketplaceListingListCreateView.as_view(), name='marketplace-listings'),
+    path('marketplace/listings/<uuid:id>/purchase/', views.AgentMarketplacePurchaseCreateView.as_view(), name='marketplace-purchase'),
 
     path('dashboard/', views.AgentDashboardView.as_view(), name='dashboard'),
     path('dashboard/slo/', views.AgentSLODashboardView.as_view(), name='dashboard-slo'),

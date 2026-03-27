@@ -1,5 +1,8 @@
 from django.contrib import admin
 from .models import (
+    AgentWorkspace,
+    AgentWorkspaceMembership,
+    AgentPolicyRule,
     AgentWorkflowTemplate,
     AgentWorkflowTemplateVersion,
     AgentWorkflowTrigger,
@@ -11,7 +14,32 @@ from .models import (
     AgentConnectorAccount,
     AgentExternalAction,
     AgentReliabilityAlert,
+    AgentOrchestrationJob,
+    AgentOrchestrationJobStep,
+    AgentMarketplaceListing,
+    AgentMarketplacePurchase,
 )
+
+
+@admin.register(AgentWorkspace)
+class AgentWorkspaceAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'created_by', 'is_active', 'updated_at')
+    list_filter = ('is_active',)
+    search_fields = ('name', 'slug', 'created_by__email')
+
+
+@admin.register(AgentWorkspaceMembership)
+class AgentWorkspaceMembershipAdmin(admin.ModelAdmin):
+    list_display = ('workspace', 'user', 'role', 'updated_at')
+    list_filter = ('role',)
+    search_fields = ('workspace__slug', 'user__email')
+
+
+@admin.register(AgentPolicyRule)
+class AgentPolicyRuleAdmin(admin.ModelAdmin):
+    list_display = ('workspace', 'key', 'is_active', 'updated_at')
+    list_filter = ('is_active',)
+    search_fields = ('workspace__slug', 'key')
 
 
 @admin.register(AgentWorkflowTemplate)
@@ -95,3 +123,31 @@ class AgentReliabilityAlertAdmin(admin.ModelAdmin):
     list_display = ('alert_type', 'severity', 'status', 'user', 'trigger', 'created_at')
     list_filter = ('alert_type', 'severity', 'status')
     search_fields = ('dedupe_key', 'message', 'user__email')
+
+
+@admin.register(AgentOrchestrationJob)
+class AgentOrchestrationJobAdmin(admin.ModelAdmin):
+    list_display = ('name', 'status', 'workspace', 'created_by', 'created_at')
+    list_filter = ('status',)
+    search_fields = ('name', 'created_by__email')
+
+
+@admin.register(AgentOrchestrationJobStep)
+class AgentOrchestrationJobStepAdmin(admin.ModelAdmin):
+    list_display = ('job', 'sequence', 'template', 'status', 'run', 'updated_at')
+    list_filter = ('status',)
+    search_fields = ('job__name', 'template__slug')
+
+
+@admin.register(AgentMarketplaceListing)
+class AgentMarketplaceListingAdmin(admin.ModelAdmin):
+    list_display = ('title', 'template', 'status', 'price_usd', 'billing_cycle', 'installs_count')
+    list_filter = ('status', 'billing_cycle')
+    search_fields = ('title', 'template__slug', 'published_by__email')
+
+
+@admin.register(AgentMarketplacePurchase)
+class AgentMarketplacePurchaseAdmin(admin.ModelAdmin):
+    list_display = ('listing', 'buyer', 'amount_usd', 'status', 'created_at')
+    list_filter = ('status',)
+    search_fields = ('buyer__email', 'listing__template__slug')

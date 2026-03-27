@@ -3,6 +3,95 @@ from django.conf import settings
 from django.db import models
 
 
+class AgentWorkspace(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=200, unique=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='created_agent_workspaces',
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_workspaces'
+        ordering = ['name']
+        indexes = [
+            models.Index(fields=['slug'], name='ag_ws_slug_idx'),
+            models.Index(fields=['created_by', '-created_at'], name='ag_ws_user_created_idx'),
+        ]
+
+    def __str__(self):
+        return self.slug
+
+
+class AgentWorkspaceMembership(models.Model):
+    ROLE_CHOICES = (
+        ('owner', 'Owner'),
+        ('admin', 'Admin'),
+        ('editor', 'Editor'),
+        ('viewer', 'Viewer'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.CASCADE,
+        related_name='memberships',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_workspace_memberships',
+    )
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='viewer')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_workspace_memberships'
+        unique_together = [('workspace', 'user')]
+        indexes = [
+            models.Index(fields=['workspace', 'role'], name='ag_ws_mem_ws_role_idx'),
+            models.Index(fields=['user', '-created_at'], name='ag_ws_mem_user_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.workspace.slug}:{self.user_id}:{self.role}"
+
+
+class AgentPolicyRule(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.CASCADE,
+        related_name='policy_rules',
+    )
+    key = models.CharField(max_length=100)
+    value_json = models.JSONField(default=dict)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_policy_rules',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_policy_rules'
+        unique_together = [('workspace', 'key')]
+        indexes = [
+            models.Index(fields=['workspace', 'is_active'], name='ag_pol_ws_active_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.workspace.slug}:{self.key}"
+
+
 class AgentWorkflowTemplate(models.Model):
     TEMPLATE_TYPES = (
         ('content_repurpose', 'Content Repurpose'),
@@ -30,6 +119,13 @@ class AgentWorkflowTemplate(models.Model):
         null=True,
         blank=True,
         related_name='created_agent_templates',
+    )
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='templates',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -516,3 +612,181 @@ class AgentReliabilityAlert(models.Model):
 
     def __str__(self):
         return f"{self.alert_type}:{self.status}"
+
+
+class AgentOrchestrationJob(models.Model):
+    STATUS_CHOICES = (
+        ('draft', 'Draft'),
+        ('queued', 'Queued'),
+        ('running', 'Running'),
+        ('succeeded', 'Succeeded'),
+        ('failed', 'Failed'),
+        ('cancelled', 'Cancelled'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=200)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    definition_json = models.JSONField(default=dict)
+    workspace = models.ForeignKey(
+        AgentWorkspace,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orchestration_jobs',
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_orchestration_jobs',
+    )
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_orchestration_jobs'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['created_by', '-created_at'], name='ag_orch_user_created_idx'),
+            models.Index(fields=['status', '-created_at'], name='ag_orch_status_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.name}:{self.status}"
+
+
+class AgentOrchestrationJobStep(models.Model):
+    STATUS_CHOICES = (
+        ('pending', 'Pending'),
+        ('queued', 'Queued'),
+        ('running', 'Running'),
+        ('succeeded', 'Succeeded'),
+        ('failed', 'Failed'),
+        ('skipped', 'Skipped'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    job = models.ForeignKey(
+        AgentOrchestrationJob,
+        on_delete=models.CASCADE,
+        related_name='steps',
+    )
+    sequence = models.PositiveIntegerField(default=1)
+    name = models.CharField(max_length=200)
+    template = models.ForeignKey(
+        AgentWorkflowTemplate,
+        on_delete=models.PROTECT,
+        related_name='orchestration_steps',
+    )
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    input_payload_json = models.JSONField(default=dict)
+    run = models.ForeignKey(
+        AgentWorkflowRun,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orchestration_steps',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_orchestration_job_steps'
+        ordering = ['sequence', 'created_at']
+        unique_together = [('job', 'sequence')]
+        indexes = [
+            models.Index(fields=['job', 'status'], name='ag_orch_step_job_status_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.job_id}:{self.sequence}:{self.status}"
+
+
+class AgentMarketplaceListing(models.Model):
+    STATUS_CHOICES = (
+        ('draft', 'Draft'),
+        ('published', 'Published'),
+        ('archived', 'Archived'),
+    )
+    BILLING_CHOICES = (
+        ('one_time', 'One-time'),
+        ('monthly', 'Monthly'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    template = models.OneToOneField(
+        AgentWorkflowTemplate,
+        on_delete=models.CASCADE,
+        related_name='marketplace_listing',
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_marketplace_listings',
+    )
+    title = models.CharField(max_length=200)
+    summary = models.TextField(blank=True)
+    price_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    billing_cycle = models.CharField(max_length=20, choices=BILLING_CHOICES, default='one_time')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
+    installs_count = models.PositiveIntegerField(default=0)
+    rating_avg = models.FloatField(default=0)
+    rating_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_marketplace_listings'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['status', '-created_at'], name='ag_mkt_status_created_idx'),
+            models.Index(fields=['published_by', '-created_at'], name='ag_mkt_user_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.template.slug}:{self.status}"
+
+
+class AgentMarketplacePurchase(models.Model):
+    STATUS_CHOICES = (
+        ('active', 'Active'),
+        ('cancelled', 'Cancelled'),
+        ('refunded', 'Refunded'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    listing = models.ForeignKey(
+        AgentMarketplaceListing,
+        on_delete=models.PROTECT,
+        related_name='purchases',
+    )
+    buyer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_marketplace_purchases',
+    )
+    purchased_template = models.ForeignKey(
+        AgentWorkflowTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='marketplace_purchases',
+    )
+    amount_usd = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_marketplace_purchases'
+        ordering = ['-created_at']
+        unique_together = [('listing', 'buyer')]
+        indexes = [
+            models.Index(fields=['buyer', '-created_at'], name='ag_mkt_buy_user_created_idx'),
+            models.Index(fields=['listing', '-created_at'], name='ag_mkt_buy_listing_created_idx'),
+        ]
+
+    def __str__(self):
+        return f"{self.buyer_id}:{self.listing_id}:{self.status}"

@@ -11,6 +11,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from agents.models import (
+    AgentWorkspace,
+    AgentWorkspaceMembership,
+    AgentPolicyRule,
     AgentWorkflowTemplate,
     AgentWorkflowTemplateVersion,
     AgentWorkflowTrigger,
@@ -20,8 +23,15 @@ from agents.models import (
     AgentConnectorAccount,
     AgentRunMetric,
     AgentReliabilityAlert,
+    AgentOrchestrationJob,
+    AgentOrchestrationJobStep,
+    AgentMarketplaceListing,
+    AgentMarketplacePurchase,
 )
 from agents.serializers import (
+    AgentWorkspaceSerializer,
+    AgentWorkspaceMembershipSerializer,
+    AgentPolicyRuleSerializer,
     AgentWorkflowTemplateSerializer,
     AgentWorkflowTemplateListSerializer,
     AgentWorkflowTemplateVersionSerializer,
@@ -39,6 +49,10 @@ from agents.serializers import (
     AgentDashboardSerializer,
     AgentSLODashboardSerializer,
     AgentReliabilityAlertSerializer,
+    AgentOrchestrationJobSerializer,
+    AgentOrchestrationJobStepSerializer,
+    AgentMarketplaceListingSerializer,
+    AgentMarketplacePurchaseSerializer,
 )
 from agents.services.crypto import TokenCipher
 from agents.services.workflow_engine import WorkflowEngine
@@ -46,6 +60,7 @@ from agents.tasks import (
     execute_agent_workflow_run,
     resume_agent_workflow_after_approval,
     dispatch_agent_trigger,
+    execute_agent_orchestration_job,
 )
 
 
@@ -72,6 +87,35 @@ def _record_template_snapshot(template: AgentWorkflowTemplate, user, change_note
     )
 
 
+ROLE_ORDER = {
+    'viewer': 1,
+    'editor': 2,
+    'admin': 3,
+    'owner': 4,
+}
+
+
+def _resolve_workspace_for_request(request):
+    workspace_slug = request.headers.get('X-Agent-Workspace') or request.query_params.get('workspace')
+    if not workspace_slug:
+        return None, None
+    workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+    if not workspace:
+        return None, Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+    membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+    if not membership:
+        return None, Response({'error': 'No workspace access.'}, status=status.HTTP_403_FORBIDDEN)
+    return (workspace, membership), None
+
+
+def _require_workspace_role(membership: AgentWorkspaceMembership, minimum_role: str) -> bool:
+    return ROLE_ORDER.get(membership.role, 0) >= ROLE_ORDER.get(minimum_role, 99)
+
+
+def _get_workspace_policy(workspace: AgentWorkspace, key: str):
+    return AgentPolicyRule.objects.filter(workspace=workspace, key=key, is_active=True).first()
+
+
 class AgentTemplateListView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -80,6 +124,9 @@ class AgentTemplateListView(APIView):
         qs = AgentWorkflowTemplate.objects.filter(is_active=True).filter(
             Q(is_public=True) | Q(created_by=request.user)
         )
+
+        if request.query_params.get('workspace'):
+            qs = qs.filter(workspace__slug=request.query_params.get('workspace'))
         if template_type:
             qs = qs.filter(template_type=template_type)
 
@@ -87,8 +134,30 @@ class AgentTemplateListView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
+        workspace_membership = None
+        workspace = None
+        workspace_ctx, workspace_error = _resolve_workspace_for_request(request)
+        if workspace_error:
+            return workspace_error
+        if workspace_ctx:
+            workspace, workspace_membership = workspace_ctx
+            if not _require_workspace_role(workspace_membership, 'editor'):
+                return Response({'error': 'Workspace role does not allow template creation.'}, status=status.HTTP_403_FORBIDDEN)
+
         serializer = AgentWorkflowTemplateCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        definition_json = serializer.validated_data.get('definition_json') or {}
+        steps_count = len((definition_json or {}).get('steps', []))
+        if workspace:
+            max_steps_policy = _get_workspace_policy(workspace, 'max_steps_per_template')
+            if max_steps_policy:
+                allowed = int((max_steps_policy.value_json or {}).get('value', 0) or 0)
+                if allowed > 0 and steps_count > allowed:
+                    return Response(
+                        {'error': f'Policy max_steps_per_template exceeded ({steps_count}>{allowed}).'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
 
         slug = serializer.validated_data.get('slug') or slugify(serializer.validated_data['name'])
         if not slug:
@@ -104,6 +173,7 @@ class AgentTemplateListView(APIView):
             **serializer.validated_data,
             slug=slug,
             created_by=request.user,
+            workspace=workspace,
         )
         _record_template_snapshot(template, request.user, change_note='initial create')
         return Response(AgentWorkflowTemplateSerializer(template).data, status=status.HTTP_201_CREATED)
@@ -126,6 +196,11 @@ class AgentTemplateDetailView(APIView):
         if not template:
             return Response({'error': 'Template not found or not editable.'}, status=status.HTTP_404_NOT_FOUND)
 
+        if template.workspace:
+            membership = AgentWorkspaceMembership.objects.filter(workspace=template.workspace, user=request.user).first()
+            if not membership or not _require_workspace_role(membership, 'editor'):
+                return Response({'error': 'Workspace role does not allow template updates.'}, status=status.HTTP_403_FORBIDDEN)
+
         previous_name = template.name
         previous_description = template.description
         previous_definition = template.definition_json
@@ -133,6 +208,18 @@ class AgentTemplateDetailView(APIView):
 
         serializer = AgentWorkflowTemplateCreateSerializer(template, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+
+        next_definition = serializer.validated_data.get('definition_json')
+        if template.workspace and next_definition:
+            max_steps_policy = _get_workspace_policy(template.workspace, 'max_steps_per_template')
+            if max_steps_policy:
+                allowed = int((max_steps_policy.value_json or {}).get('value', 0) or 0)
+                steps_count = len((next_definition or {}).get('steps', []))
+                if allowed > 0 and steps_count > allowed:
+                    return Response(
+                        {'error': f'Policy max_steps_per_template exceeded ({steps_count}>{allowed}).'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
         serializer.save()
 
         bump_version = str(request.query_params.get('bump_version', '')).lower() in ('1', 'true', 'yes', 'on')
@@ -673,3 +760,259 @@ class AgentReliabilityAlertResolveView(APIView):
             alert.save(update_fields=['status', 'resolved_at', 'updated_at'])
 
         return Response({'ok': True, 'status': alert.status})
+
+
+class AgentWorkspaceListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        memberships = AgentWorkspaceMembership.objects.filter(user=request.user).select_related('workspace')
+        workspaces = [m.workspace for m in memberships if m.workspace and m.workspace.is_active]
+        return Response(AgentWorkspaceSerializer(workspaces, many=True).data)
+
+    def post(self, request):
+        serializer = AgentWorkspaceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        workspace = serializer.save(created_by=request.user)
+        AgentWorkspaceMembership.objects.get_or_create(
+            workspace=workspace,
+            user=request.user,
+            defaults={'role': 'owner'},
+        )
+        return Response(AgentWorkspaceSerializer(workspace).data, status=status.HTTP_201_CREATED)
+
+
+class AgentWorkspaceMembershipListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership:
+            return Response({'error': 'No workspace access.'}, status=status.HTTP_403_FORBIDDEN)
+        qs = AgentWorkspaceMembership.objects.filter(workspace=workspace).select_related('user').order_by('role', 'created_at')
+        return Response(AgentWorkspaceMembershipSerializer(qs, many=True).data)
+
+    def post(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership or not _require_workspace_role(membership, 'admin'):
+            return Response({'error': 'Admin role required.'}, status=status.HTTP_403_FORBIDDEN)
+        serializer = AgentWorkspaceMembershipSerializer(data={
+            **request.data,
+            'workspace': str(workspace.id),
+        })
+        serializer.is_valid(raise_exception=True)
+        member, _ = AgentWorkspaceMembership.objects.update_or_create(
+            workspace=workspace,
+            user=serializer.validated_data['user'],
+            defaults={'role': serializer.validated_data['role']},
+        )
+        return Response(AgentWorkspaceMembershipSerializer(member).data, status=status.HTTP_201_CREATED)
+
+
+class AgentWorkspacePolicyListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership:
+            return Response({'error': 'No workspace access.'}, status=status.HTTP_403_FORBIDDEN)
+        rules = AgentPolicyRule.objects.filter(workspace=workspace).order_by('key')
+        return Response(AgentPolicyRuleSerializer(rules, many=True).data)
+
+    def post(self, request, workspace_slug):
+        workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+        if not workspace:
+            return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+        membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+        if not membership or not _require_workspace_role(membership, 'admin'):
+            return Response({'error': 'Admin role required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        serializer = AgentPolicyRuleSerializer(data={
+            **request.data,
+            'workspace': str(workspace.id),
+        })
+        serializer.is_valid(raise_exception=True)
+        rule, _ = AgentPolicyRule.objects.update_or_create(
+            workspace=workspace,
+            key=serializer.validated_data['key'],
+            defaults={
+                'value_json': serializer.validated_data['value_json'],
+                'is_active': serializer.validated_data.get('is_active', True),
+                'created_by': request.user,
+            },
+        )
+        return Response(AgentPolicyRuleSerializer(rule).data, status=status.HTTP_201_CREATED)
+
+
+class AgentOrchestrationJobListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        qs = AgentOrchestrationJob.objects.filter(created_by=request.user).prefetch_related('steps').order_by('-created_at')
+        return Response(AgentOrchestrationJobSerializer(qs[:100], many=True).data)
+
+    def post(self, request):
+        name = request.data.get('name', 'Untitled orchestration')
+        steps = request.data.get('steps', []) if isinstance(request.data, dict) else []
+        workspace_slug = request.data.get('workspace_slug') if isinstance(request.data, dict) else None
+
+        workspace = None
+        if workspace_slug:
+            workspace = AgentWorkspace.objects.filter(slug=workspace_slug, is_active=True).first()
+            if not workspace:
+                return Response({'error': 'Workspace not found.'}, status=status.HTTP_404_NOT_FOUND)
+            membership = AgentWorkspaceMembership.objects.filter(workspace=workspace, user=request.user).first()
+            if not membership or not _require_workspace_role(membership, 'editor'):
+                return Response({'error': 'Workspace role does not allow orchestration creation.'}, status=status.HTTP_403_FORBIDDEN)
+
+        if not isinstance(steps, list) or not steps:
+            return Response({'error': 'steps list is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        job = AgentOrchestrationJob.objects.create(
+            name=name,
+            status='draft',
+            definition_json={'steps': steps},
+            workspace=workspace,
+            created_by=request.user,
+        )
+
+        for idx, step in enumerate(steps, start=1):
+            template_slug = step.get('template_slug') if isinstance(step, dict) else None
+            if not template_slug:
+                job.delete()
+                return Response({'error': f'steps[{idx}] missing template_slug'}, status=status.HTTP_400_BAD_REQUEST)
+
+            template = AgentWorkflowTemplate.objects.filter(slug=template_slug, is_active=True).filter(
+                Q(is_public=True) | Q(created_by=request.user)
+            ).first()
+            if not template:
+                job.delete()
+                return Response({'error': f'Template not found: {template_slug}'}, status=status.HTTP_404_NOT_FOUND)
+
+            AgentOrchestrationJobStep.objects.create(
+                job=job,
+                sequence=idx,
+                name=step.get('name') or f'step_{idx}',
+                template=template,
+                status='pending',
+                input_payload_json=step.get('input_payload_json') if isinstance(step, dict) else {},
+            )
+
+        return Response(AgentOrchestrationJobSerializer(job).data, status=status.HTTP_201_CREATED)
+
+
+class AgentOrchestrationJobDetailView(generics.RetrieveAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = AgentOrchestrationJobSerializer
+    lookup_field = 'id'
+
+    def get_queryset(self):
+        return AgentOrchestrationJob.objects.filter(created_by=self.request.user).prefetch_related('steps')
+
+
+class AgentOrchestrationJobExecuteView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id):
+        job = AgentOrchestrationJob.objects.filter(id=id, created_by=request.user).first()
+        if not job:
+            return Response({'error': 'Orchestration job not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if job.status == 'running':
+            return Response({'error': 'Orchestration already running.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        job.status = 'queued'
+        job.save(update_fields=['status', 'updated_at'])
+        execute_agent_orchestration_job.delay(str(job.id))
+        return Response({'ok': True, 'status': job.status})
+
+
+class AgentMarketplaceListingListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        qs = AgentMarketplaceListing.objects.filter(status='published').select_related('template', 'published_by').order_by('-created_at')
+        return Response(AgentMarketplaceListingSerializer(qs[:200], many=True).data)
+
+    def post(self, request):
+        template_slug = request.data.get('template_slug') if isinstance(request.data, dict) else None
+        template = AgentWorkflowTemplate.objects.filter(slug=template_slug, created_by=request.user, is_active=True).first()
+        if not template:
+            return Response({'error': 'Template not found or not owned by user.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if template.workspace:
+            membership = AgentWorkspaceMembership.objects.filter(workspace=template.workspace, user=request.user).first()
+            if not membership or not _require_workspace_role(membership, 'admin'):
+                return Response({'error': 'Admin role required for workspace template publishing.'}, status=status.HTTP_403_FORBIDDEN)
+
+        listing, _ = AgentMarketplaceListing.objects.update_or_create(
+            template=template,
+            defaults={
+                'published_by': request.user,
+                'title': request.data.get('title') or template.name,
+                'summary': request.data.get('summary', ''),
+                'price_usd': request.data.get('price_usd', 0),
+                'billing_cycle': request.data.get('billing_cycle', 'one_time'),
+                'status': request.data.get('status', 'published'),
+            },
+        )
+        return Response(AgentMarketplaceListingSerializer(listing).data, status=status.HTTP_201_CREATED)
+
+
+class AgentMarketplacePurchaseCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, id):
+        listing = AgentMarketplaceListing.objects.filter(id=id, status='published').select_related('template', 'published_by').first()
+        if not listing:
+            return Response({'error': 'Marketplace listing not found.'}, status=status.HTTP_404_NOT_FOUND)
+        if listing.published_by_id == request.user.id:
+            return Response({'error': 'Cannot purchase your own listing.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = AgentMarketplacePurchase.objects.filter(listing=listing, buyer=request.user, status='active').first()
+        if existing:
+            return Response(AgentMarketplacePurchaseSerializer(existing).data)
+
+        source_template = listing.template
+        clone_slug_base = f"{source_template.slug}-market-{str(request.user.id)[:8]}"
+        clone_slug = clone_slug_base
+        suffix = 1
+        while AgentWorkflowTemplate.objects.filter(slug=clone_slug).exists():
+            suffix += 1
+            clone_slug = f"{clone_slug_base}-{suffix}"
+
+        cloned = AgentWorkflowTemplate.objects.create(
+            name=f"{source_template.name} (Marketplace)",
+            slug=clone_slug,
+            description=source_template.description,
+            template_type=source_template.template_type,
+            version=1,
+            definition_json=source_template.definition_json,
+            default_config_json=source_template.default_config_json,
+            is_public=False,
+            is_active=True,
+            created_by=request.user,
+            workspace=None,
+        )
+        _record_template_snapshot(cloned, request.user, change_note='marketplace purchase clone')
+
+        purchase = AgentMarketplacePurchase.objects.create(
+            listing=listing,
+            buyer=request.user,
+            purchased_template=cloned,
+            amount_usd=listing.price_usd,
+            status='active',
+        )
+
+        listing.installs_count += 1
+        listing.save(update_fields=['installs_count', 'updated_at'])
+
+        return Response(AgentMarketplacePurchaseSerializer(purchase).data, status=status.HTTP_201_CREATED)

@@ -12,6 +12,8 @@ from agents.models import (
     AgentWorkflowTrigger,
     AgentConnectorAccount,
     AgentReliabilityAlert,
+    AgentOrchestrationJob,
+    AgentOrchestrationJobStep,
 )
 from agents.services.workflow_engine import WorkflowEngine
 from agents.services.connectors import ensure_connector_token_health
@@ -86,6 +88,75 @@ def execute_agent_workflow_run(self, run_id: str):
         'run_id': str(run.id),
         'status': run.status,
         'errors': result.get('errors', []),
+    }
+
+
+@shared_task(bind=True, autoretry_for=(Exception,), retry_backoff=True, retry_kwargs={'max_retries': 2})
+def execute_agent_orchestration_job(self, job_id: str):
+    job = AgentOrchestrationJob.objects.select_related('created_by').get(id=job_id)
+    if job.status in ('running', 'succeeded', 'cancelled'):
+        return {'job_id': str(job.id), 'status': job.status}
+
+    job.status = 'running'
+    job.started_at = timezone.now()
+    job.finished_at = None
+    job.save(update_fields=['status', 'started_at', 'finished_at', 'updated_at'])
+
+    failed = False
+    for step in job.steps.select_related('template').order_by('sequence'):
+        step.status = 'queued'
+        step.save(update_fields=['status', 'updated_at'])
+
+        run = AgentWorkflowRun.objects.create(
+            template=step.template,
+            created_by=job.created_by,
+            trigger_type='api',
+            input_payload_json=step.input_payload_json or {},
+            run_context_json={
+                'orchestration_job_id': str(job.id),
+                'orchestration_step_id': str(step.id),
+            },
+        )
+
+        step.status = 'running'
+        step.run = run
+        step.save(update_fields=['status', 'run', 'updated_at'])
+
+        result = WorkflowEngine(run).execute()
+        run.refresh_from_db(fields=['status'])
+
+        if run.status == 'succeeded':
+            step.status = 'succeeded'
+            step.save(update_fields=['status', 'updated_at'])
+        else:
+            step.status = 'failed'
+            step.save(update_fields=['status', 'updated_at'])
+            failed = True
+            _upsert_reliability_alert(
+                dedupe_key=f'orchestration_failure:{job.id}:{step.id}',
+                alert_type='trigger_dispatch_failure',
+                severity='critical',
+                message=f"Orchestration job '{job.name}' failed at step '{step.name}'.",
+                context_json={
+                    'job_id': str(job.id),
+                    'step_id': str(step.id),
+                    'run_id': str(run.id),
+                    'errors': result.get('errors', []),
+                },
+                user_id=job.created_by_id,
+                run_id=run.id,
+            )
+            break
+
+    job.status = 'failed' if failed else 'succeeded'
+    job.finished_at = timezone.now()
+    job.save(update_fields=['status', 'finished_at', 'updated_at'])
+
+    return {
+        'job_id': str(job.id),
+        'status': job.status,
+        'steps_total': AgentOrchestrationJobStep.objects.filter(job=job).count(),
+        'steps_failed': AgentOrchestrationJobStep.objects.filter(job=job, status='failed').count(),
     }
 
 

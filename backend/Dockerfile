@@ -15,6 +15,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
+RUN addgroup --system app && adduser --system --ingroup app app
+
 # Install Python dependencies
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip && \
@@ -24,13 +26,14 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY . .
 
 # Create directories
-RUN mkdir -p staticfiles mediafiles
+RUN mkdir -p staticfiles mediafiles && chown -R app:app /app
 
 # Try to collect static files (ignore errors if settings not ready)
 RUN python manage.py collectstatic --noinput || true
 
-# Run migrations and start gunicorn
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000"]
+USER app
 
-# Run gunicorn
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+
 CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--threads", "2", "--timeout", "120", "core.wsgi:application"]

@@ -10,6 +10,9 @@ from rest_framework.test import APITestCase, APIClient
 
 from accounts.models import User
 from agents.models import (
+    AgentWorkspace,
+    AgentWorkspaceMembership,
+    AgentPolicyRule,
     AgentWorkflowTemplate,
     AgentWorkflowRun,
     AgentWorkflowApproval,
@@ -17,6 +20,9 @@ from agents.models import (
     AgentWorkflowTemplateVersion,
     AgentConnectorAccount,
     AgentReliabilityAlert,
+    AgentOrchestrationJob,
+    AgentMarketplaceListing,
+    AgentMarketplacePurchase,
 )
 from agents.tasks import check_agent_connector_health, evaluate_agent_reliability_alerts
 from agents.services.workflow_engine import WorkflowEngine
@@ -458,3 +464,98 @@ class AgentsApiTests(APITestCase):
         self.assertIn('error_budget_remaining_percent', response.data)
         self.assertIn('p95_duration_ms', response.data)
         self.assertIn('uptime_timeseries', response.data)
+
+    def test_workspace_policy_enforces_max_steps_on_template_create(self):
+        ws_resp = self.client.post(reverse('agents:workspace-list-create'), {
+            'name': 'Acme Workspace',
+            'slug': 'acme-workspace',
+            'is_active': True,
+        }, format='json')
+        self.assertEqual(ws_resp.status_code, status.HTTP_201_CREATED)
+
+        policy_resp = self.client.post(
+            reverse('agents:workspace-policies', kwargs={'workspace_slug': 'acme-workspace'}),
+            {'key': 'max_steps_per_template', 'value_json': {'value': 1}, 'is_active': True},
+            format='json',
+        )
+        self.assertEqual(policy_resp.status_code, status.HTTP_201_CREATED)
+
+        create_resp = self.client.post(
+            reverse('agents:template-list') + '?workspace=acme-workspace',
+            {
+                'name': 'Policy Limited Template',
+                'template_type': 'custom',
+                'is_public': False,
+                'definition_json': {
+                    'steps': [
+                        {'key': 's1', 'type': 'transform', 'action': 'noop', 'config': {}},
+                        {'key': 's2', 'type': 'transform', 'action': 'noop', 'config': {}},
+                    ]
+                },
+                'default_config_json': {},
+            },
+            format='json',
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('Policy max_steps_per_template exceeded', str(create_resp.data))
+
+    @patch('agents.views.execute_agent_orchestration_job.delay')
+    def test_create_and_execute_orchestration_job(self, mocked_delay):
+        create_resp = self.client.post(
+            reverse('agents:orchestration-list-create'),
+            {
+                'name': 'Chained Agent Job',
+                'steps': [
+                    {'name': 'first', 'template_slug': 'seo-execution-agent', 'input_payload_json': {'prompt': 'a'}},
+                    {'name': 'second', 'template_slug': 'seo-execution-agent', 'input_payload_json': {'prompt': 'b'}},
+                ],
+            },
+            format='json',
+        )
+        self.assertEqual(create_resp.status_code, status.HTTP_201_CREATED)
+        job_id = create_resp.data['id']
+        self.assertEqual(AgentOrchestrationJob.objects.filter(id=job_id).count(), 1)
+
+        execute_resp = self.client.post(reverse('agents:orchestration-execute', kwargs={'id': job_id}), {}, format='json')
+        self.assertEqual(execute_resp.status_code, status.HTTP_200_OK)
+        mocked_delay.assert_called_once()
+
+    def test_marketplace_publish_and_purchase_clones_template(self):
+        seller = User.objects.create_user(email='seller@example.com', password='Passw0rd!')
+        seller_template = AgentWorkflowTemplate.objects.create(
+            name='Seller Agent',
+            slug='seller-agent-template',
+            template_type='custom',
+            definition_json={'steps': [{'key': 's1', 'type': 'transform', 'action': 'noop', 'config': {}}]},
+            default_config_json={},
+            is_public=False,
+            is_active=True,
+            created_by=seller,
+        )
+
+        seller_client = APIClient()
+        seller_client.force_authenticate(seller)
+        publish_resp = seller_client.post(
+            reverse('agents:marketplace-listings'),
+            {
+                'template_slug': seller_template.slug,
+                'title': 'Seller Agent Listing',
+                'summary': 'A reusable listing',
+                'price_usd': '12.00',
+                'billing_cycle': 'one_time',
+                'status': 'published',
+            },
+            format='json',
+        )
+        self.assertEqual(publish_resp.status_code, status.HTTP_201_CREATED)
+        listing_id = publish_resp.data['id']
+
+        buy_resp = self.client.post(reverse('agents:marketplace-purchase', kwargs={'id': listing_id}), {}, format='json')
+        self.assertEqual(buy_resp.status_code, status.HTTP_201_CREATED)
+
+        purchase = AgentMarketplacePurchase.objects.get(id=buy_resp.data['id'])
+        self.assertEqual(purchase.buyer_id, self.user.id)
+        self.assertIsNotNone(purchase.purchased_template_id)
+        purchased_template = AgentWorkflowTemplate.objects.get(id=purchase.purchased_template_id)
+        self.assertEqual(purchased_template.created_by_id, self.user.id)
+        self.assertFalse(purchased_template.is_public)

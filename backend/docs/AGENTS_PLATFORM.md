@@ -60,6 +60,19 @@ Base prefix: `/api/agents/`
 - `POST /alerts/<id>/resolve/`
 - `GET /dashboard/`
 - `GET /dashboard/slo/`
+- `GET /workspaces/`
+- `POST /workspaces/`
+- `GET /workspaces/<workspace_slug>/members/`
+- `POST /workspaces/<workspace_slug>/members/`
+- `GET /workspaces/<workspace_slug>/policies/`
+- `POST /workspaces/<workspace_slug>/policies/`
+- `GET /orchestrations/`
+- `POST /orchestrations/`
+- `GET /orchestrations/<id>/`
+- `POST /orchestrations/<id>/execute/`
+- `GET /marketplace/listings/`
+- `POST /marketplace/listings/`
+- `POST /marketplace/listings/<id>/purchase/`
 
 
 ## Default Templates
@@ -78,6 +91,10 @@ Seeded templates:
 - Connector token/OAuth health is checked by `check_agent_connector_health`.
 - Reliability alert evaluator runs via `evaluate_agent_reliability_alerts`.
 - Provider-specific OAuth refresh handlers are supported for `gmail`, `google_calendar`, `hubspot`, `pipedrive`, and `outlook`.
+- Workspace RBAC roles: `owner`, `admin`, `editor`, `viewer`.
+- Workspace-scoped policy rules can enforce controls such as `max_steps_per_template`.
+- Multi-agent orchestration jobs can run chained template steps through `execute_agent_orchestration_job`.
+- Marketplace purchase clones published templates into buyer-owned private templates.
 - Approval-gated steps set run status to `waiting_approval`.
 - Approval triggers resume task `resume_agent_workflow_after_approval`.
 - All external actions are idempotent via `idempotency_key`.
