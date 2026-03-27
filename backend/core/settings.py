@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     'research',
     'rewards',
     'community',
+    'agents',
 ]
 
 MIDDLEWARE = [
@@ -294,6 +295,11 @@ USAGE_LIMIT_PRO = 2000  # 2000 uses per month for pro users (effectively unlimit
 # Marketplace settings
 # If True, authenticated users can submit external tools for review.
 MARKETPLACE_SUBMISSIONS_ENABLED = os.getenv('MARKETPLACE_SUBMISSIONS_ENABLED', 'True').lower() == 'true'
+
+# Agent platform settings
+AGENT_ENCRYPTION_KEY = os.getenv('AGENT_ENCRYPTION_KEY', '')
+AGENT_MAX_STEPS_PER_RUN = int(os.getenv('AGENT_MAX_STEPS_PER_RUN', '25'))
+AGENT_DEFAULT_TIMEOUT_SECONDS = int(os.getenv('AGENT_DEFAULT_TIMEOUT_SECONDS', '90'))
 
 # Free tier tool slugs - these tools are available to free users
 FREE_TOOL_SLUGS = [

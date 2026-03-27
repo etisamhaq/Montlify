@@ -19,7 +19,8 @@ google-auth-oauthlib==1.2.0
 beautifulsoup4==4.12.2
 newspaper3k==0.2.8
 wikipedia-api==0.6.0
-lxml==5.1.0
+lxml==6.0.0
+lxml_html_clean==0.4.2
 networkx
 requests==2.31.0
 reportlab==4.0.7
@@ -58,6 +59,17 @@ opencv-python==4.8.1.78
 # opencv-contrib-python==4.8.1.78
 # torch==2.1.0
 # torchvision==0.16.0
-scikit-learn==1.5.0
+scikit-learn==1.7.2
 imagehash==4.3.1
 numpy==1.26.4
+
+# Agent framework stack
+langchain>=0.3.0,<0.4.0
+langgraph>=0.2.0,<0.3.0
+pydantic>=2.9.0,<3.0.0
+httpx>=0.27.0,<1.0.0
+authlib>=1.3.0,<2.0.0
+cryptography>=43.0.0,<46.0.0
+opentelemetry-api>=1.27.0,<2.0.0
+opentelemetry-sdk>=1.27.0,<2.0.0
+langfuse>=2.40.0,<3.0.0

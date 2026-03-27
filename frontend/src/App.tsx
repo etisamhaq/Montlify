@@ -38,6 +38,8 @@ import ToolLandingPage from './pages/ToolLandingPage';
 import ForPersonaPage from './pages/ForPersonaPage';
 import MarketplacePage from './pages/MarketplacePage';
 import MarketplaceToolDetailPage from './pages/MarketplaceToolDetailPage';
+import AgentsPage from './pages/AgentsPage';
+import AgentRunDetailPage from './pages/AgentRunDetailPage';
 import CommunityPage from './pages/community/CommunityPage';
 import PostDetailPage from './pages/community/PostDetailPage';
 import NewPostPage from './pages/community/NewPostPage';
@@ -158,6 +160,8 @@ function App() {
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/marketplace" element={<MarketplacePage />} />
                 <Route path="/marketplace/:slug" element={<MarketplaceToolDetailPage />} />
+                <Route path="/agents" element={<AgentsPage />} />
+                <Route path="/agents/runs/:runId" element={<AgentRunDetailPage />} />
                 <Route path="/referrals" element={<ReferralPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/community/new" element={<NewPostPage />} />
