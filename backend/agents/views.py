@@ -3,7 +3,7 @@ import secrets
 import math
 from datetime import timedelta
 from django.conf import settings
-from django.db.models import Q, Avg, Sum
+from django.db.models import Q, Avg, Sum, Count
 from django.utils.text import slugify
 from django.utils import timezone
 from rest_framework import generics, permissions, status
@@ -48,6 +48,7 @@ from agents.serializers import (
     AgentWorkflowTriggerCreateSerializer,
     AgentDashboardSerializer,
     AgentSLODashboardSerializer,
+    AgentTraceDashboardSerializer,
     AgentReliabilityAlertSerializer,
     AgentOrchestrationJobSerializer,
     AgentOrchestrationJobStepSerializer,
@@ -733,6 +734,44 @@ class AgentSLODashboardView(APIView):
         }
 
         return Response(AgentSLODashboardSerializer(payload).data)
+
+
+class AgentTraceDashboardView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        limit = int(request.query_params.get('limit', 50) or 50)
+        limit = max(1, min(limit, 200))
+
+        base_qs = AgentWorkflowRun.objects.filter(created_by=request.user)
+        runs = base_qs.select_related('template').annotate(
+            external_actions_count=Count('external_actions')
+        ).order_by('-created_at')[:limit]
+
+        traces = []
+        for run in runs:
+            context = run.run_context_json or {}
+            traces.append({
+                'run_id': run.id,
+                'template_slug': run.template.slug,
+                'status': run.status,
+                'trigger_type': run.trigger_type,
+                'created_at': run.created_at,
+                'trigger_id': context.get('trigger_id'),
+                'orchestration_job_id': context.get('orchestration_job_id'),
+                'orchestration_step_id': context.get('orchestration_step_id'),
+                'retrieved_memory_count': int(context.get('retrieved_memory_count') or 0),
+                'external_actions_count': int(getattr(run, 'external_actions_count', 0) or 0),
+                'error_summary': (run.error_summary or '')[:300],
+            })
+
+        payload = {
+            'total_runs': base_qs.count(),
+            'failed_runs': base_qs.filter(status='failed').count(),
+            'waiting_approval_runs': base_qs.filter(status='waiting_approval').count(),
+            'traces': traces,
+        }
+        return Response(AgentTraceDashboardSerializer(payload).data)
 
 
 class AgentReliabilityAlertListView(APIView):

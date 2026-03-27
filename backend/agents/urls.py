@@ -45,4 +45,5 @@ urlpatterns = [
 
     path('dashboard/', views.AgentDashboardView.as_view(), name='dashboard'),
     path('dashboard/slo/', views.AgentSLODashboardView.as_view(), name='dashboard-slo'),
+    path('dashboard/traces/', views.AgentTraceDashboardView.as_view(), name='dashboard-traces'),
 ]

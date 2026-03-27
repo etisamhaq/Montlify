@@ -438,6 +438,34 @@ class AgentsApiTests(APITestCase):
         self.assertIn('email', delivered)
         self.assertGreaterEqual(len(mail.outbox), 1)
 
+    @override_settings(
+        AGENT_ALERT_NOTIFY_EMAIL_ENABLED=False,
+        AGENT_ALERT_NOTIFY_SLACK_WEBHOOK_URL='https://hooks.slack.example/services/a/b/c',
+    )
+    @patch('agents.services.reliability_notifications.httpx.post')
+    def test_reliability_alert_notification_slack_delivery(self, mocked_post):
+        class _Resp:
+            status_code = 200
+
+        mocked_post.return_value = _Resp()
+
+        alert = AgentReliabilityAlert.objects.create(
+            dedupe_key=f'test-slack-alert:{self.user.id}',
+            alert_type='trigger_dispatch_failure',
+            severity='critical',
+            status='open',
+            message='Trigger dispatch failed.',
+            user=self.user,
+            context_json={},
+        )
+
+        notify_reliability_alert(alert)
+        alert.refresh_from_db()
+
+        delivered = (alert.context_json or {}).get('delivered_channels', [])
+        self.assertIn('slack', delivered)
+        mocked_post.assert_called_once()
+
     def test_slo_dashboard_endpoint(self):
         template = AgentWorkflowTemplate.objects.get(slug='seo-execution-agent')
         for _ in range(3):
@@ -464,6 +492,42 @@ class AgentsApiTests(APITestCase):
         self.assertIn('error_budget_remaining_percent', response.data)
         self.assertIn('p95_duration_ms', response.data)
         self.assertIn('uptime_timeseries', response.data)
+
+    def test_trace_dashboard_endpoint(self):
+        template = AgentWorkflowTemplate.objects.get(slug='seo-execution-agent')
+        run = AgentWorkflowRun.objects.create(
+            template=template,
+            created_by=self.user,
+            status='failed',
+            trigger_type='api',
+            input_payload_json={'prompt': 'x'},
+            run_context_json={
+                'trigger_id': 'trigger-123',
+                'orchestration_job_id': 'job-123',
+                'orchestration_step_id': 'step-2',
+                'retrieved_memory_count': 3,
+            },
+            error_summary='Sample failure',
+        )
+        step = run.step_runs.create(step_key='api_step', step_type='api_call', status='failed')
+        run.external_actions.create(
+            step_run=step,
+            provider='custom_api',
+            action_type='custom_webhook_post',
+            request_json={'a': 1},
+            response_json={'status_code': 500},
+            idempotency_key=f'{run.id}:api_step:custom_webhook_post:test',
+            status='failed',
+            error_message='boom',
+        )
+
+        response = self.client.get(reverse('agents:dashboard-traces'))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn('traces', response.data)
+        self.assertGreaterEqual(len(response.data['traces']), 1)
+        first = response.data['traces'][0]
+        self.assertIn('run_id', first)
+        self.assertIn('external_actions_count', first)
 
     def test_workspace_policy_enforces_max_steps_on_template_create(self):
         ws_resp = self.client.post(reverse('agents:workspace-list-create'), {

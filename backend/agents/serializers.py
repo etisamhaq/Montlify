@@ -350,6 +350,27 @@ class AgentSLODashboardSerializer(serializers.Serializer):
     uptime_timeseries = serializers.ListField(child=serializers.DictField())
 
 
+class AgentTraceItemSerializer(serializers.Serializer):
+    run_id = serializers.UUIDField()
+    template_slug = serializers.CharField()
+    status = serializers.CharField()
+    trigger_type = serializers.CharField()
+    created_at = serializers.DateTimeField()
+    trigger_id = serializers.CharField(allow_blank=True, allow_null=True)
+    orchestration_job_id = serializers.CharField(allow_blank=True, allow_null=True)
+    orchestration_step_id = serializers.CharField(allow_blank=True, allow_null=True)
+    retrieved_memory_count = serializers.IntegerField()
+    external_actions_count = serializers.IntegerField()
+    error_summary = serializers.CharField(allow_blank=True)
+
+
+class AgentTraceDashboardSerializer(serializers.Serializer):
+    total_runs = serializers.IntegerField()
+    failed_runs = serializers.IntegerField()
+    waiting_approval_runs = serializers.IntegerField()
+    traces = AgentTraceItemSerializer(many=True)
+
+
 class AgentReliabilityAlertSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source='user.email', read_only=True)
     delivered_channels = serializers.SerializerMethodField()

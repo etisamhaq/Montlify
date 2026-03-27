@@ -60,6 +60,33 @@ def notify_reliability_alert(alert: AgentReliabilityAlert) -> Dict[str, List[str
         except Exception:
             pass
 
+    slack_webhook_url = getattr(settings, 'AGENT_ALERT_NOTIFY_SLACK_WEBHOOK_URL', '')
+    if slack_webhook_url and 'slack' not in delivered_channels:
+        try:
+            slack_payload = {
+                'text': f"[{alert.severity.upper()}] {alert.alert_type}",
+                'blocks': [
+                    {
+                        'type': 'section',
+                        'text': {
+                            'type': 'mrkdwn',
+                            'text': (
+                                f"*Montlify Agent Alert*\n"
+                                f"*Type:* `{alert.alert_type}`\n"
+                                f"*Severity:* `{alert.severity}`\n"
+                                f"*Message:* {alert.message}\n"
+                                f"*Run:* `{payload.get('context', {}).get('run_id') or payload.get('id')}`"
+                            ),
+                        },
+                    },
+                ],
+            }
+            response = httpx.post(slack_webhook_url, json=slack_payload, timeout=10)
+            if response.status_code < 400:
+                delivered_channels.add('slack')
+        except Exception:
+            pass
+
     context['delivered_channels'] = sorted(delivered_channels)
     context['last_notified_at'] = timezone.now().isoformat()
     context['notifications_enabled_for'] = sorted({

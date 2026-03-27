@@ -24,6 +24,14 @@ Tables:
 - `agent_run_metrics`
 - `agent_connector_accounts`
 - `agent_external_actions`
+- `agent_reliability_alerts`
+- `agent_workspaces`
+- `agent_workspace_memberships`
+- `agent_policy_rules`
+- `agent_orchestration_jobs`
+- `agent_orchestration_job_steps`
+- `agent_marketplace_listings`
+- `agent_marketplace_purchases`
 
 
 ## API Surface
@@ -60,6 +68,7 @@ Base prefix: `/api/agents/`
 - `POST /alerts/<id>/resolve/`
 - `GET /dashboard/`
 - `GET /dashboard/slo/`
+- `GET /dashboard/traces/`
 - `GET /workspaces/`
 - `POST /workspaces/`
 - `GET /workspaces/<workspace_slug>/members/`
@@ -110,8 +119,9 @@ Seeded templates:
   - `api_call` requires supported `provider`
   - `approval` requires `action=approval_checkpoint` and `requires_approval=true`
 - RAG-backed memory retrieval uses semantic/vector ranking (hashed vector cosine + lexical overlap) and is injected into run context + LLM prompts from active `AgentMemory` records.
-- Reliability notifications can be sent over email and optional webhook channels for open alerts.
+- Reliability notifications can be sent over email, webhook, and optional Slack webhook channels for open alerts.
 - SLO dashboard endpoint reports success-rate SLO, error budget remaining, p95 latency, MTTR, open critical alerts, notification delivery rate, and 7-day uptime trend.
+- Trace dashboard endpoint returns run-to-trigger/orchestration correlation data and external action counts for debugging.
 - Guardrails enforced at runtime:
   - max steps per workflow via `AGENT_MAX_STEPS_PER_RUN`
   - per-run timeout via `AGENT_DEFAULT_TIMEOUT_SECONDS` (optional smaller per-run override with `input_payload_json.timeout_seconds`)
