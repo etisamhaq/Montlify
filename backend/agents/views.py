@@ -1475,6 +1475,17 @@ class AgentOrchestrationJobStepApproveView(APIView):
         return Response({'ok': True, 'step_status': step.status, 'job_status': job.status})
 
 
+class AgentMarketplaceListingDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, id):
+        listing = AgentMarketplaceListing.objects.select_related('template', 'published_by').filter(id=id).first()
+        if not listing:
+            return Response({'error': 'Listing not found.'}, status=status.HTTP_404_NOT_FOUND)
+        from agents.serializers import AgentMarketplaceListingDetailSerializer
+        return Response(AgentMarketplaceListingDetailSerializer(listing).data)
+
+
 class AgentMarketplaceListingListCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 

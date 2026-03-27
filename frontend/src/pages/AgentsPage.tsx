@@ -179,11 +179,18 @@ interface MarketplaceAnalytics {
   net_revenue_usd: number;
 }
 
-const ACTION_OPTIONS_BY_TYPE: Record<WorkflowStep['type'], string[]> = {
-  tool: ['content_repurposer_process', 'content_repurposer_generate', 'draft_followup_email'],
+interface ToolMeta {
+  action: string;
+  description: string;
+  input_schema: Record<string, string>;
+  output_schema: Record<string, string>;
+}
+
+const FALLBACK_ACTION_OPTIONS: Record<WorkflowStep['type'], string[]> = {
+  tool: ['content_repurposer_process', 'content_repurposer_generate', 'draft_followup_email', 'http_request', 'ai_summarize', 'generate_blog_post', 'generate_social_posts', 'generate_meta_description', 'extract_keywords', 'generate_email', 'generate_cover_letter', 'generate_ad_copy', 'analyze_document', 'check_grammar', 'generate_outline'],
   llm: ['llm_generate'],
   api_call: ['custom_webhook_post'],
-  transform: ['detect_stale_deals', 'prepare_followup_payloads', 'noop'],
+  transform: ['detect_stale_deals', 'prepare_followup_payloads', 'json_extract', 'template_render', 'noop'],
   approval: ['approval_checkpoint'],
 };
 
@@ -235,6 +242,27 @@ const AgentsPage: React.FC = () => {
     queryKey: ['agent-templates'],
     queryFn: () => apiClient.get('/agents/templates/'),
   });
+
+  const { data: availableTools } = useQuery<ToolMeta[]>({
+    queryKey: ['agent-tools'],
+    queryFn: () => apiClient.get('/agents/tools/'),
+    staleTime: 1000 * 60 * 30,
+  });
+
+  const ACTION_OPTIONS_BY_TYPE: Record<WorkflowStep['type'], string[]> = useMemo(() => {
+    if (!availableTools || availableTools.length === 0) return FALLBACK_ACTION_OPTIONS;
+    const toolActions = availableTools.map((t) => t.action);
+    return {
+      ...FALLBACK_ACTION_OPTIONS,
+      tool: toolActions.length > 0 ? toolActions : FALLBACK_ACTION_OPTIONS.tool,
+    };
+  }, [availableTools]);
+
+  const toolMetaMap: Record<string, ToolMeta> = useMemo(() => {
+    const map: Record<string, ToolMeta> = {};
+    (availableTools || []).forEach((t) => { map[t.action] = t; });
+    return map;
+  }, [availableTools]);
 
   const { data: runsData, isFetching: runsRefreshing } = useQuery<{ count: number; results: RunItem[] }>({
     queryKey: ['agent-runs'],
@@ -708,6 +736,14 @@ const AgentsPage: React.FC = () => {
             </div>
             <h1 className="mt-3 text-3xl font-bold text-gray-900 dark:text-white">Montlify Agents Control Center</h1>
             <p className="mt-2 text-gray-600 dark:text-gray-300">Create runs, monitor outcomes, and resolve approval gates.</p>
+            <div className="mt-3 flex gap-3">
+              <Link to="/agents/marketplace" className="inline-flex items-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">
+                Agent Marketplace
+              </Link>
+              <Link to="/agents/marketplace/publish" className="inline-flex items-center rounded-lg border border-primary-300 dark:border-primary-700 px-4 py-2 text-sm font-medium text-primary-700 dark:text-primary-300 hover:bg-primary-50 dark:hover:bg-primary-900/20">
+                Sell Your Agent
+              </Link>
+            </div>
           </div>
 
           <button
@@ -934,7 +970,10 @@ const AgentsPage: React.FC = () => {
           </div>
 
           <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Marketplace Revenue Analytics</h2>
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Marketplace Revenue Analytics</h2>
+              <Link to="/agents/marketplace/dashboard" className="text-xs text-primary-600 hover:underline">Full Dashboard</Link>
+            </div>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div className="rounded border border-gray-200 dark:border-gray-700 p-3">
                 <p className="text-xs text-gray-500">Gross</p>
@@ -953,6 +992,34 @@ const AgentsPage: React.FC = () => {
                 <p className="font-semibold text-gray-900 dark:text-white">{marketplaceAnalytics?.refunded_purchases ?? 0}</p>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Template Gallery */}
+        <div className="mt-8 rounded-2xl border border-gray-200 dark:border-gray-700 p-5">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Template Gallery</h2>
+          <p className="mt-1 text-sm text-gray-500">Browse pre-built agent templates. Click "Use Template" to load it into the builder.</p>
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {(templates || []).filter(t => t.is_public).map((t) => (
+              <div key={t.id} className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 flex flex-col justify-between">
+                <div>
+                  <p className="font-semibold text-sm text-gray-900 dark:text-white">{t.name}</p>
+                  <p className="text-xs text-gray-500 mt-1 line-clamp-2">{t.description || 'No description'}</p>
+                  <span className="inline-block mt-2 text-xs bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 px-2 py-0.5 rounded-full">{t.template_type}</span>
+                </div>
+                <button
+                  onClick={() => {
+                    setBuilderTemplateSlug(t.slug);
+                  }}
+                  className="mt-3 w-full text-xs rounded-md bg-primary-600 text-white px-3 py-1.5 hover:bg-primary-500 font-medium"
+                >
+                  Use Template
+                </button>
+              </div>
+            ))}
+            {(!templates || templates.filter(t => t.is_public).length === 0) && (
+              <p className="text-sm text-gray-500 col-span-full">No public templates available yet.</p>
+            )}
           </div>
         </div>
 
@@ -1044,11 +1111,15 @@ const AgentsPage: React.FC = () => {
                           className="input text-xs"
                           value={step.action || ''}
                           onChange={(e) => updateStepField(idx, 'action', e.target.value)}
+                          title={toolMetaMap[step.action]?.description || ''}
                         >
-                          {ACTION_OPTIONS_BY_TYPE[step.type].map((action) => (
-                            <option key={action} value={action}>{action}</option>
+                          {(ACTION_OPTIONS_BY_TYPE[step.type] || []).map((action) => (
+                            <option key={action} value={action} title={toolMetaMap[action]?.description || ''}>{action}</option>
                           ))}
                         </select>
+                        {toolMetaMap[step.action]?.description && (
+                          <p className="md:col-span-6 text-xs text-gray-500 dark:text-gray-400 -mt-1">{toolMetaMap[step.action].description}</p>
+                        )}
 
                         <select
                           className="input text-xs"
@@ -1062,6 +1133,7 @@ const AgentsPage: React.FC = () => {
                             .map((prior) => (
                               <option key={prior.key} value={`step:${prior.key}`}>{`step:${prior.key}`}</option>
                             ))}
+                          {idx >= 2 && <option value={`merge:${visualSteps.slice(0, idx).map(s => s.key).join(',')}`}>merge: all previous</option>}
                         </select>
 
                         <label className="inline-flex items-center text-xs text-gray-700 dark:text-gray-300 px-2">
@@ -1087,12 +1159,70 @@ const AgentsPage: React.FC = () => {
                           </select>
                         )}
 
-                        <textarea
-                          className="input md:col-span-6 min-h-[64px] font-mono text-xs"
-                          value={JSON.stringify(step.config || {}, null, 2)}
-                          onChange={(e) => updateStepConfigFromText(idx, e.target.value)}
-                          placeholder="config JSON"
-                        />
+                        {(() => {
+                          const schema = toolMetaMap[step.action]?.input_schema;
+                          const hasSchema = schema && Object.keys(schema).length > 0;
+                          const [showRawJson, setShowRawJson] = React.useState(!hasSchema);
+                          if (showRawJson || !hasSchema) {
+                            return (
+                              <div className="md:col-span-6">
+                                {hasSchema && (
+                                  <button type="button" onClick={() => setShowRawJson(false)} className="text-xs text-primary-600 hover:underline mb-1">Switch to form fields</button>
+                                )}
+                                <textarea
+                                  className="input w-full min-h-[64px] font-mono text-xs"
+                                  value={JSON.stringify(step.config || {}, null, 2)}
+                                  onChange={(e) => updateStepConfigFromText(idx, e.target.value)}
+                                  placeholder="config JSON"
+                                />
+                              </div>
+                            );
+                          }
+                          return (
+                            <div className="md:col-span-6 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Config</span>
+                                <button type="button" onClick={() => setShowRawJson(true)} className="text-xs text-primary-600 hover:underline">Edit Raw JSON</button>
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {Object.entries(schema!).map(([field, fieldType]) => (
+                                  <div key={field}>
+                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">{field} <span className="text-gray-400">({fieldType})</span></label>
+                                    {fieldType === 'boolean' ? (
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean((step.config || {})[field])}
+                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.checked })}
+                                      />
+                                    ) : fieldType === 'integer' ? (
+                                      <input
+                                        type="number"
+                                        className="input text-xs w-full"
+                                        value={(step.config || {})[field] ?? ''}
+                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value ? Number(e.target.value) : undefined })}
+                                      />
+                                    ) : fieldType === 'array' ? (
+                                      <input
+                                        type="text"
+                                        className="input text-xs w-full"
+                                        value={Array.isArray((step.config || {})[field]) ? (step.config || {})[field].join(', ') : (step.config || {})[field] ?? ''}
+                                        placeholder="comma-separated values"
+                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                                      />
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        className="input text-xs w-full"
+                                        value={(step.config || {})[field] ?? ''}
+                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value })}
+                                      />
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
                         <button
                           onClick={() => removeStep(idx)}
                           className="text-xs rounded-md border border-red-300 text-red-600 px-2 py-1 hover:bg-red-50 md:col-span-1"

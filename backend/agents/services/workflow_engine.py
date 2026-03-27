@@ -212,6 +212,19 @@ class WorkflowEngine:
                 return {**payload, **step.get('config', {})}
             return {'value': payload, **step.get('config', {})}
 
+        if source.startswith('merge:'):
+            keys = [k.strip() for k in source.replace('merge:', '', 1).split(',') if k.strip()]
+            merged: Dict[str, Any] = {}
+            outputs = state.get('outputs', {})
+            for key in keys:
+                val = outputs.get(key, {})
+                if isinstance(val, dict):
+                    merged.update(val)
+                else:
+                    merged[key] = val
+            merged.update(step.get('config', {}))
+            return merged
+
         return step.get('config', {})
 
     def _dispatch_step(self, step: Dict[str, Any], payload: Dict[str, Any], state: Dict[str, Any]) -> Dict[str, Any]:
@@ -362,6 +375,42 @@ class WorkflowEngine:
                     'context': f"Deal '{deal.get('deal_name', 'Unknown')}' is stale. Last stage: {deal.get('stage', 'N/A')}.",
                 })
             return {'followups': prepared, 'count': len(prepared)}
+
+        if action == 'json_extract':
+            keys = payload.get('config', {}).get('keys', [])
+            if not keys and 'keys' in payload:
+                keys = payload['keys']
+            if isinstance(keys, str):
+                keys = [k.strip() for k in keys.split(',')]
+            extracted = {}
+            for k in keys:
+                parts = k.split('.')
+                val = payload
+                for part in parts:
+                    if isinstance(val, dict):
+                        val = val.get(part)
+                    else:
+                        val = None
+                        break
+                extracted[k.replace('.', '_')] = val
+            return extracted
+
+        if action == 'template_render':
+            template_str = payload.get('config', {}).get('template', '') or payload.get('template', '')
+            if not template_str:
+                return payload
+            try:
+                from jinja2 import Template
+                tmpl = Template(template_str)
+                rendered = tmpl.render(**payload)
+                return {'rendered': rendered}
+            except ImportError:
+                result = template_str
+                for k, v in payload.items():
+                    result = result.replace('{{' + k + '}}', str(v) if v is not None else '')
+                return {'rendered': result}
+            except Exception as e:
+                return {'rendered': template_str, 'error': str(e)}
 
         return payload
 
@@ -626,6 +675,263 @@ class WorkflowEngine:
                             'input_from': 'step:seo_ideation',
                             'config': {},
                             'requires_approval': True,
+                        },
+                    ]
+                },
+                'default_config_json': {},
+            },
+            {
+                'name': 'Blog Content Pipeline',
+                'slug': 'blog-content-pipeline',
+                'description': 'Generate a complete blog post with SEO metadata and social promotion posts from a topic.',
+                'template_type': 'content_pipeline',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'research_keywords',
+                            'type': 'tool',
+                            'action': 'extract_keywords',
+                            'input_from': None,
+                            'config': {'max_keywords': 10},
+                        },
+                        {
+                            'key': 'write_blog',
+                            'type': 'tool',
+                            'action': 'generate_blog_post',
+                            'input_from': 'step:research_keywords',
+                            'config': {'tone': 'informative', 'length': 'long'},
+                        },
+                        {
+                            'key': 'create_meta',
+                            'type': 'tool',
+                            'action': 'generate_meta_description',
+                            'input_from': 'step:write_blog',
+                            'config': {'tone': 'professional'},
+                        },
+                        {
+                            'key': 'create_social',
+                            'type': 'tool',
+                            'action': 'generate_social_posts',
+                            'input_from': 'step:write_blog',
+                            'config': {'platforms': ['linkedin', 'twitter'], 'include_hashtags': True},
+                        },
+                        {
+                            'key': 'review',
+                            'type': 'approval',
+                            'action': 'approval_checkpoint',
+                            'input_from': 'step:create_social',
+                            'config': {},
+                            'requires_approval': True,
+                        },
+                    ]
+                },
+                'default_config_json': {'tone': 'informative', 'length': 'long'},
+            },
+            {
+                'name': 'Lead Outreach Agent',
+                'slug': 'lead-outreach-agent',
+                'description': 'Research a company or person via URL, summarize findings, and draft a personalized outreach email.',
+                'template_type': 'sales_outreach',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'fetch_info',
+                            'type': 'tool',
+                            'action': 'http_request',
+                            'input_from': None,
+                            'config': {'method': 'GET'},
+                        },
+                        {
+                            'key': 'summarize_lead',
+                            'type': 'tool',
+                            'action': 'ai_summarize',
+                            'input_from': 'step:fetch_info',
+                            'config': {'max_length': 400},
+                        },
+                        {
+                            'key': 'draft_outreach',
+                            'type': 'tool',
+                            'action': 'generate_email',
+                            'input_from': 'step:summarize_lead',
+                            'config': {'email_type': 'cold-outreach', 'tone': 'professional'},
+                        },
+                        {
+                            'key': 'review_email',
+                            'type': 'approval',
+                            'action': 'approval_checkpoint',
+                            'input_from': 'step:draft_outreach',
+                            'config': {},
+                            'requires_approval': True,
+                        },
+                    ]
+                },
+                'default_config_json': {'email_type': 'cold-outreach'},
+            },
+            {
+                'name': 'Document Analyzer Agent',
+                'slug': 'document-analyzer-agent',
+                'description': 'Analyze documents to extract insights, generate an executive summary, outline, and quality check.',
+                'template_type': 'document_analysis',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'analyze',
+                            'type': 'tool',
+                            'action': 'analyze_document',
+                            'input_from': None,
+                            'config': {'analysis_type': 'comprehensive'},
+                        },
+                        {
+                            'key': 'summarize',
+                            'type': 'tool',
+                            'action': 'ai_summarize',
+                            'input_from': 'step:analyze',
+                            'config': {'max_length': 500},
+                        },
+                        {
+                            'key': 'create_outline',
+                            'type': 'tool',
+                            'action': 'generate_outline',
+                            'input_from': 'step:analyze',
+                            'config': {'outline_type': 'report'},
+                        },
+                        {
+                            'key': 'grammar_check',
+                            'type': 'tool',
+                            'action': 'check_grammar',
+                            'input_from': 'step:summarize',
+                            'config': {},
+                        },
+                    ]
+                },
+                'default_config_json': {'analysis_type': 'comprehensive'},
+            },
+            {
+                'name': 'Ad Campaign Creator',
+                'slug': 'ad-campaign-creator',
+                'description': 'Generate advertising copy for multiple platforms with supporting social posts and keyword suggestions.',
+                'template_type': 'ad_campaign',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'generate_ads',
+                            'type': 'tool',
+                            'action': 'generate_ad_copy',
+                            'input_from': None,
+                            'config': {'platform': 'google', 'num_variations': 3},
+                        },
+                        {
+                            'key': 'create_social',
+                            'type': 'tool',
+                            'action': 'generate_social_posts',
+                            'input_from': 'step:generate_ads',
+                            'config': {'platforms': ['facebook', 'linkedin', 'twitter']},
+                        },
+                        {
+                            'key': 'extract_keywords',
+                            'type': 'tool',
+                            'action': 'extract_keywords',
+                            'input_from': 'step:generate_ads',
+                            'config': {'max_keywords': 15},
+                        },
+                        {
+                            'key': 'approve_campaign',
+                            'type': 'approval',
+                            'action': 'approval_checkpoint',
+                            'input_from': 'step:extract_keywords',
+                            'config': {},
+                            'requires_approval': True,
+                        },
+                    ]
+                },
+                'default_config_json': {'platform': 'google', 'num_variations': 3},
+            },
+            {
+                'name': 'Email Sequence Agent',
+                'slug': 'email-sequence-agent',
+                'description': 'Generate a complete multi-email outreach or nurture sequence with intro, follow-ups, and closing.',
+                'template_type': 'email_sequence',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'draft_intro',
+                            'type': 'tool',
+                            'action': 'generate_email',
+                            'input_from': None,
+                            'config': {'email_type': 'cold-outreach', 'tone': 'professional'},
+                        },
+                        {
+                            'key': 'draft_followup1',
+                            'type': 'tool',
+                            'action': 'generate_email',
+                            'input_from': 'step:draft_intro',
+                            'config': {'email_type': 'follow-up', 'tone': 'friendly'},
+                        },
+                        {
+                            'key': 'draft_followup2',
+                            'type': 'tool',
+                            'action': 'generate_email',
+                            'input_from': 'step:draft_followup1',
+                            'config': {'email_type': 'follow-up', 'tone': 'value-driven'},
+                        },
+                        {
+                            'key': 'draft_breakup',
+                            'type': 'tool',
+                            'action': 'generate_email',
+                            'input_from': 'step:draft_followup2',
+                            'config': {'email_type': 'last-chance', 'tone': 'direct'},
+                        },
+                        {
+                            'key': 'review_sequence',
+                            'type': 'approval',
+                            'action': 'approval_checkpoint',
+                            'input_from': 'step:draft_breakup',
+                            'config': {},
+                            'requires_approval': True,
+                        },
+                    ]
+                },
+                'default_config_json': {'email_type': 'cold-outreach'},
+            },
+            {
+                'name': 'Writing Prompt Pack',
+                'slug': 'writing-prompt-pack',
+                'description': 'A curated collection of AI writing prompts for blog posts, LinkedIn thought leadership, and newsletter intros in different tones.',
+                'template_type': 'prompt_pack',
+                'definition_json': {
+                    'steps': [
+                        {
+                            'key': 'blog_ideas',
+                            'type': 'llm',
+                            'action': 'llm_generate',
+                            'input_from': None,
+                            'config': {
+                                'system_prompt': 'You are a creative content strategist. Generate 5 compelling blog post ideas with working titles and a one-sentence hook for each.',
+                                'temperature': 0.9,
+                                'max_tokens': 1000,
+                            },
+                        },
+                        {
+                            'key': 'linkedin_posts',
+                            'type': 'llm',
+                            'action': 'llm_generate',
+                            'input_from': 'step:blog_ideas',
+                            'config': {
+                                'system_prompt': 'You are a LinkedIn thought leadership ghostwriter. Take the blog ideas provided and create 3 LinkedIn posts (professional tone, include a hook, story, and CTA).',
+                                'temperature': 0.8,
+                                'max_tokens': 1500,
+                            },
+                        },
+                        {
+                            'key': 'newsletter_intros',
+                            'type': 'llm',
+                            'action': 'llm_generate',
+                            'input_from': 'step:blog_ideas',
+                            'config': {
+                                'system_prompt': 'You are an email newsletter writer. Create 3 engaging newsletter intro paragraphs based on the blog ideas. Use a conversational, friendly tone.',
+                                'temperature': 0.7,
+                                'max_tokens': 1000,
+                            },
                         },
                     ]
                 },

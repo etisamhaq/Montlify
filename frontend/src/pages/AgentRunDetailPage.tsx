@@ -78,6 +78,26 @@ const StepIOInspector: React.FC<{ step: StepRun }> = ({ step }) => {
   );
 };
 
+const RunIOSection: React.FC<{ title: string; data: Record<string, unknown> }> = ({ title, data }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button
+        onClick={() => setOpen(!open)}
+        className="inline-flex items-center text-sm font-semibold text-gray-900 dark:text-white"
+      >
+        {open ? <ChevronDownIcon className="h-4 w-4 mr-1" /> : <ChevronRightIcon className="h-4 w-4 mr-1" />}
+        {title}
+      </button>
+      {open && (
+        <pre className="mt-2 rounded-lg bg-gray-50 dark:bg-gray-800 p-4 text-xs text-gray-700 dark:text-gray-300 overflow-auto max-h-80">
+          {JSON.stringify(data, null, 2)}
+        </pre>
+      )}
+    </div>
+  );
+};
+
 const AgentRunDetailPage: React.FC = () => {
   const { runId } = useParams<{ runId: string }>();
   const qc = useQueryClient();
@@ -147,6 +167,18 @@ const AgentRunDetailPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {(run.input_payload_json && Object.keys(run.input_payload_json).length > 0) && (
+          <div className="mt-6 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
+            <RunIOSection title="Run Input" data={run.input_payload_json} />
+          </div>
+        )}
+
+        {(run.output_payload_json && Object.keys(run.output_payload_json).length > 0) && (
+          <div className="mt-4 rounded-2xl border border-green-200 dark:border-green-800 p-6">
+            <RunIOSection title="Run Output" data={run.output_payload_json} />
+          </div>
+        )}
 
         <div className="mt-6 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Step Timeline</h2>

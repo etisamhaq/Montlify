@@ -149,3 +149,174 @@ def _tool_ai_summarize(payload: Dict[str, Any]) -> Dict[str, Any]:
         use_cache=False,
     )
     return {'summary': result}
+
+
+# ── Content tools ─────────────────────────────────────────────
+
+@register_tool(
+    action='generate_blog_post',
+    description='Generate a full blog post on a given topic with SEO optimization.',
+    input_schema={'topic': 'string', 'tone': 'string', 'length': 'string', 'target_audience': 'string', 'keywords': 'string'},
+    output_schema={'title': 'string', 'content': 'string', 'meta_description': 'string'},
+)
+def _tool_generate_blog_post(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_blog_post(
+        topic=payload.get('topic', ''),
+        tone=payload.get('tone', 'informative'),
+        length=payload.get('length', 'medium'),
+        target_audience=payload.get('target_audience', ''),
+        keywords=payload.get('keywords', ''),
+    )
+
+
+@register_tool(
+    action='generate_social_posts',
+    description='Generate social media posts for multiple platforms from a topic or content.',
+    input_schema={'topic': 'string', 'platforms': 'array', 'tone': 'string', 'include_hashtags': 'boolean'},
+    output_schema={'posts': 'object'},
+)
+def _tool_generate_social_posts(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_social_media_posts(
+        topic=payload.get('topic', ''),
+        platforms=payload.get('platforms', ['linkedin', 'twitter']),
+        tone=payload.get('tone', 'casual'),
+        include_hashtags=payload.get('include_hashtags', True),
+    )
+
+
+@register_tool(
+    action='generate_meta_description',
+    description='Generate an SEO-optimized meta description for content.',
+    input_schema={'content': 'string', 'keywords': 'array', 'tone': 'string'},
+    output_schema={'meta_description': 'string', 'character_count': 'integer'},
+)
+def _tool_generate_meta_description(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_meta_description(
+        content=payload.get('content', ''),
+        keywords=payload.get('keywords'),
+        tone=payload.get('tone', 'professional'),
+    )
+
+
+@register_tool(
+    action='extract_keywords',
+    description='Extract relevant keywords and key phrases from text.',
+    input_schema={'text': 'string', 'max_keywords': 'integer'},
+    output_schema={'keywords': 'array', 'density': 'object'},
+)
+def _tool_extract_keywords(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.extract_keywords(
+        text=payload.get('text', ''),
+        max_keywords=int(payload.get('max_keywords', 10)),
+    )
+
+
+# ── Communication tools ───────────────────────────────────────
+
+@register_tool(
+    action='generate_email',
+    description='Generate a professional email of any type (cold-outreach, follow-up, introduction, etc.).',
+    input_schema={'email_type': 'string', 'recipient': 'string', 'subject_context': 'string', 'key_points': 'string', 'tone': 'string'},
+    output_schema={'subject': 'string', 'body': 'string'},
+)
+def _tool_generate_email(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_email(
+        email_type=payload.get('email_type', 'professional'),
+        recipient=payload.get('recipient', ''),
+        subject_context=payload.get('subject_context', ''),
+        key_points=payload.get('key_points', ''),
+        tone=payload.get('tone', 'professional'),
+    )
+
+
+@register_tool(
+    action='generate_cover_letter',
+    description='Generate a tailored cover letter for a job application.',
+    input_schema={'job_title': 'string', 'company_name': 'string', 'experience': 'string', 'skills': 'string', 'job_description': 'string', 'tone': 'string'},
+    output_schema={'cover_letter': 'string'},
+)
+def _tool_generate_cover_letter(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_cover_letter(
+        job_title=payload.get('job_title', ''),
+        company_name=payload.get('company_name', ''),
+        experience=payload.get('experience', ''),
+        skills=payload.get('skills', ''),
+        job_description=payload.get('job_description', ''),
+        tone=payload.get('tone', 'professional'),
+    )
+
+
+@register_tool(
+    action='generate_ad_copy',
+    description='Generate advertising copy for multiple platforms (Google, Facebook, LinkedIn, etc.).',
+    input_schema={'product_or_service': 'string', 'platform': 'string', 'target_audience': 'string', 'unique_selling_points': 'string', 'tone': 'string', 'num_variations': 'integer'},
+    output_schema={'ad_copies': 'array'},
+)
+def _tool_generate_ad_copy(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_ad_copy(
+        product_or_service=payload.get('product_or_service', ''),
+        platform=payload.get('platform', 'google'),
+        target_audience=payload.get('target_audience', ''),
+        unique_selling_points=payload.get('unique_selling_points', ''),
+        tone=payload.get('tone', 'persuasive'),
+        num_variations=int(payload.get('num_variations', 3)),
+    )
+
+
+# ── Analysis tools ────────────────────────────────────────────
+
+@register_tool(
+    action='analyze_document',
+    description='Analyze a document to extract key themes, sentiment, structure, and actionable insights.',
+    input_schema={'text': 'string', 'analysis_type': 'string', 'questions': 'string'},
+    output_schema={'analysis': 'object', 'key_points': 'array'},
+)
+def _tool_analyze_document(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.analyze_document(
+        text=payload.get('text', ''),
+        analysis_type=payload.get('analysis_type', 'comprehensive'),
+        questions=payload.get('questions', ''),
+    )
+
+
+@register_tool(
+    action='check_grammar',
+    description='Check text for grammar, spelling, and style issues with corrections.',
+    input_schema={'text': 'string'},
+    output_schema={'corrected_text': 'string', 'issues': 'array'},
+)
+def _tool_check_grammar(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.check_grammar(text=payload.get('text', ''))
+
+
+@register_tool(
+    action='generate_outline',
+    description='Generate a structured outline for an essay, article, report, or presentation.',
+    input_schema={'topic': 'string', 'outline_type': 'string'},
+    output_schema={'outline': 'string', 'sections': 'array'},
+)
+def _tool_generate_outline(payload: Dict[str, Any]) -> Dict[str, Any]:
+    from tools.ai_service import AIService
+    ai = AIService()
+    return ai.generate_outline(
+        topic=payload.get('topic', ''),
+        outline_type=payload.get('outline_type', 'article'),
+    )

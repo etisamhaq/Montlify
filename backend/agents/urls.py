@@ -51,6 +51,7 @@ urlpatterns = [
     path('orchestrations/<uuid:id>/steps/<uuid:step_id>/approve/', views.AgentOrchestrationJobStepApproveView.as_view(), name='orchestration-step-approve'),
 
     path('marketplace/listings/', views.AgentMarketplaceListingListCreateView.as_view(), name='marketplace-listings'),
+    path('marketplace/listings/<uuid:id>/', views.AgentMarketplaceListingDetailView.as_view(), name='marketplace-listing-detail'),
     path('marketplace/listings/<uuid:id>/purchase/', views.AgentMarketplacePurchaseCreateView.as_view(), name='marketplace-purchase'),
     path('marketplace/purchases/<uuid:id>/<str:action>/', views.AgentMarketplaceSettlementActionView.as_view(), name='marketplace-settlement-action'),
     path('marketplace/analytics/', views.AgentMarketplaceAnalyticsView.as_view(), name='marketplace-analytics'),

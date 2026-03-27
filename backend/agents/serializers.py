@@ -475,6 +475,29 @@ class AgentMarketplaceListingSerializer(serializers.ModelSerializer):
         read_only_fields = ['published_by', 'installs_count', 'rating_avg', 'rating_count', 'created_at', 'updated_at']
 
 
+class AgentMarketplaceListingDetailSerializer(serializers.ModelSerializer):
+    template_slug = serializers.CharField(source='template.slug', read_only=True)
+    template_type = serializers.CharField(source='template.template_type', read_only=True)
+    template_description = serializers.CharField(source='template.description', read_only=True)
+    template_definition_json = serializers.JSONField(source='template.definition_json', read_only=True)
+    seller_email = serializers.EmailField(source='published_by.email', read_only=True)
+    seller_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AgentMarketplaceListing
+        fields = [
+            'id', 'template', 'template_slug', 'template_type', 'template_description',
+            'template_definition_json', 'published_by', 'seller_email', 'seller_name',
+            'title', 'summary', 'price_usd', 'billing_cycle', 'status',
+            'installs_count', 'rating_avg', 'rating_count', 'created_at', 'updated_at',
+        ]
+        read_only_fields = fields
+
+    def get_seller_name(self, obj):
+        u = obj.published_by
+        return u.get_full_name() or u.email if u else ''
+
+
 class AgentMarketplacePurchaseSerializer(serializers.ModelSerializer):
     class Meta:
         model = AgentMarketplacePurchase

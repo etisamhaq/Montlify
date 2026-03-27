@@ -59,6 +59,10 @@ const SolutionOptimizationPage = lazy(() => import('./pages/solutions/SolutionOp
 const RequestSuccessPage = lazy(() => import('./pages/solutions/RequestSuccessPage'));
 const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequestsPage'));
 const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
+const AgentMarketplacePage = lazy(() => import('./pages/agents/AgentMarketplacePage'));
+const AgentMarketplaceDetailPage = lazy(() => import('./pages/agents/AgentMarketplaceDetailPage'));
+const PublishListingPage = lazy(() => import('./pages/agents/PublishListingPage'));
+const SellerDashboardPage = lazy(() => import('./pages/agents/SellerDashboardPage'));
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
@@ -178,6 +182,10 @@ function App() {
                 <Route path="/community/my-posts" element={<MyPostsPage />} />
                 <Route path="/solutions/my-requests" element={<MyServiceRequestsPage />} />
                 <Route path="/admin/service-requests" element={<AdminServiceRequestsPage />} />
+                <Route path="/agents/marketplace" element={<AgentMarketplacePage />} />
+                <Route path="/agents/marketplace/publish" element={<PublishListingPage />} />
+                <Route path="/agents/marketplace/dashboard" element={<SellerDashboardPage />} />
+                <Route path="/agents/marketplace/:id" element={<AgentMarketplaceDetailPage />} />
               </Route>
             </Route>
 
