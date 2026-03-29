@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, AxiosError, AxiosRequestConfig } from 'axios';
+import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, AxiosHeaders } from 'axios';
 import { toast } from 'react-hot-toast';
 import { showRewardToast } from '../components/rewards/RewardToast';
 import { queryClient } from './queryClient';
@@ -23,6 +23,12 @@ class ApiClient {
     // Request interceptor
     this.client.interceptors.request.use(
       (config) => {
+        // Default Content-Type is application/json; axios would otherwise stringify FormData as JSON.
+        if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+          const headers = AxiosHeaders.from(config.headers);
+          headers.delete('Content-Type');
+          config.headers = headers;
+        }
         const token = localStorage.getItem('access_token');
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
@@ -112,14 +118,9 @@ class ApiClient {
     return response.data;
   }
 
-  /** Multipart upload: do not force JSON Content-Type (axios sets boundary). */
+  /** Multipart upload; browser sets multipart boundary (see request interceptor for FormData). */
   async postFormData<T>(url: string, data: FormData, config?: AxiosRequestConfig) {
-    const headers = { ...(config?.headers || {}) } as Record<string, string | undefined>;
-    delete headers['Content-Type'];
-    const response = await this.client.post<T>(url, data, {
-      ...config,
-      headers,
-    });
+    const response = await this.client.post<T>(url, data, config);
     return response.data;
   }
 

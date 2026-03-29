@@ -11,6 +11,7 @@ import {
   getLeaderboard,
   togglePostLike,
   toggleBookmark,
+  dedupeCommunityFeedPosts,
   Category,
 } from '../../services/community';
 import PostCard from '../../components/community/PostCard';
@@ -63,15 +64,10 @@ const CommunityPage: React.FC = () => {
     },
   });
 
-  const uniquePostResults = useMemo(() => {
-    const raw = postsData?.results ?? [];
-    const seen = new Set<string>();
-    return raw.filter((post) => {
-      if (seen.has(post.id)) return false;
-      seen.add(post.id);
-      return true;
-    });
-  }, [postsData?.results]);
+  const uniquePostResults = useMemo(
+    () => dedupeCommunityFeedPosts(postsData?.results ?? []),
+    [postsData?.results]
+  );
 
   const { data: stats } = useQuery({
     queryKey: ['community-stats'],

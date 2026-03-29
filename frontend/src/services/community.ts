@@ -120,6 +120,30 @@ export interface CreateReplyData {
   parent?: string | null;
 }
 
+const FEED_DEDUPE_SEP = '\u0000';
+
+/**
+ * List endpoints return newest first. Collapses accidental duplicate rows
+ * (double submit / retries): same id, or same author + title + body with different slugs.
+ */
+export function dedupeCommunityFeedPosts(posts: Post[]): Post[] {
+  const seenIds = new Set<string>();
+  const seenBody = new Set<string>();
+  const out: Post[] = [];
+  for (const post of posts) {
+    const idKey = String(post.id);
+    if (seenIds.has(idKey)) continue;
+    const authorId =
+      post.author && post.author.id != null ? String(post.author.id) : '';
+    const bodyKey = `${authorId}${FEED_DEDUPE_SEP}${post.title.trim()}${FEED_DEDUPE_SEP}${post.content.trim()}`;
+    if (seenBody.has(bodyKey)) continue;
+    seenIds.add(idKey);
+    seenBody.add(bodyKey);
+    out.push(post);
+  }
+  return out;
+}
+
 // ─── API Functions ──────────────────────────────────────
 
 // Categories

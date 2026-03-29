@@ -42,6 +42,8 @@ const NewPostPage: React.FC = () => {
     queryFn: getCategories,
   });
 
+  const submitLockRef = useRef(false);
+
   const mutation = useMutation({
     mutationFn: async (payload: {
       post: CreatePostData;
@@ -146,19 +148,28 @@ const NewPostPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || mutation.isPending) return;
     if (!title.trim() || !content.trim() || !categoryId) {
       toast.error('Please fill in all required fields');
       return;
     }
-    mutation.mutate({
-      post: {
-        title: title.trim(),
-        content: content.trim(),
-        category_id: categoryId,
-        tags,
+    submitLockRef.current = true;
+    mutation.mutate(
+      {
+        post: {
+          title: title.trim(),
+          content: content.trim(),
+          category_id: categoryId,
+          tags,
+        },
+        media: mediaItems,
       },
-      media: mediaItems,
-    });
+      {
+        onSettled: () => {
+          submitLockRef.current = false;
+        },
+      }
+    );
   };
 
   if (!isAuthenticated) {
