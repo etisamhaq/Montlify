@@ -15,6 +15,16 @@ urlpatterns = [
     path('posts/<slug:slug>/bookmark/', views.PostBookmarkToggleView.as_view(), name='community-post-bookmark'),
     path('posts/<slug:slug>/pin/', views.PostPinToggleView.as_view(), name='community-post-pin'),
     path('posts/<slug:slug>/lock/', views.PostLockToggleView.as_view(), name='community-post-lock'),
+    path(
+        'posts/<slug:slug>/attachments/',
+        views.PostAttachmentCreateView.as_view(),
+        name='community-post-attachments',
+    ),
+    path(
+        'posts/<slug:slug>/attachments/<uuid:pk>/',
+        views.PostAttachmentDeleteView.as_view(),
+        name='community-post-attachment-delete',
+    ),
 
     # Replies
     path('posts/<slug:slug>/replies/', views.ReplyCreateView.as_view(), name='community-reply-create'),
@@ -30,4 +40,22 @@ urlpatterns = [
     # Stats & Leaderboard
     path('stats/', views.CommunityStatsView.as_view(), name='community-stats'),
     path('leaderboard/', views.LeaderboardView.as_view(), name='community-leaderboard'),
+
+    # Reports & moderation
+    path('reports/', views.ContentReportCreateView.as_view(), name='community-report-create'),
+    path(
+        'moderation/posts/pending/',
+        views.ModerationPendingPostsView.as_view(),
+        name='community-moderation-pending',
+    ),
+    path(
+        'moderation/posts/<slug:slug>/approve/',
+        views.ModerationPostApproveView.as_view(),
+        name='community-moderation-approve',
+    ),
+    path(
+        'moderation/posts/<slug:slug>/reject/',
+        views.ModerationPostRejectView.as_view(),
+        name='community-moderation-reject',
+    ),
 ]

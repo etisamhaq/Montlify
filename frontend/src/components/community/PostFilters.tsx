@@ -11,6 +11,7 @@ interface PostFiltersProps {
 
 const sortOptions = [
   { value: 'latest', label: 'Latest' },
+  { value: 'trending', label: 'Trending' },
   { value: 'popular', label: 'Popular' },
   { value: 'unanswered', label: 'Unanswered' },
   { value: 'most-viewed', label: 'Most Viewed' },

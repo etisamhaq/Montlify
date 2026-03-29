@@ -25,6 +25,21 @@ export interface Category {
   post_count: number;
 }
 
+export interface PostAttachment {
+  id: string;
+  kind: 'image' | 'video';
+  url: string;
+  thumbnail_url: string | null;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+  byte_size: number;
+  sort_order: number;
+  alt_text: string;
+  processing_status: string;
+  created_at: string;
+}
+
 export interface Post {
   id: string;
   author: Author;
@@ -42,6 +57,12 @@ export interface Post {
   is_liked: boolean;
   is_bookmarked: boolean;
   replies?: Reply[];
+  cover_thumbnail_url?: string | null;
+  media_count?: number;
+  primary_media_type?: string | null;
+  has_video?: boolean;
+  moderation_state?: string;
+  attachments?: PostAttachment[];
   created_at: string;
   updated_at: string;
 }
@@ -116,6 +137,41 @@ export const getPost = (slug: string) =>
 
 export const createPost = (data: CreatePostData) =>
   apiClient.post<Post>('/community/posts/create/', data);
+
+export const uploadPostAttachment = (slug: string, form: FormData) =>
+  apiClient.postFormData<PostAttachment>(
+    `/community/posts/${slug}/attachments/`,
+    form
+  );
+
+export const deletePostAttachment = (slug: string, attachmentId: string) =>
+  apiClient.delete(`/community/posts/${slug}/attachments/${attachmentId}/`);
+
+export interface ReportContentData {
+  reason: string;
+  post_slug?: string;
+  reply_id?: string;
+}
+
+export const reportCommunityContent = (data: ReportContentData) =>
+  apiClient.post('/community/reports/', data);
+
+export const getModerationPendingPosts = (page?: number) => {
+  const query = page ? `?page=${page}` : '';
+  return apiClient.get<PaginatedResponse<Post>>(
+    `/community/moderation/posts/pending/${query}`
+  );
+};
+
+export const moderateApprovePost = (slug: string) =>
+  apiClient.post<{ moderation_state: string }>(
+    `/community/moderation/posts/${slug}/approve/`
+  );
+
+export const moderateRejectPost = (slug: string) =>
+  apiClient.post<{ moderation_state: string }>(
+    `/community/moderation/posts/${slug}/reject/`
+  );
 
 export const updatePost = (slug: string, data: Partial<CreatePostData>) =>
   apiClient.put<Post>(`/community/posts/${slug}/update/`, data);
