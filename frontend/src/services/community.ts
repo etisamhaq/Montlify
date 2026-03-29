@@ -131,11 +131,15 @@ export function dedupeCommunityFeedPosts(posts: Post[]): Post[] {
   const seenBody = new Set<string>();
   const out: Post[] = [];
   for (const post of posts) {
+    if (!post || post.id == null) continue;
     const idKey = String(post.id);
     if (seenIds.has(idKey)) continue;
     const authorId =
       post.author && post.author.id != null ? String(post.author.id) : '';
-    const bodyKey = `${authorId}${FEED_DEDUPE_SEP}${post.title.trim()}${FEED_DEDUPE_SEP}${post.content.trim()}`;
+    // List API uses excerpt only; detail uses content — never call .trim() on undefined.
+    const bodySnippet = String(post.content ?? post.excerpt ?? '').trim();
+    const title = String(post.title ?? '').trim();
+    const bodyKey = `${authorId}${FEED_DEDUPE_SEP}${title}${FEED_DEDUPE_SEP}${bodySnippet}`;
     if (seenBody.has(bodyKey)) continue;
     seenIds.add(idKey);
     seenBody.add(bodyKey);
