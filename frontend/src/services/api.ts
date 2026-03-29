@@ -112,6 +112,17 @@ class ApiClient {
     return response.data;
   }
 
+  /** Multipart upload: do not force JSON Content-Type (axios sets boundary). */
+  async postFormData<T>(url: string, data: FormData, config?: AxiosRequestConfig) {
+    const headers = { ...(config?.headers || {}) } as Record<string, string | undefined>;
+    delete headers['Content-Type'];
+    const response = await this.client.post<T>(url, data, {
+      ...config,
+      headers,
+    });
+    return response.data;
+  }
+
   async put<T>(url: string, data?: any, config?: AxiosRequestConfig) {
     const response = await this.client.put<T>(url, data, config);
     return response.data;

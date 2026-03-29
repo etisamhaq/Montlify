@@ -152,9 +152,29 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# File upload settings
-FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10MB
+# Community rich media (used below for upload limits)
+COMMUNITY_MODERATION_NEW_POSTS = (
+    os.getenv('COMMUNITY_MODERATION_NEW_POSTS', 'False').lower() == 'true'
+)
+COMMUNITY_MAX_ATTACHMENTS_PER_POST = int(
+    os.getenv('COMMUNITY_MAX_ATTACHMENTS_PER_POST', '6')
+)
+COMMUNITY_MAX_IMAGES_PER_POST = int(os.getenv('COMMUNITY_MAX_IMAGES_PER_POST', '4'))
+COMMUNITY_MAX_VIDEOS_PER_POST = int(os.getenv('COMMUNITY_MAX_VIDEOS_PER_POST', '1'))
+COMMUNITY_MAX_IMAGE_BYTES = int(
+    os.getenv('COMMUNITY_MAX_IMAGE_BYTES', str(10 * 1024 * 1024))
+)
+COMMUNITY_MAX_VIDEO_BYTES = int(
+    os.getenv('COMMUNITY_MAX_VIDEO_BYTES', str(100 * 1024 * 1024))
+)
+COMMUNITY_THUMBNAIL_MAX = int(os.getenv('COMMUNITY_THUMBNAIL_MAX', '640'))
+COMMUNITY_POST_LIST_CACHE_TTL = int(os.getenv('COMMUNITY_POST_LIST_CACHE_TTL', '45'))
+
+# File upload settings (large enough for community video uploads)
+FILE_UPLOAD_MAX_MEMORY_SIZE = min(
+    COMMUNITY_MAX_VIDEO_BYTES, 2621440
+)  # stream big files to disk via temp
+DATA_UPLOAD_MAX_MEMORY_SIZE = COMMUNITY_MAX_VIDEO_BYTES + (4 * 1024 * 1024)
 
 # Allowed video formats
 ALLOWED_VIDEO_EXTENSIONS = ['.mp4', '.mov', '.avi', '.mkv', '.webm', '.m4v', '.flv', '.wmv', '.mpg', '.mpeg']
@@ -189,6 +209,7 @@ REST_FRAMEWORK = {
         'anon': '200/hour',  # Increased from 100
         'user': '2000/hour',  # Increased from 1000
         'public_tools': '5/day',  # Anonymous tool usage limit
+        'community_upload': '120/hour',
     }
 }
 
@@ -392,6 +413,16 @@ LOGGING = {
         },
     },
 }
+
+# Optional S3 for uploaded media (community attachments, etc.)
+AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME', '')
+if AWS_STORAGE_BUCKET_NAME:
+    AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID', '')
+    AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
+    AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME', 'us-east-1')
+    AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
+    AWS_DEFAULT_ACL = os.getenv('AWS_DEFAULT_ACL', 'public-read')
+    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
 
 # Create logs directory if it doesn't exist
 os.makedirs(BASE_DIR / 'logs', exist_ok=True)

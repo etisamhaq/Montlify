@@ -27,18 +27,22 @@ CACHES = {
 # Use console email backend
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
 
-# Disable Celery during tests
+# Celery: run tasks in-process; avoid Redis broker/result backend from base settings
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_BROKER_URL = 'memory://'
+CELERY_RESULT_BACKEND = 'cache+memory://'
 
 # Speed up password hashing for tests
 PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.MD5PasswordHasher',
 ]
 
-# Disable throttling during tests
+# Disable throttling during tests (keep rates for ScopedRateThrottle scopes)
 REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # noqa: F405
-REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {}  # noqa: F405
+REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {  # noqa: F405
+    'community_upload': '10000/hour',
+}
 
 # Strip heavy middleware that depends on Redis / external services
 MIDDLEWARE = [
@@ -63,6 +67,9 @@ STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
 
 # Groq — force mock mode
 GROQ_API_KEY = ''
+
+# Avoid cross-test pollution from cached community feed (LocMem is process-global)
+COMMUNITY_POST_LIST_CACHE_TTL = 0
 
 # Faster tests: no log I/O
 LOGGING = {

@@ -9,7 +9,7 @@ import {
   BookmarkIcon,
   MapPinIcon,
   LockClosedIcon,
-  CheckCircleIcon,
+  PlayCircleIcon,
 } from '@heroicons/react/24/outline';
 import {
   HandThumbUpIcon as HandThumbUpSolidIcon,
@@ -37,13 +37,28 @@ const PostCard: React.FC<PostCardProps> = ({ post, onLike, onBookmark, isAuthent
     return `${months}mo ago`;
   };
 
-  const hasSolution = post.replies_count > 0; // simplified check
-
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 hover:shadow-md transition-shadow">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
+      <div className="flex flex-col sm:flex-row gap-4">
+        {post.cover_thumbnail_url && (
+          <Link
+            to={`/community/post/${post.slug}`}
+            className="relative shrink-0 w-full sm:w-40 aspect-video rounded-lg overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-600"
+          >
+            <img
+              src={post.cover_thumbnail_url}
+              alt=""
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+            {post.has_video && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/30">
+                <PlayCircleIcon className="h-10 w-10 text-white drop-shadow-md" />
+              </span>
+            )}
+          </Link>
+        )}
+        <div className="flex-1 min-w-0 flex flex-col">
           <div className="flex items-center gap-2 flex-wrap mb-2">
             {post.is_pinned && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
@@ -53,6 +68,16 @@ const PostCard: React.FC<PostCardProps> = ({ post, onLike, onBookmark, isAuthent
             {post.is_locked && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
                 <LockClosedIcon className="h-3 w-3" /> Locked
+              </span>
+            )}
+            {post.moderation_state === 'pending' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                Pending review
+              </span>
+            )}
+            {post.moderation_state === 'removed' && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-600 dark:text-gray-300">
+                Removed
               </span>
             )}
             <Link

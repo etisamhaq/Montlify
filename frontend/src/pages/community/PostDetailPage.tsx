@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
+import { Helmet } from 'react-helmet-async';
 import { useAuthStore } from '../../store/authStore';
 import {
   getPost,
@@ -16,6 +17,9 @@ import {
   deletePost,
   togglePin,
   toggleLock,
+  reportCommunityContent,
+  moderateApprovePost,
+  moderateRejectPost,
 } from '../../services/community';
 import UserBadge from '../../components/community/UserBadge';
 import ReplyCard from '../../components/community/ReplyCard';
@@ -31,6 +35,7 @@ import {
   PencilIcon,
   TrashIcon,
   ShareIcon,
+  FlagIcon,
 } from '@heroicons/react/24/outline';
 import {
   HandThumbUpIcon as HandThumbUpSolidIcon,
@@ -45,6 +50,8 @@ const PostDetailPage: React.FC = () => {
 
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [isReplyLoading, setIsReplyLoading] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
 
   const { data: post, isLoading, error } = useQuery({
     queryKey: ['community-post', slug],
@@ -121,6 +128,35 @@ const PostDetailPage: React.FC = () => {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['community-post', slug] }),
   });
 
+  const reportMutation = useMutation({
+    mutationFn: (reason: string) =>
+      reportCommunityContent({ reason, post_slug: slug! }),
+    onSuccess: () => {
+      toast.success('Thanks — we will review this report.');
+      setReportOpen(false);
+      setReportReason('');
+    },
+    onError: () => toast.error('Could not submit report'),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: () => moderateApprovePost(slug!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community-post', slug] });
+      queryClient.invalidateQueries({ queryKey: ['community-posts'] });
+      toast.success('Post approved');
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: () => moderateRejectPost(slug!),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community-post', slug] });
+      queryClient.invalidateQueries({ queryKey: ['community-posts'] });
+      toast.success('Post rejected');
+    },
+  });
+
   const handleReplySubmit = useCallback((content: string, parentId?: string | null) => {
     setIsReplyLoading(true);
     replyMutation.mutate(
@@ -179,9 +215,56 @@ const PostDetailPage: React.FC = () => {
 
   const isAuthor = user?.id === post.author.id;
   const isAdmin = user?.is_staff;
+  const descPreview =
+    (post.content && post.content.slice(0, 160)) ||
+    'Community discussion on Montlify';
+  const ogImage =
+    post.cover_thumbnail_url ||
+    post.attachments?.find((a) => a.thumbnail_url || a.url)?.thumbnail_url ||
+    post.attachments?.find((a) => a.url)?.url;
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <Helmet>
+        <title>{post.title} | Montlify Community</title>
+        <meta name="description" content={descPreview} />
+        <meta property="og:title" content={post.title} />
+        <meta property="og:description" content={descPreview} />
+        {ogImage && <meta property="og:image" content={ogImage} />}
+      </Helmet>
+      {reportOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6 border border-gray-200 dark:border-gray-700">
+            <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+              Report this post
+            </h3>
+            <textarea
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              rows={4}
+              placeholder="What is wrong with this content?"
+              className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 p-3 text-sm text-gray-900 dark:text-white mb-4"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setReportOpen(false); setReportReason(''); }}
+                className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!reportReason.trim() || reportMutation.isPending}
+                onClick={() => reportMutation.mutate(reportReason.trim())}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg disabled:opacity-50"
+              >
+                Submit report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back link */}
         <Link
@@ -217,6 +300,42 @@ const PostDetailPage: React.FC = () => {
             </Link>
           </div>
 
+          {post.moderation_state === 'pending' && (
+            <div className="mb-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-sm text-amber-800 dark:text-amber-200">
+              This post is pending review and is only visible to you and moderators.
+            </div>
+          )}
+          {post.moderation_state === 'removed' && (
+            <div className="mb-4 p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-800 dark:text-red-200">
+              This post was removed after moderation and is not shown in the public feed.
+            </div>
+          )}
+
+          {isAdmin && post.moderation_state === 'pending' && (
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => approveMutation.mutate()}
+                disabled={approveMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+              >
+                Approve post
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm('Reject this post? It will be hidden from the feed.')) {
+                    rejectMutation.mutate();
+                  }
+                }}
+                disabled={rejectMutation.isPending}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                Reject post
+              </button>
+            </div>
+          )}
+
           {/* Title */}
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-4">
             {post.title}
@@ -235,6 +354,42 @@ const PostDetailPage: React.FC = () => {
               <EyeIcon className="h-4 w-4" /> {post.views_count} views
             </div>
           </div>
+
+          {post.attachments && post.attachments.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+              {post.attachments.map((att) =>
+                att.kind === 'image' ? (
+                  <a
+                    key={att.id}
+                    href={att.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-900"
+                  >
+                    <img
+                      src={att.thumbnail_url || att.url}
+                      alt={att.alt_text || ''}
+                      loading="lazy"
+                      className="w-full max-h-[28rem] object-contain"
+                    />
+                  </a>
+                ) : (
+                  <div
+                    key={att.id}
+                    className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-black"
+                  >
+                    <video
+                      src={att.url}
+                      controls
+                      preload="metadata"
+                      poster={att.thumbnail_url || undefined}
+                      className="w-full max-h-[28rem]"
+                    />
+                  </div>
+                )
+              )}
+            </div>
+          )}
 
           {/* Content */}
           <div className="prose dark:prose-invert max-w-none text-gray-700 dark:text-gray-300 whitespace-pre-wrap">
@@ -289,6 +444,16 @@ const PostDetailPage: React.FC = () => {
               >
                 <ShareIcon className="h-4 w-4" /> Share
               </button>
+
+              {isAuthenticated && !isAuthor && (
+                <button
+                  type="button"
+                  onClick={() => setReportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                >
+                  <FlagIcon className="h-4 w-4" /> Report
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2">

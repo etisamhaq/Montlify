@@ -1,26 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
-import { getCategories, createPost } from '../../services/community';
+import {
+  getCategories,
+  createPost,
+  uploadPostAttachment,
+  CreatePostData,
+} from '../../services/community';
 import { useAuthStore } from '../../store/authStore';
 import {
   ArrowLeftIcon,
   PaperAirplaneIcon,
+  PhotoIcon,
   TagIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 
+const MAX_IMAGES = 4;
+const MAX_VIDEOS = 1;
+const MAX_ATTACHMENTS = 6;
+
+type PendingMedia = { file: File; kind: 'image' | 'video'; previewUrl: string };
+
 const NewPostPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuthStore();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
+  const [mediaItems, setMediaItems] = useState<PendingMedia[]>([]);
 
   const { data: categories } = useQuery({
     queryKey: ['community-categories'],
@@ -28,9 +42,27 @@ const NewPostPage: React.FC = () => {
   });
 
   const mutation = useMutation({
-    mutationFn: createPost,
+    mutationFn: async (payload: {
+      post: CreatePostData;
+      media: PendingMedia[];
+    }) => {
+      const created = await createPost(payload.post);
+      for (let i = 0; i < payload.media.length; i++) {
+        const fd = new FormData();
+        fd.append('file', payload.media[i].file);
+        fd.append('kind', payload.media[i].kind);
+        fd.append('sort_order', String(i));
+        await uploadPostAttachment(created.slug, fd);
+      }
+      return created;
+    },
     onSuccess: (data) => {
-      toast.success('Post created!');
+      if (data.moderation_state === 'pending') {
+        toast.success('Post submitted — it will appear after review.');
+      } else {
+        toast.success('Post published!');
+      }
+      mediaItems.forEach((m) => URL.revokeObjectURL(m.previewUrl));
       navigate(`/community/post/${data.slug}`);
     },
     onError: (error: any) => {
@@ -56,6 +88,51 @@ const NewPostPage: React.FC = () => {
     setTags(tags.filter((t) => t !== tag));
   };
 
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files;
+    if (!list?.length) return;
+    const next = [...mediaItems];
+    for (const file of Array.from(list)) {
+      if (next.length >= MAX_ATTACHMENTS) {
+        toast.error(`Maximum ${MAX_ATTACHMENTS} attachments`);
+        break;
+      }
+      const isVid = file.type.startsWith('video/');
+      const isImg = file.type.startsWith('image/');
+      if (!isVid && !isImg) {
+        toast.error('Only images and videos are allowed');
+        continue;
+      }
+      const kind = isVid ? 'video' : 'image';
+      const videosNow = next.filter((x) => x.kind === 'video').length;
+      const imagesNow = next.filter((x) => x.kind === 'image').length;
+      if (kind === 'video' && videosNow >= MAX_VIDEOS) {
+        toast.error('Only one video per post');
+        continue;
+      }
+      if (kind === 'image' && imagesNow >= MAX_IMAGES) {
+        toast.error(`Up to ${MAX_IMAGES} images per post`);
+        continue;
+      }
+      next.push({
+        file,
+        kind,
+        previewUrl: URL.createObjectURL(file),
+      });
+    }
+    setMediaItems(next);
+    e.target.value = '';
+  };
+
+  const removeMediaAt = (index: number) => {
+    setMediaItems((prev) => {
+      const copy = [...prev];
+      URL.revokeObjectURL(copy[index].previewUrl);
+      copy.splice(index, 1);
+      return copy;
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim() || !categoryId) {
@@ -63,10 +140,13 @@ const NewPostPage: React.FC = () => {
       return;
     }
     mutation.mutate({
-      title: title.trim(),
-      content: content.trim(),
-      category_id: categoryId,
-      tags,
+      post: {
+        title: title.trim(),
+        content: content.trim(),
+        category_id: categoryId,
+        tags,
+      },
+      media: mediaItems,
     });
   };
 
@@ -157,6 +237,69 @@ const NewPostPage: React.FC = () => {
                 className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 p-3 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-y"
               />
               <p className="mt-1 text-xs text-gray-400">{content.length} characters</p>
+            </div>
+
+            {/* Media */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Images & video{' '}
+                <span className="text-xs text-gray-400 font-normal">
+                  (optional — up to {MAX_IMAGES} images, {MAX_VIDEOS} video)
+                </span>
+              </label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm"
+                multiple
+                className="hidden"
+                onChange={handleFilesSelected}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={mediaItems.length >= MAX_ATTACHMENTS}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 text-sm text-gray-600 dark:text-gray-400 hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-400 disabled:opacity-50 transition-colors w-full sm:w-auto"
+              >
+                <PhotoIcon className="h-5 w-5" />
+                Add photos or video
+              </button>
+              {mediaItems.length > 0 && (
+                <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {mediaItems.map((m, i) => (
+                    <div
+                      key={`${m.previewUrl}-${i}`}
+                      className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 dark:border-gray-600 bg-gray-100 dark:bg-gray-900"
+                    >
+                      {m.kind === 'image' ? (
+                        <img
+                          src={m.previewUrl}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <video
+                          src={m.previewUrl}
+                          className="w-full h-full object-cover"
+                          muted
+                          playsInline
+                        />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removeMediaAt(i)}
+                        className="absolute top-1 right-1 p-1 rounded-full bg-black/50 text-white hover:bg-black/70"
+                        aria-label="Remove"
+                      >
+                        <XMarkIcon className="h-4 w-4" />
+                      </button>
+                      <span className="absolute bottom-1 left-1 text-[10px] px-1.5 py-0.5 rounded bg-black/60 text-white">
+                        {m.kind}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Tags */}
