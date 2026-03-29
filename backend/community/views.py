@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 
@@ -165,7 +166,7 @@ class PostListView(generics.ListAPIView):
         key = f'community:posts:v{ver}:{hashlib.md5(key_raw.encode()).hexdigest()}'
         cached = cache.get(key)
         if cached is not None:
-            return Response(cached)
+            return Response(copy.deepcopy(cached))
         response = super().list(request, *args, **kwargs)
         cache.set(key, response.data, timeout=ttl)
         return response
@@ -178,8 +179,8 @@ class PostCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         post = serializer.save()
-        if post.moderation_state == Post.ModerationState.PUBLISHED:
-            _bump_community_post_cache()
+        # Invalidate list cache for all new posts so feeds stay consistent after publish flow.
+        _bump_community_post_cache()
 
 
 class PostDetailView(generics.RetrieveAPIView):

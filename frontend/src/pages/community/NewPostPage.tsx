@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
 import {
@@ -26,6 +26,7 @@ type PendingMedia = { file: File; kind: 'image' | 'video'; previewUrl: string };
 
 const NewPostPage: React.FC = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { isAuthenticated } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -47,6 +48,9 @@ const NewPostPage: React.FC = () => {
       media: PendingMedia[];
     }) => {
       const created = await createPost(payload.post);
+      if (!created.slug) {
+        throw new Error('Server did not return a post slug. Update the backend or try again.');
+      }
       for (let i = 0; i < payload.media.length; i++) {
         const fd = new FormData();
         fd.append('file', payload.media[i].file);
@@ -63,9 +67,16 @@ const NewPostPage: React.FC = () => {
         toast.success('Post published!');
       }
       mediaItems.forEach((m) => URL.revokeObjectURL(m.previewUrl));
+      queryClient.invalidateQueries({ queryKey: ['community-posts'] });
+      queryClient.invalidateQueries({ queryKey: ['community-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['my-community-posts'] });
       navigate(`/community/post/${data.slug}`);
     },
     onError: (error: any) => {
+      if (error?.message && !error?.response) {
+        toast.error(String(error.message));
+        return;
+      }
       const msg = error?.response?.data;
       if (typeof msg === 'object') {
         const firstError = Object.values(msg).flat()[0];

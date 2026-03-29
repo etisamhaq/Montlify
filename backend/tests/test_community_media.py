@@ -40,6 +40,23 @@ def published_post(db, user, community_category):
 
 
 @pytest.mark.django_db
+def test_create_post_response_includes_slug_and_id(auth_client, community_category):
+    res = auth_client.post(
+        '/api/community/posts/create/',
+        {
+            'title': 'A valid title for the post',
+            'content': 'Enough body text here for validation.',
+            'category_id': str(community_category.id),
+            'tags': [],
+        },
+        format='json',
+    )
+    assert res.status_code == 201
+    assert isinstance(res.data.get('slug'), str) and len(res.data['slug']) >= 3
+    assert res.data.get('id')
+
+
+@pytest.mark.django_db
 def test_post_list_includes_media_fields(api_client, published_post):
     res = api_client.get('/api/community/posts/')
     assert res.status_code == 200

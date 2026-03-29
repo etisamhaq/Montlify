@@ -263,11 +263,22 @@ class PostDetailSerializer(serializers.ModelSerializer):
 
 class CreatePostSerializer(serializers.ModelSerializer):
     category_id = serializers.UUIDField(write_only=True)
+    id = serializers.UUIDField(read_only=True)
+    slug = serializers.SlugField(read_only=True)
     moderation_state = serializers.CharField(read_only=True)
 
     class Meta:
         model = Post
-        fields = ['title', 'content', 'tags', 'category_id', 'moderation_state']
+        fields = [
+            'id',
+            'slug',
+            'title',
+            'content',
+            'tags',
+            'category_id',
+            'moderation_state',
+        ]
+        read_only_fields = ['id', 'slug', 'moderation_state']
 
     def validate_category_id(self, value):
         try:
@@ -316,10 +327,13 @@ class CreatePostSerializer(serializers.ModelSerializer):
 
 class UpdatePostSerializer(serializers.ModelSerializer):
     category_id = serializers.UUIDField(write_only=True, required=False)
+    id = serializers.UUIDField(read_only=True)
+    slug = serializers.SlugField(read_only=True)
 
     class Meta:
         model = Post
-        fields = ['title', 'content', 'tags', 'category_id']
+        fields = ['id', 'slug', 'title', 'content', 'tags', 'category_id']
+        read_only_fields = ['id', 'slug']
 
     def validate_category_id(self, value):
         try:
