@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -8,6 +8,7 @@ import {
   getMyBookmarks,
   togglePostLike,
   toggleBookmark,
+  dedupeCommunityFeedPosts,
 } from '../../services/community';
 import PostCard from '../../components/community/PostCard';
 import {
@@ -55,6 +56,11 @@ const MyPostsPage: React.FC = () => {
 
   const data = tab === 'posts' ? postsData : bookmarksData;
   const isLoading = tab === 'posts' ? postsLoading : bookmarksLoading;
+
+  const displayResults = useMemo(
+    () => dedupeCommunityFeedPosts(data?.results ?? []),
+    [data?.results]
+  );
 
   if (!isAuthenticated) {
     return (
@@ -126,9 +132,9 @@ const MyPostsPage: React.FC = () => {
               </div>
             ))}
           </div>
-        ) : data && data.results.length > 0 ? (
+        ) : data && displayResults.length > 0 ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-            {data.results.map((post) => (
+            {displayResults.map((post) => (
               <PostCard
                 key={post.id}
                 post={post}

@@ -1,5 +1,15 @@
 from django.contrib import admin
-from .models import Category, Post, Reply, PostLike, ReplyLike, Bookmark
+
+from .models import (
+    Bookmark,
+    Category,
+    ContentReport,
+    Post,
+    PostAttachment,
+    PostLike,
+    Reply,
+    ReplyLike,
+)
 
 
 @admin.register(Category)
@@ -16,9 +26,26 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Post)
 class PostAdmin(admin.ModelAdmin):
-    list_display = ('title', 'author', 'category', 'is_pinned', 'is_locked',
-                    'views_count', 'likes_count', 'replies_count', 'created_at')
-    list_filter = ('category', 'is_pinned', 'is_locked', 'is_deleted', 'created_at')
+    list_display = (
+        'title',
+        'author',
+        'category',
+        'moderation_state',
+        'is_pinned',
+        'is_locked',
+        'views_count',
+        'likes_count',
+        'replies_count',
+        'created_at',
+    )
+    list_filter = (
+        'category',
+        'moderation_state',
+        'is_pinned',
+        'is_locked',
+        'is_deleted',
+        'created_at',
+    )
     search_fields = ('title', 'content', 'author__email')
     prepopulated_fields = {'slug': ('title',)}
     raw_id_fields = ('author',)
@@ -52,3 +79,17 @@ class ReplyLikeAdmin(admin.ModelAdmin):
 class BookmarkAdmin(admin.ModelAdmin):
     list_display = ('user', 'post', 'created_at')
     raw_id_fields = ('user', 'post')
+
+
+@admin.register(PostAttachment)
+class PostAttachmentAdmin(admin.ModelAdmin):
+    list_display = ('id', 'post', 'kind', 'processing_status', 'byte_size', 'created_at')
+    list_filter = ('kind', 'processing_status')
+    raw_id_fields = ('post',)
+
+
+@admin.register(ContentReport)
+class ContentReportAdmin(admin.ModelAdmin):
+    list_display = ('id', 'target_type', 'reporter', 'post', 'reply', 'created_at', 'resolved_at')
+    list_filter = ('target_type', 'created_at')
+    raw_id_fields = ('reporter', 'post', 'reply', 'resolved_by')

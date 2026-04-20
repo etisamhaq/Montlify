@@ -25,6 +25,21 @@ export interface Category {
   post_count: number;
 }
 
+export interface PostAttachment {
+  id: string;
+  kind: 'image' | 'video';
+  url: string;
+  thumbnail_url: string | null;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number | null;
+  byte_size: number;
+  sort_order: number;
+  alt_text: string;
+  processing_status: string;
+  created_at: string;
+}
+
 export interface Post {
   id: string;
   author: Author;
@@ -42,6 +57,12 @@ export interface Post {
   is_liked: boolean;
   is_bookmarked: boolean;
   replies?: Reply[];
+  cover_thumbnail_url?: string | null;
+  media_count?: number;
+  primary_media_type?: string | null;
+  has_video?: boolean;
+  moderation_state?: string;
+  attachments?: PostAttachment[];
   created_at: string;
   updated_at: string;
 }
@@ -99,6 +120,34 @@ export interface CreateReplyData {
   parent?: string | null;
 }
 
+const FEED_DEDUPE_SEP = '\u0000';
+
+/**
+ * List endpoints return newest first. Collapses accidental duplicate rows
+ * (double submit / retries): same id, or same author + title + body with different slugs.
+ */
+export function dedupeCommunityFeedPosts(posts: Post[]): Post[] {
+  const seenIds = new Set<string>();
+  const seenBody = new Set<string>();
+  const out: Post[] = [];
+  for (const post of posts) {
+    if (!post || post.id == null) continue;
+    const idKey = String(post.id);
+    if (seenIds.has(idKey)) continue;
+    const authorId =
+      post.author && post.author.id != null ? String(post.author.id) : '';
+    // List API uses excerpt only; detail uses content — never call .trim() on undefined.
+    const bodySnippet = String(post.content ?? post.excerpt ?? '').trim();
+    const title = String(post.title ?? '').trim();
+    const bodyKey = `${authorId}${FEED_DEDUPE_SEP}${title}${FEED_DEDUPE_SEP}${bodySnippet}`;
+    if (seenBody.has(bodyKey)) continue;
+    seenIds.add(idKey);
+    seenBody.add(bodyKey);
+    out.push(post);
+  }
+  return out;
+}
+
 // ─── API Functions ──────────────────────────────────────
 
 // Categories
@@ -116,6 +165,41 @@ export const getPost = (slug: string) =>
 
 export const createPost = (data: CreatePostData) =>
   apiClient.post<Post>('/community/posts/create/', data);
+
+export const uploadPostAttachment = (slug: string, form: FormData) =>
+  apiClient.postFormData<PostAttachment>(
+    `/community/posts/${slug}/attachments/`,
+    form
+  );
+
+export const deletePostAttachment = (slug: string, attachmentId: string) =>
+  apiClient.delete(`/community/posts/${slug}/attachments/${attachmentId}/`);
+
+export interface ReportContentData {
+  reason: string;
+  post_slug?: string;
+  reply_id?: string;
+}
+
+export const reportCommunityContent = (data: ReportContentData) =>
+  apiClient.post('/community/reports/', data);
+
+export const getModerationPendingPosts = (page?: number) => {
+  const query = page ? `?page=${page}` : '';
+  return apiClient.get<PaginatedResponse<Post>>(
+    `/community/moderation/posts/pending/${query}`
+  );
+};
+
+export const moderateApprovePost = (slug: string) =>
+  apiClient.post<{ moderation_state: string }>(
+    `/community/moderation/posts/${slug}/approve/`
+  );
+
+export const moderateRejectPost = (slug: string) =>
+  apiClient.post<{ moderation_state: string }>(
+    `/community/moderation/posts/${slug}/reject/`
+  );
 
 export const updatePost = (slug: string, data: Partial<CreatePostData>) =>
   apiClient.put<Post>(`/community/posts/${slug}/update/`, data);

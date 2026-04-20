@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
@@ -11,6 +11,7 @@ import {
   getLeaderboard,
   togglePostLike,
   toggleBookmark,
+  dedupeCommunityFeedPosts,
   Category,
 } from '../../services/community';
 import PostCard from '../../components/community/PostCard';
@@ -62,6 +63,11 @@ const CommunityPage: React.FC = () => {
       return getPosts(params);
     },
   });
+
+  const uniquePostResults = useMemo(
+    () => dedupeCommunityFeedPosts(postsData?.results ?? []),
+    [postsData?.results]
+  );
 
   const { data: stats } = useQuery({
     queryKey: ['community-stats'],
@@ -221,13 +227,13 @@ const CommunityPage: React.FC = () => {
                   </div>
                 ))}
               </div>
-            ) : postsData && postsData.results.length > 0 ? (
+            ) : postsData && uniquePostResults.length > 0 ? (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="space-y-4"
               >
-                {postsData.results.map((post) => (
+                {uniquePostResults.map((post) => (
                   <PostCard
                     key={post.id}
                     post={post}
