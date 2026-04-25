@@ -25,7 +25,7 @@ interface ToolCardProps {
 }
 
 const ToolCard: React.FC<ToolCardProps> = ({ tool }) => {
-  const { isAuthenticated, user } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const Icon = getToolIcon(tool.icon);
 
   const canUseTool = tool.user_has_access;

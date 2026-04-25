@@ -64,7 +64,10 @@ scikit-learn==1.7.2
 imagehash==4.3.1
 numpy==1.26.4
 
-# Agent framework stack
+# ─── Agent platform (control plane) ────────────────────────────────────
+# LangChain/LangGraph power the enterprise workflow engine in agents/services/.
+# Pydantic is used for strict schema validation. Authlib + cryptography back
+# connector OAuth flows. OpenTelemetry + Langfuse give distributed tracing.
 langchain>=0.3.0,<0.4.0
 langgraph>=0.2.0,<0.3.0
 pydantic>=2.9.0,<3.0.0
@@ -74,3 +77,13 @@ cryptography>=43.0.0,<46.0.0
 opentelemetry-api>=1.27.0,<2.0.0
 opentelemetry-sdk>=1.27.0,<2.0.0
 langfuse>=2.40.0,<3.0.0
+
+# ─── Agent chat runtime (streaming / function-calling) ─────────────────
+# YAML workflows + multi-provider LLM router. Optional fallback providers
+# (OpenAI / Anthropic) are installed but only activated when the matching
+# *_API_KEY env var is set.
+PyYAML==6.0.1
+openai==1.55.3
+anthropic==0.39.0
+freezegun==1.5.1
+responses==0.25.3

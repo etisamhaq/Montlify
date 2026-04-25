@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGoogleLogin, GoogleLogin } from '@react-oauth/google';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
 
@@ -14,7 +14,7 @@ const GoogleSignInButton: React.FC<GoogleSignInButtonProps> = ({
   redirectTo = '/dashboard',
   mode = 'signin',
 }) => {
-  const { googleLogin, isLoading } = useAuthStore();
+  const { googleLogin } = useAuthStore();
   const navigate = useNavigate();
 
   const handleSuccess = async (credentialResponse: any) => {

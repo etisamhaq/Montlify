@@ -79,13 +79,17 @@ class AnalyticsService {
   trackEvent(action: string, params?: EventParams) {
     if (!window.gtag) return;
 
-    window.gtag('event', action, {
-      event_category: params?.category || 'engagement',
-      event_label: params?.label,
-      value: params?.value,
+    const { category, label, value, ...rest } = params || {};
+    const payload: Record<string, any> = {
+      ...rest,
+      event_category: category || 'engagement',
+      event_label: label,
       user_id: this.userId,
-      ...params,
-    });
+    };
+    if (value !== undefined) {
+      payload.value = value;
+    }
+    window.gtag('event', action, payload);
   }
 
   /**

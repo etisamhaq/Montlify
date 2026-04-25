@@ -88,7 +88,9 @@ services:
 
   # Celery Beat
   celery-beat:
-    build: ./backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
     volumes:
       - ./backend:/app
     environment:

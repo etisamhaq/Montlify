@@ -10,7 +10,6 @@ import {
   ArrowLeftIcon,
   ArrowDownTrayIcon,
   StarIcon,
-  CurrencyDollarIcon,
   UserCircleIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';

@@ -50,7 +50,7 @@ INSTALLED_APPS = [
     'research',
     'rewards',
     'community',
-    'agents',
+    'agents.apps.AgentsConfig',
     'solutions',
 ]
 
@@ -109,7 +109,7 @@ DATABASES = {
     }
 }
 
-# Redis
+# Redis URL — single source of truth for cache, channels, celery, services
 REDIS_URL = os.getenv('REDIS_URL', 'redis://127.0.0.1:6379/1')
 
 # Cache
@@ -126,8 +126,12 @@ CACHES = {
     }
 }
 
-# Database connection pooling
+# Database connection pooling — keep persistent connections for 10 minutes.
+# (CONN_MAX_AGE / CONN_HEALTH_CHECKS also set in DATABASES['default'] above; this
+# re-asserts them here for clarity and to keep settings grouped by concern.)
 CONN_MAX_AGE = int(os.getenv('CONN_MAX_AGE', '600'))
+DATABASES['default']['CONN_MAX_AGE'] = CONN_MAX_AGE
+DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -224,6 +228,9 @@ REST_FRAMEWORK = {
         'user': '2000/hour',  # Increased from 1000
         'public_tools': '5/day',  # Anonymous tool usage limit
         'community_upload': '120/hour',
+        # Agentic surface — generous for Pro, tight for free.
+        'agent_chat': '120/hour',
+        'agent_workflow': '40/hour',
     }
 }
 
@@ -317,6 +324,51 @@ USE_ASYNC_AI = os.getenv('USE_ASYNC_AI', 'True').lower() == 'true'
 AI_CACHE_TTL = int(os.getenv('AI_CACHE_TTL', 86400))  # 24 hours default
 AI_MAX_RETRIES = int(os.getenv('AI_MAX_RETRIES', 3))
 AI_TIMEOUT = int(os.getenv('AI_TIMEOUT', 30))  # 30 seconds default
+
+# ─── Agents (multi-provider LLM + planner/executor) ────────────────────────
+# The "agents" app exposes a tool-calling planner that can run any registered
+# AgentTool. Provider choice is layered: Groq is primary; OpenAI / Anthropic /
+# Ollama are fallback only when configured.
+AGENTS_DEFAULT_PROVIDER = os.getenv('AGENTS_DEFAULT_PROVIDER', 'groq')
+AGENTS_PLANNER_MODEL = os.getenv('AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
+AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
+AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
+AGENTS_FALLBACK_PROVIDERS = [
+    p.strip()
+    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq').split(',')
+    if p.strip()
+]
+AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
+AGENTS_FREE_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_FREE_TIER_DAILY_LIMIT', '20'))
+AGENTS_PRO_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_PRO_TIER_DAILY_LIMIT', '500'))
+
+# Optional fallback provider keys
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
+OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
+ANTHROPIC_MODEL = os.getenv('ANTHROPIC_MODEL', 'claude-3-5-sonnet-latest')
+OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', '')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.1:8b')
+
+# Sentry — initialized in BOTH default and production settings so dev/staging
+# also surface errors. No-ops cleanly when SENTRY_DSN is empty.
+SENTRY_DSN = os.getenv('SENTRY_DSN', '')
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+        from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.redis import RedisIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration(), CeleryIntegration(), RedisIntegration()],
+            traces_sample_rate=float(os.getenv('SENTRY_TRACES_SAMPLE_RATE', '0.05')),
+            send_default_pii=False,
+            environment=os.getenv('DJANGO_ENV', 'development'),
+        )
+    except Exception:  # pragma: no cover - sentry optional
+        pass
 
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {

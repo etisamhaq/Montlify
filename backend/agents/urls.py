@@ -1,9 +1,14 @@
-from django.urls import path
+from django.urls import include, path
 from . import views
 
 app_name = 'agents'
 
 urlpatterns = [
+    # Streaming chat-runtime surface — kept under /chat/ so it never collides
+    # with the enterprise control-plane routes below (workspaces / templates /
+    # runs / tools / marketplace).
+    path('chat/', include('agents.chat_urls', namespace='chat')),
+
     path('workspaces/', views.AgentWorkspaceListCreateView.as_view(), name='workspace-list-create'),
     path('workspaces/<slug:workspace_slug>/members/', views.AgentWorkspaceMembershipListCreateView.as_view(), name='workspace-members'),
     path('workspaces/<slug:workspace_slug>/policies/', views.AgentWorkspacePolicyListCreateView.as_view(), name='workspace-policies'),

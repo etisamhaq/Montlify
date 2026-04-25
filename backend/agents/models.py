@@ -978,3 +978,341 @@ class AgentTemplateEditLock(models.Model):
 
     def __str__(self):
         return f"{self.template.slug}:{self.locked_by_id}"
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Chat runtime models
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# These power the streaming /api/agents/chat/* surface (the function-calling
+# planner + YAML workflows). They are intentionally separate from the
+# enterprise control-plane models above (AgentWorkspace, AgentWorkflowTemplate,
+# AgentWorkflowRun, AgentMarketplaceListing, …) which manage long-running
+# background workflows, marketplace listings, OAuth connectors, etc.
+#
+# Naming + table-prefix policy:
+#   * Class names here are short (Conversation, Message, AgentRun, …) because
+#     they are the user-facing chat surface.
+#   * Table names use the ``agent_chat_*`` prefix to keep them visually
+#     distinct in the database.
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+class Conversation(models.Model):
+    """A user-owned chat thread with the streaming agent."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_conversations',
+    )
+    title = models.CharField(max_length=200, blank=True)
+    system_prompt = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    last_message_at = models.DateTimeField(null=True, blank=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_chat_conversations'
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['user', '-updated_at'], name='ag_chat_conv_user_idx'),
+            models.Index(fields=['archived_at'], name='ag_chat_conv_arch_idx'),
+        ]
+
+    def __str__(self):
+        return self.title or f'conversation:{self.id}'
+
+    def touch(self) -> None:
+        """Bump ``last_message_at``/``updated_at`` after a new message lands."""
+        from django.utils import timezone
+
+        self.last_message_at = timezone.now()
+        self.save(update_fields=['last_message_at', 'updated_at'])
+
+    def to_messages_payload(self):
+        """Render the conversation as an OpenAI-style messages list."""
+        out = []
+        for m in self.messages.order_by('created_at'):
+            entry = {'role': m.role}
+            if m.role == 'tool':
+                entry['tool_call_id'] = m.tool_call_id
+                entry['name'] = m.tool_name
+                entry['content'] = m.content or ''
+            else:
+                entry['content'] = m.content or ''
+                if m.tool_calls:
+                    entry['tool_calls'] = m.tool_calls
+            out.append(entry)
+        return out
+
+
+class Message(models.Model):
+    """One message inside a Conversation.
+
+    Roles follow the OpenAI chat-completions vocabulary so payloads round-trip
+    cleanly through the LLM.
+    """
+
+    ROLE_CHOICES = (
+        ('system', 'system'),
+        ('user', 'user'),
+        ('assistant', 'assistant'),
+        ('tool', 'tool'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.CASCADE,
+        related_name='messages',
+    )
+    role = models.CharField(max_length=16, choices=ROLE_CHOICES)
+    content = models.TextField(blank=True, default='')
+
+    # Assistant-only fields
+    tool_calls = models.JSONField(default=list, blank=True)
+    prompt_tokens = models.PositiveIntegerField(default=0)
+    completion_tokens = models.PositiveIntegerField(default=0)
+    cost_usd = models.DecimalField(max_digits=10, decimal_places=6, default=0)
+    provider = models.CharField(max_length=32, blank=True, default='')
+    model = models.CharField(max_length=64, blank=True, default='')
+
+    # Tool-only fields
+    tool_call_id = models.CharField(max_length=128, blank=True, default='')
+    tool_name = models.CharField(max_length=128, blank=True, default='')
+    is_error = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_chat_messages'
+        ordering = ['created_at']
+        indexes = [
+            models.Index(fields=['conversation', 'created_at'], name='ag_chat_msg_conv_idx'),
+            models.Index(fields=['role'], name='ag_chat_msg_role_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.role}:{self.id}'
+
+
+class AgentRun(models.Model):
+    """One end-to-end execution of the chat AgentRunner for one user turn.
+
+    Distinct from :class:`AgentWorkflowRun` (control-plane orchestration runs).
+    """
+
+    STATUS_CHOICES = (
+        ('running', 'running'),
+        ('completed', 'completed'),
+        ('failed', 'failed'),
+        ('moderation_blocked', 'moderation_blocked'),
+        ('cancelled', 'cancelled'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_runs',
+    )
+    conversation = models.ForeignKey(
+        Conversation,
+        on_delete=models.CASCADE,
+        related_name='runs',
+    )
+    user_input = models.TextField(blank=True, default='')
+    final_output = models.TextField(blank=True, default='')
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='running')
+    error_message = models.TextField(blank=True, default='')
+
+    provider = models.CharField(max_length=32, blank=True, default='')
+    model = models.CharField(max_length=64, blank=True, default='')
+    total_steps = models.PositiveIntegerField(default=0)
+    total_prompt_tokens = models.PositiveIntegerField(default=0)
+    total_completion_tokens = models.PositiveIntegerField(default=0)
+    total_cost_usd = models.DecimalField(max_digits=10, decimal_places=6, default=0)
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'agent_chat_runs'
+        ordering = ['-started_at']
+        indexes = [
+            models.Index(fields=['user', '-started_at'], name='ag_chat_run_user_idx'),
+            models.Index(fields=['conversation'], name='ag_chat_run_conv_idx'),
+            models.Index(fields=['status'], name='ag_chat_run_status_idx'),
+        ]
+
+    def __str__(self):
+        return f'AgentRun({self.id}, {self.status})'
+
+    def mark_finished(self, status: str, *, error: str = '') -> None:
+        from django.utils import timezone
+
+        self.status = status
+        if error:
+            self.error_message = error
+        self.finished_at = timezone.now()
+        self.save(update_fields=['status', 'error_message', 'finished_at'])
+
+
+class AgentRunStep(models.Model):
+    """One step of an :class:`AgentRun` (LLM call or tool execution)."""
+
+    KIND_CHOICES = (
+        ('llm', 'llm'),
+        ('tool_call', 'tool_call'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = models.ForeignKey(
+        AgentRun,
+        on_delete=models.CASCADE,
+        related_name='steps',
+    )
+    index = models.PositiveIntegerField(default=0)
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    tool_name = models.CharField(max_length=128, blank=True, default='')
+    payload = models.JSONField(default=dict, blank=True)
+    duration_ms = models.PositiveIntegerField(default=0)
+    is_error = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'agent_chat_run_steps'
+        ordering = ['index']
+        indexes = [
+            models.Index(fields=['run', 'index'], name='ag_chat_step_run_idx'),
+            models.Index(fields=['kind'], name='ag_chat_step_kind_idx'),
+        ]
+
+    def __str__(self):
+        return f'AgentRunStep({self.run_id}#{self.index} {self.kind})'
+
+
+class Workflow(models.Model):
+    """A YAML-defined chat-runtime workflow (planner-as-pipeline).
+
+    This is an intentionally simpler, deterministic alternative to the
+    control-plane :class:`AgentWorkflowTemplate`/:class:`AgentWorkflowRun`
+    models. Built-in workflows are loaded from ``backend/agents/workflows/*.yaml``;
+    user-owned workflows are an upgrade path for power users.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    slug = models.SlugField(max_length=120, unique=True)
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, default='')
+    spec = models.JSONField(default=dict, blank=True)
+    is_builtin = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    is_premium = models.BooleanField(default=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_workflows',
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_chat_workflows'
+        ordering = ['name']
+        indexes = [
+            models.Index(fields=['slug'], name='ag_chat_wf_slug_idx'),
+            models.Index(fields=['owner', 'is_active'], name='ag_chat_wf_owner_idx'),
+        ]
+
+    def __str__(self):
+        return self.slug
+
+
+class WorkflowRun(models.Model):
+    """One execution of a :class:`Workflow`."""
+
+    STATUS_CHOICES = (
+        ('running', 'running'),
+        ('completed', 'completed'),
+        ('failed', 'failed'),
+        ('cancelled', 'cancelled'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name='runs',
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_workflow_runs',
+    )
+    inputs = models.JSONField(default=dict, blank=True)
+    outputs = models.JSONField(default=dict, blank=True)
+    current_step = models.CharField(max_length=120, blank=True, default='')
+    progress = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default='running')
+    error_message = models.TextField(blank=True, default='')
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'agent_chat_workflow_runs'
+        ordering = ['-started_at']
+        indexes = [
+            models.Index(fields=['user', '-started_at'], name='ag_chat_wfrun_user_idx'),
+            models.Index(fields=['workflow'], name='ag_chat_wfrun_wf_idx'),
+            models.Index(fields=['status'], name='ag_chat_wfrun_status_idx'),
+        ]
+
+    def __str__(self):
+        return f'WorkflowRun({self.workflow_id}/{self.status})'
+
+
+class OutputRating(models.Model):
+    """User feedback on a single assistant :class:`Message`.
+
+    A user can rate a message at most once; subsequent rating posts overwrite
+    the previous rating + comment.
+    """
+
+    RATING_CHOICES = (
+        (1, 'thumbs_up'),
+        (-1, 'thumbs_down'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_ratings',
+    )
+    message = models.ForeignKey(
+        Message,
+        on_delete=models.CASCADE,
+        related_name='ratings',
+    )
+    rating = models.SmallIntegerField(choices=RATING_CHOICES)
+    comment = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_chat_output_ratings'
+        unique_together = (('user', 'message'),)
+        indexes = [
+            models.Index(fields=['message'], name='ag_chat_rating_msg_idx'),
+            models.Index(fields=['user', '-created_at'], name='ag_chat_rating_user_idx'),
+        ]
+
+    def __str__(self):
+        return f'rating({self.message_id}, {self.rating})'

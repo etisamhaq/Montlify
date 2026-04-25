@@ -3,8 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../../services/api';
 import { toast } from 'react-hot-toast';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import {
   MapIcon,
   AcademicCapIcon,
@@ -15,10 +13,8 @@ import {
   CheckCircleIcon,
   LightBulbIcon,
   RocketLaunchIcon,
-  StarIcon,
   ArrowDownTrayIcon,
   BookmarkIcon,
-  PlayIcon,
   FlagIcon,
   ExclamationTriangleIcon,
   BriefcaseIcon,
@@ -28,7 +24,6 @@ import {
   HeartIcon,
   EyeIcon,
   CheckIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import {
   HeartIcon as HeartSolidIcon,

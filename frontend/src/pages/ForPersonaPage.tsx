@@ -8,7 +8,6 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead, { breadcrumbJsonLd } from '../components/SEOHead';
 import { PERSONAS, personaColors, getPersonaById } from '../config/personas';
 import { getToolIcon } from '../utils/toolIcons';
-import LoadingScreen from '../components/LoadingScreen';
 import {
   ArrowRightIcon,
   CheckCircleIcon,

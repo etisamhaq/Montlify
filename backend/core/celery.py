@@ -43,6 +43,7 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour=2),
     },
 
+    # ── Agent platform (control plane) ────────────────────────────────────
     # Dispatch due scheduled agent triggers every minute
     'scan-scheduled-agent-triggers': {
         'task': 'agents.tasks.scan_scheduled_agent_triggers',
@@ -59,6 +60,25 @@ app.conf.beat_schedule = {
     'evaluate-agent-reliability-alerts': {
         'task': 'agents.tasks.evaluate_agent_reliability_alerts',
         'schedule': crontab(minute='*/5'),
+    },
+
+    # Trim abandoned / stale chat conversations daily at 3 AM.
+    'agents-cleanup-stale-conversations': {
+        'task': 'agents.tasks.cleanup_stale_conversations',
+        'schedule': crontab(minute=0, hour=3),
+    },
+
+    # ── Tools maintenance ─────────────────────────────────────────────────
+    # Monitor Groq API keys (rate limit / circuit breaker state) every 5 minutes.
+    'monitor-api-keys': {
+        'task': 'tools.monitor_api_keys',
+        'schedule': crontab(minute='*/5'),
+    },
+
+    # Sweep stale AI cache entries hourly.
+    'cleanup-old-cache': {
+        'task': 'tools.cleanup_old_cache',
+        'schedule': crontab(minute=15),
     },
 }
 

@@ -60,16 +60,16 @@ Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, 
 | **LogiForge** | DSA & discrete math logic builder |
 
 ### Platform Features
-- 🔐 **JWT Authentication** — Register, login, email verification, forgot/reset password
-- 💳 **Polar Payments** — Pro subscription at $5/month with Polar integration
-- 🎯 **Gamification** — Reward coins, referral program, usage tracking
-- 📤 **Export** — Download results as Markdown, PDF, or DOCX
-- 🌙 **Dark Mode** — Full dark/light theme support
-- 📱 **Responsive** — Mobile-first design with Tailwind CSS
-- 🤖 **AI Chatbot** — In-app AI assistant
-- 📧 **Contact Form** — Backend-validated contact submissions
-- 🛡️ **Error Boundaries** — Graceful error handling across all components
-- 📊 **Django Admin** — Full admin panel for tools, usage, documents, templates
+- **Montlify Agent** — Function-calling agent with SSE streaming, multi-provider LLM (Groq/OpenAI/Anthropic/Ollama), tool registry, and YAML workflows. See [docs/AGENTS.md](docs/AGENTS.md).
+- **JWT Authentication** — Register, login, email verification, forgot/reset password
+- **Polar Payments** — Pro subscription at $5/month with Polar integration
+- **Gamification** — Reward coins, referral program, usage tracking
+- **Export** — Download results as Markdown, PDF, or DOCX
+- **Dark Mode** — Full dark/light theme support
+- **Responsive** — Mobile-first design with Tailwind CSS
+- **Contact Form** — Backend-validated contact submissions
+- **Error Boundaries** — Graceful error handling across all components
+- **Django Admin** — Full admin panel for tools, usage, documents, templates, agent runs
 
 ## 🏗️ Technology Stack
 
@@ -148,30 +148,48 @@ npm install
 npm start
 ```
 
-## 🔑 Environment Variables
+## Environment Variables
 
 | Variable | Description |
 |----------|-------------|
 | `SECRET_KEY` | Django secret key |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `REDIS_URL` | Redis connection string |
-| `GROQ_API_KEY` | Groq API key for AI features |
+| `GROQ_API_KEY` | Groq API key for AI features (primary LLM) |
+| `OPENAI_API_KEY` | (Optional) OpenAI key — fallback LLM provider |
+| `ANTHROPIC_API_KEY` | (Optional) Anthropic key — fallback LLM provider |
+| `OLLAMA_BASE_URL` | (Optional) Local Ollama URL — fallback LLM provider |
+| `AGENTS_DEFAULT_PROVIDER` | `groq` (default), `openai`, `anthropic`, `ollama` |
+| `AGENTS_FALLBACK_PROVIDERS` | Comma-separated list of fallback providers |
+| `AGENTS_MAX_STEPS` | Step budget per agent run (default `6`) |
+| `AGENTS_TOOL_TIMEOUT` | Per-tool timeout, seconds (default `45`) |
+| `AGENTS_ENABLE_MODERATION` | `true` to enable input moderation |
 | `POLAR_ACCESS_TOKEN` | Polar API token for payments |
 | `SENDGRID_API_KEY` | SendGrid API key for emails |
+| `SENTRY_DSN` | (Optional) Sentry error tracking DSN |
 
 See `.env.example` for the full list.
 
-## 🧪 Testing
+## Testing
 
 ```bash
-# Backend tests
-cd backend && python manage.py test
+# Backend tests (uses pytest + DRF; covers auth, tools, agents, runner, workflow)
+cd backend
+DJANGO_SETTINGS_MODULE=core.test_settings pytest -q
 
-# Frontend build check
+# Backend agent tests only (33 tests covering registry, runner, moderation,
+# workflows, LLM router, REST API)
+DJANGO_SETTINGS_MODULE=core.test_settings pytest agents/tests -q
+
+# Frontend tests (jest + RTL)
+cd frontend
+CI=true npx react-scripts test --watchAll=false
+
+# Frontend agent tests only (SSE parser, useAgentChat hook)
+CI=true npx react-scripts test --watchAll=false --testPathPattern="agents.test|useAgentChat"
+
+# Frontend build
 cd frontend && npx react-scripts build
-
-# System tests (Docker)
-docker-compose -f docker-compose.dev.yml exec backend python test_system.py
 ```
 
 ### Rate Limits
@@ -190,6 +208,23 @@ cd backend && python manage.py clear_cache
 ai-writing-platform/
 ├── backend/
 │   ├── accounts/          # User auth, profiles, referrals
+│   ├── agents/            # Montlify Agent: function-calling planner, tools, workflows
+│   │   ├── apps.py        # AppConfig (lazy-loads tool_bindings on ready)
+│   │   ├── models.py      # Conversation, Message, AgentRun, AgentRunStep,
+│   │   │                  #   Workflow, WorkflowRun, OutputRating
+│   │   ├── registry.py    # Thread-safe ToolRegistry + AgentTool dataclass
+│   │   ├── llm.py         # Groq / OpenAI / Anthropic / Ollama provider abstraction
+│   │   │                  #   with router, fallback chain, cost estimation
+│   │   ├── tool_bindings.py # Registers existing AIService tools as AgentTools
+│   │   ├── services/
+│   │   │   ├── runner.py        # AgentRunner: function-calling loop + SSE events
+│   │   │   ├── workflow_runner.py # YAML workflow executor with template rendering
+│   │   │   ├── streaming.py     # SSE framing + heartbeat + safe error wrapping
+│   │   │   └── moderation.py    # Heuristic + prompt-injection guards
+│   │   ├── workflows/     # YAML pipelines (blog_from_research, social_amplification, ...)
+│   │   ├── views.py       # DRF viewsets + SSE endpoints + tool catalogue
+│   │   ├── tasks.py       # Celery: cleanup_stale_conversations, run_workflow_async
+│   │   └── tests/         # 33 pytest tests with FakeRouter
 │   ├── api/               # API configuration & tests
 │   ├── core/              # Django settings, middleware, celery
 │   ├── monitoring/        # Health checks
@@ -207,13 +242,22 @@ ai-writing-platform/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── tools/     # 30 tool components + ToolOutput + ToolInput
-│   │   │   ├── ChatBot.tsx
+│   │   │   ├── ChatBot.tsx # Floating agent widget — streams via SSE
 │   │   │   └── ...
-│   │   ├── pages/         # HomePage, FeaturesPage, ToolPage, WorkflowsPage, etc.
-│   │   ├── services/      # API client (axios + JWT auto-refresh)
+│   │   ├── hooks/
+│   │   │   └── useAgentChat.ts # Reducer hook driving the streaming UX
+│   │   ├── pages/
+│   │   │   ├── AgentPage.tsx   # Full-screen agent workspace
+│   │   │   └── ...
+│   │   ├── services/
+│   │   │   ├── agents.ts       # Typed client + SSE parser
+│   │   │   └── api.ts          # API client (axios + JWT auto-refresh)
 │   │   ├── store/         # Zustand auth store
-│   │   └── App.tsx
+│   │   └── App.tsx        # Lazy-loaded routes + Suspense
 │   └── package.json
+├── docs/
+│   ├── AGENTS.md          # Agentic AI architecture, env vars, tools, workflows, testing
+│   └── ...
 ├── nginx/                 # Nginx configs
 ├── scripts/               # Deployment & setup scripts
 ├── systemd/               # Systemd service files

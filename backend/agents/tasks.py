@@ -529,3 +529,39 @@ def evaluate_agent_reliability_alerts(self):
         'active_stalled_trigger_alerts': len(active_stale_trigger_keys),
         'active_connector_auth_alerts': len(active_connector_auth_keys),
     }
+
+
+# ─── Chat runtime maintenance ─────────────────────────────────────────────
+
+
+@shared_task(bind=True, name='agents.tasks.cleanup_stale_conversations')
+def cleanup_stale_conversations(self, *, age_days: int | None = None):
+    """Auto-archive empty / abandoned chat conversations.
+
+    Runs daily from Celery Beat. We archive instead of deleting so users
+    can recover history if they later open the archived view. Hard delete
+    is reserved for the user's explicit "delete" action in the UI.
+
+    A conversation is considered stale when *all* of the following hold:
+
+    1. ``last_message_at`` is older than ``age_days`` (default: 30 days).
+    2. It is not yet archived.
+    3. It either has no messages, or its most recent message is older than
+       the same threshold.
+    """
+    from agents.models import Conversation
+
+    threshold_days = age_days if age_days is not None else getattr(
+        settings, 'AGENTS_STALE_CONVERSATION_DAYS', 30,
+    )
+    cutoff = timezone.now() - timedelta(days=threshold_days)
+
+    qs = Conversation.objects.filter(
+        archived_at__isnull=True,
+    ).filter(
+        Q(last_message_at__lt=cutoff)
+        | (Q(last_message_at__isnull=True) & Q(created_at__lt=cutoff))
+    )
+
+    archived_count = qs.update(archived_at=timezone.now())
+    return {'archived': archived_count, 'cutoff': cutoff.isoformat()}

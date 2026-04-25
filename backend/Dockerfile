@@ -36,4 +36,8 @@ USER app
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8000/health || exit 1
 
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "4", "--threads", "2", "--timeout", "120", "core.wsgi:application"]
+# Run gunicorn — single CMD; tune workers/threads via env.
+# Use sync workers + threading for IO-bound LLM workloads. timeout=120 gives
+# enough headroom for non-streaming LLM calls; streaming uses StreamingHttpResponse
+# and does not need a higher timeout because the connection stays active.
+CMD ["sh", "-c", "gunicorn core.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-4} --threads ${GUNICORN_THREADS:-4} --timeout ${GUNICORN_TIMEOUT:-120} --access-logfile - --error-logfile -"]

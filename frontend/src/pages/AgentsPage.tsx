@@ -205,6 +205,116 @@ const statusBadge: Record<RunItem['status'], string> = {
   cancelled: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300',
 };
 
+// Step config editor — extracted as a sub-component so the local ``useState``
+// hook satisfies the rules-of-hooks lint rule. Renders either a raw JSON
+// textarea (used when the tool has no schema, or when the user explicitly
+// switches into raw mode) or a structured per-field form derived from the
+// tool's ``input_schema``.
+interface StepConfigEditorProps {
+  step: WorkflowStep;
+  idx: number;
+  schema?: Record<string, string>;
+  updateStepField: (index: number, field: keyof WorkflowStep, value: unknown) => void;
+  updateStepConfigFromText: (index: number, text: string) => void;
+}
+
+const StepConfigEditor: React.FC<StepConfigEditorProps> = ({
+  step,
+  idx,
+  schema,
+  updateStepField,
+  updateStepConfigFromText,
+}) => {
+  const hasSchema = !!schema && Object.keys(schema).length > 0;
+  const [showRawJson, setShowRawJson] = useState(!hasSchema);
+  const cfg: Record<string, any> = (step.config as Record<string, any>) || {};
+
+  if (showRawJson || !hasSchema) {
+    return (
+      <div className="md:col-span-6">
+        {hasSchema && (
+          <button
+            type="button"
+            onClick={() => setShowRawJson(false)}
+            className="text-xs text-primary-600 hover:underline mb-1"
+          >
+            Switch to form fields
+          </button>
+        )}
+        <textarea
+          className="input w-full min-h-[64px] font-mono text-xs"
+          value={JSON.stringify(cfg, null, 2)}
+          onChange={(e) => updateStepConfigFromText(idx, e.target.value)}
+          placeholder="config JSON"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="md:col-span-6 space-y-2">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Config</span>
+        <button
+          type="button"
+          onClick={() => setShowRawJson(true)}
+          className="text-xs text-primary-600 hover:underline"
+        >
+          Edit Raw JSON
+        </button>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {Object.entries(schema!).map(([field, fieldType]) => (
+          <div key={field}>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">
+              {field} <span className="text-gray-400">({fieldType})</span>
+            </label>
+            {fieldType === 'boolean' ? (
+              <input
+                type="checkbox"
+                checked={Boolean(cfg[field])}
+                onChange={(e) => updateStepField(idx, 'config', { ...cfg, [field]: e.target.checked })}
+              />
+            ) : fieldType === 'integer' ? (
+              <input
+                type="number"
+                className="input text-xs w-full"
+                value={cfg[field] ?? ''}
+                onChange={(e) =>
+                  updateStepField(idx, 'config', {
+                    ...cfg,
+                    [field]: e.target.value ? Number(e.target.value) : undefined,
+                  })
+                }
+              />
+            ) : fieldType === 'array' ? (
+              <input
+                type="text"
+                className="input text-xs w-full"
+                value={Array.isArray(cfg[field]) ? cfg[field].join(', ') : cfg[field] ?? ''}
+                placeholder="comma-separated values"
+                onChange={(e) =>
+                  updateStepField(idx, 'config', {
+                    ...cfg,
+                    [field]: e.target.value.split(',').map((s) => s.trim()).filter(Boolean),
+                  })
+                }
+              />
+            ) : (
+              <input
+                type="text"
+                className="input text-xs w-full"
+                value={cfg[field] ?? ''}
+                onChange={(e) => updateStepField(idx, 'config', { ...cfg, [field]: e.target.value })}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const AgentsPage: React.FC = () => {
   usePageTitle('AI Agents', 'Run and monitor autonomous AI workflows in Montlify.');
   const qc = useQueryClient();
@@ -576,28 +686,9 @@ const AgentsPage: React.FC = () => {
     onError: (e: any) => toast.error(e?.message || 'Failed to create template'),
   });
 
-  const updateTemplateMutation = useMutation({
-    mutationFn: async () => {
-      if (!builderTemplateSlug) {
-        throw new Error('Select a template first');
-      }
-      if (!parsedBuilderDefinition) {
-        throw new Error('Template definition JSON is invalid');
-      }
-
-      return apiClient.patch<TemplateDetail>(`/agents/templates/${builderTemplateSlug}/`, {
-        name: builderTemplateName,
-        description: builderTemplateDescription,
-        definition_json: parsedBuilderDefinition,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Template updated');
-      qc.invalidateQueries({ queryKey: ['agent-templates'] });
-      qc.invalidateQueries({ queryKey: ['agent-template-detail', builderTemplateSlug] });
-    },
-    onError: (e: any) => toast.error(e?.message || 'Failed to update template (must be your custom template)'),
-  });
+  // NOTE: a previous unversioned ``updateTemplateMutation`` was replaced by
+  // ``updateTemplateWithVersionMutation`` below, which carries the
+  // ``bump_version`` flag and supersedes it.
 
   const updateTemplateWithVersionMutation = useMutation({
     mutationFn: async () => {
@@ -1159,70 +1250,13 @@ const AgentsPage: React.FC = () => {
                           </select>
                         )}
 
-                        {(() => {
-                          const schema = toolMetaMap[step.action]?.input_schema;
-                          const hasSchema = schema && Object.keys(schema).length > 0;
-                          const [showRawJson, setShowRawJson] = React.useState(!hasSchema);
-                          if (showRawJson || !hasSchema) {
-                            return (
-                              <div className="md:col-span-6">
-                                {hasSchema && (
-                                  <button type="button" onClick={() => setShowRawJson(false)} className="text-xs text-primary-600 hover:underline mb-1">Switch to form fields</button>
-                                )}
-                                <textarea
-                                  className="input w-full min-h-[64px] font-mono text-xs"
-                                  value={JSON.stringify(step.config || {}, null, 2)}
-                                  onChange={(e) => updateStepConfigFromText(idx, e.target.value)}
-                                  placeholder="config JSON"
-                                />
-                              </div>
-                            );
-                          }
-                          return (
-                            <div className="md:col-span-6 space-y-2">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Config</span>
-                                <button type="button" onClick={() => setShowRawJson(true)} className="text-xs text-primary-600 hover:underline">Edit Raw JSON</button>
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {Object.entries(schema!).map(([field, fieldType]) => (
-                                  <div key={field}>
-                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-0.5">{field} <span className="text-gray-400">({fieldType})</span></label>
-                                    {fieldType === 'boolean' ? (
-                                      <input
-                                        type="checkbox"
-                                        checked={Boolean((step.config || {})[field])}
-                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.checked })}
-                                      />
-                                    ) : fieldType === 'integer' ? (
-                                      <input
-                                        type="number"
-                                        className="input text-xs w-full"
-                                        value={(step.config || {})[field] ?? ''}
-                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value ? Number(e.target.value) : undefined })}
-                                      />
-                                    ) : fieldType === 'array' ? (
-                                      <input
-                                        type="text"
-                                        className="input text-xs w-full"
-                                        value={Array.isArray((step.config || {})[field]) ? (step.config || {})[field].join(', ') : (step.config || {})[field] ?? ''}
-                                        placeholder="comma-separated values"
-                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
-                                      />
-                                    ) : (
-                                      <input
-                                        type="text"
-                                        className="input text-xs w-full"
-                                        value={(step.config || {})[field] ?? ''}
-                                        onChange={(e) => updateStepField(idx, 'config', { ...(step.config || {}), [field]: e.target.value })}
-                                      />
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })()}
+                        <StepConfigEditor
+                          step={step}
+                          idx={idx}
+                          schema={toolMetaMap[step.action]?.input_schema}
+                          updateStepField={updateStepField}
+                          updateStepConfigFromText={updateStepConfigFromText}
+                        />
                         <button
                           onClick={() => removeStep(idx)}
                           className="text-xs rounded-md border border-red-300 text-red-600 px-2 py-1 hover:bg-red-50 md:col-span-1"

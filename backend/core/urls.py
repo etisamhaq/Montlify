@@ -22,9 +22,10 @@ _api_routes = [
 urlpatterns = [
     path('admin/', admin.site.urls),
 
-    # Versioned API (preferred)
+    # Versioned API (preferred). New clients MUST use /api/v1/; the unversioned
+    # /api/ prefix is kept for backward compatibility and will be deprecated in
+    # a future release.
     path('api/v1/', include((_api_routes, 'api-v1'))),
-    # Unversioned API (backward compat -- migrate clients to /api/v1/ over time)
     path('api/', include(_api_routes)),
 
     path('monitoring/', include('monitoring.urls')),

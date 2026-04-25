@@ -38,10 +38,22 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.MD5PasswordHasher',
 ]
 
-# Disable throttling during tests (keep rates for ScopedRateThrottle scopes)
+# Disable throttling during tests (keep rates for ScopedRateThrottle scopes
+# and any explicitly attached throttle classes).
 REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = []  # noqa: F405
 REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {  # noqa: F405
+    # SimpleRateThrottle subclasses (AnonRateThrottle / UserRateThrottle) are
+    # attached on a few enterprise endpoints (e.g. SSO assertion); they
+    # require the matching scope rate to be set even when DRF defaults are
+    # empty, so we provide generous numbers here.
+    'anon': '10000/hour',
+    'user': '10000/hour',
     'community_upload': '10000/hour',
+    # The agents chat endpoints attach UserRateThrottle subclasses explicitly,
+    # so the rates must also be defined even when the default throttle list
+    # is empty.
+    'agent_chat': '10000/hour',
+    'agent_workflow': '10000/hour',
 }
 
 # Strip heavy middleware that depends on Redis / external services

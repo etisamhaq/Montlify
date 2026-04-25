@@ -371,20 +371,19 @@ def monitor_api_keys():
 @shared_task(name='tools.warm_cache')
 def warm_cache_task(tool_name: str, queries: list):
     """
-    Warm the cache with common queries
+    Warm the cache with common queries.
+
+    Dispatches each query as an async subtask so warming a long list does not
+    block the beat scheduler / worker that picked up the parent task. The parent
+    returns the count of successfully *enqueued* subtasks.
     """
-    cache_service = get_cache_service()
-    client_pool = get_client_pool()
-    
-    success_count = 0
+    enqueued = 0
     for query in queries:
         try:
-            # Process and cache the query
-            result = process_ai_request(tool_name, None, query)
-            if result.get('success'):
-                success_count += 1
+            process_ai_request.delay(tool_name, None, query)
+            enqueued += 1
         except Exception as e:
-            logger.error(f"Cache warming error for {tool_name}: {e}")
-    
-    logger.info(f"Warmed cache for {tool_name}: {success_count}/{len(queries)} successful")
-    return success_count
+            logger.error(f"Cache warming enqueue error for {tool_name}: {e}")
+
+    logger.info(f"Cache warming for {tool_name}: enqueued {enqueued}/{len(queries)} subtasks")
+    return enqueued

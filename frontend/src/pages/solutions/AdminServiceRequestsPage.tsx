@@ -60,13 +60,16 @@ const AdminServiceRequestsPage: React.FC = () => {
   const [editNotes, setEditNotes] = useState<Record<string, string>>({});
   const [editUrl, setEditUrl] = useState<Record<string, string>>({});
 
-  if (!user?.is_staff) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
+  // Build the query string up-front so the ``useQuery`` key + URL stay in
+  // sync when filters change.
   const params = new URLSearchParams();
   if (filterStatus) params.append('status', filterStatus);
   if (filterType) params.append('service_type', filterType);
+
+  // Hooks must be called unconditionally; the staff redirect happens *after*
+  // we've registered all hooks. We also gate the actual query on staff status
+  // via ``enabled`` so non-staff users never hit the admin endpoint.
+  const isStaff = !!user?.is_staff;
 
   const { data: requests, isLoading } = useQuery<ServiceRequest[]>({
     queryKey: ['admin-service-requests', filterStatus, filterType],
@@ -74,6 +77,7 @@ const AdminServiceRequestsPage: React.FC = () => {
       const res = await apiClient.get(`/solutions/admin/requests/?${params.toString()}`);
       return (res as any).results || res;
     },
+    enabled: isStaff,
   });
 
   const updateMutation = useMutation({
@@ -86,6 +90,10 @@ const AdminServiceRequestsPage: React.FC = () => {
     },
     onError: () => toast.error('Failed to update'),
   });
+
+  if (!isStaff) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleStatusChange = (id: string, newStatus: string) => {
     updateMutation.mutate({ id, data: { status: newStatus } });

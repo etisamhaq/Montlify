@@ -10,7 +10,6 @@ import {
   BookOpenIcon,
   DocumentTextIcon,
   ChevronDownIcon,
-  ChevronUpIcon,
   CheckCircleIcon,
   LightBulbIcon,
   ClipboardDocumentListIcon

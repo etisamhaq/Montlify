@@ -1,8 +1,7 @@
 import React from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { toast } from 'react-hot-toast';
 import { apiClient } from '../../services/api';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import SEOHead from '../../components/SEOHead';
@@ -41,18 +40,12 @@ interface Listing {
   created_at: string;
 }
 
-interface Purchase {
-  id: string;
-  listing: string;
-  buyer: string;
-  amount_usd: string;
-  status: string;
-  created_at: string;
-}
+// NOTE: A previous ``Purchase`` interface and ``settleMutation`` were defined
+// here as scaffolding for an in-dashboard settlement action that was later
+// moved to a dedicated admin view. They were dead code and have been removed.
 
 const SellerDashboardPage: React.FC = () => {
   usePageTitle('Seller Dashboard');
-  const qc = useQueryClient();
 
   const { data: analytics, isLoading: analyticsLoading } = useQuery<Analytics>({
     queryKey: ['marketplace-analytics'],
@@ -62,16 +55,6 @@ const SellerDashboardPage: React.FC = () => {
   const { data: listings } = useQuery<Listing[]>({
     queryKey: ['agent-marketplace-listings'],
     queryFn: () => apiClient.get('/agents/marketplace/listings/'),
-  });
-
-  const settleMutation = useMutation({
-    mutationFn: ({ purchaseId, action }: { purchaseId: string; action: string }) =>
-      apiClient.post(`/agents/marketplace/purchases/${purchaseId}/${action}/`),
-    onSuccess: (_, vars) => {
-      toast.success(`Settlement ${vars.action === 'settle' ? 'completed' : 'refunded'}.`);
-      qc.invalidateQueries({ queryKey: ['marketplace-analytics'] });
-    },
-    onError: (err: any) => toast.error(err.response?.data?.error || 'Action failed.'),
   });
 
   const stats = [
