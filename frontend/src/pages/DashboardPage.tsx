@@ -195,30 +195,30 @@ const DashboardPage: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 animate-pulse">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-8 flex justify-between items-center">
           <div>
-            <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-64 mb-2"></div>
-            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-80"></div>
+            <div className="skeleton mb-2 h-8 w-64"></div>
+            <div className="skeleton h-4 w-80"></div>
           </div>
-          <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded w-24"></div>
+          <div className="skeleton h-10 w-24 rounded-xl"></div>
         </div>
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <div key={i} className="card">
               <div className="flex items-center">
-                <div className="h-6 w-6 bg-gray-200 dark:bg-gray-700 rounded"></div>
-                <div className="ml-5 flex-1">
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-24 mb-2"></div>
-                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-20"></div>
+                <div className="skeleton h-12 w-12 rounded-xl"></div>
+                <div className="ml-4 flex-1">
+                  <div className="skeleton mb-2 h-4 w-24"></div>
+                  <div className="skeleton h-6 w-20"></div>
                 </div>
               </div>
             </div>
           ))}
         </div>
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="card h-64 bg-gray-100 dark:bg-gray-800"></div>
-          <div className="card h-64 bg-gray-100 dark:bg-gray-800"></div>
+          <div className="skeleton h-64 rounded-2xl"></div>
+          <div className="skeleton h-64 rounded-2xl"></div>
         </div>
       </div>
     );
@@ -227,10 +227,10 @@ const DashboardPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       {/* Welcome Section */}
-      <div className="mb-8 flex justify-between items-center">
+      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-            Welcome back, {user?.first_name || 'User'}!
+          <h1 className="text-3xl font-bold tracking-tightish text-gray-900 dark:text-white">
+            Welcome back, <span className="heading-gradient">{user?.first_name || 'User'}</span>
           </h1>
           <p className="mt-2 text-gray-600 dark:text-gray-400">
             Here's an overview of your writing activity.
@@ -238,9 +238,9 @@ const DashboardPage: React.FC = () => {
         </div>
         <button
           onClick={handleRefresh}
-          className="btn btn-outline flex items-center"
+          className="btn btn-outline self-start sm:self-auto"
         >
-          <ArrowPathIcon className="h-4 w-4 mr-2" />
+          <ArrowPathIcon className="h-4 w-4" />
           Refresh
         </button>
       </div>
@@ -253,16 +253,16 @@ const DashboardPage: React.FC = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: index * 0.1 }}
-            className="card"
+            className="card card-hover"
           >
             <div className="flex items-center">
-              <div className="flex-shrink-0">
+              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-accent-50 dark:from-primary-900/40 dark:to-accent-900/30">
                 <stat.icon
-                  className="h-6 w-6 text-gray-400"
+                  className="h-6 w-6 text-primary-600 dark:text-primary-400"
                   aria-hidden="true"
                 />
               </div>
-              <div className="ml-5 w-0 flex-1">
+              <div className="ml-4 w-0 flex-1">
                 <dl>
                   <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
                     {stat.name}
@@ -392,12 +392,12 @@ const DashboardPage: React.FC = () => {
               <Link
                 key={tool.id}
                 to={`/tools/${tool.id}`}
-                className="card hover:shadow-lg transition-shadow duration-200 group"
+                className="card card-interactive group"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center">
-                    <div className="flex-shrink-0">
-                      <SparklesIcon className="h-10 w-10 text-primary-600 group-hover:text-primary-700" />
+                    <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl bg-primary-50 dark:bg-primary-900/30">
+                      <SparklesIcon className="h-6 w-6 text-primary-600 dark:text-primary-400" />
                     </div>
                     <div className="ml-4">
                       <h3 className="text-lg font-medium text-gray-900 dark:text-white">

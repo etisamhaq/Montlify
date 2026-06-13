@@ -1,7 +1,15 @@
 import React, { Fragment } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Disclosure, Menu, Transition } from '@headlessui/react';
-import { Bars3Icon, XMarkIcon, UserCircleIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
+import {
+  Bars3Icon,
+  XMarkIcon,
+  UserCircleIcon,
+  SunIcon,
+  MoonIcon,
+  ArrowRightOnRectangleIcon,
+  GiftIcon,
+} from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useTheme } from '../contexts/ThemeContext';
 import CoinDisplay from './rewards/CoinDisplay';
@@ -32,23 +40,26 @@ const Header: React.FC = () => {
   };
 
   return (
-    <Disclosure as="nav" className="bg-white shadow dark:bg-gray-800">
+    <Disclosure
+      as="nav"
+      className="sticky top-0 z-40 border-b border-gray-200/70 bg-white/80 backdrop-blur-lg supports-[backdrop-filter]:bg-white/70 dark:border-gray-800/70 dark:bg-gray-900/80 dark:supports-[backdrop-filter]:bg-gray-900/70"
+    >
       {({ open }) => (
         <>
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex h-16 justify-between">
               <div className="flex">
-                <Link to="/" className="flex flex-shrink-0 items-center">
+                <Link to="/" className="flex flex-shrink-0 items-center gap-2 group">
                   <img
                     src="/logo.jpg"
                     alt="Montlify"
-                    className="h-8 w-8 rounded-md"
+                    className="h-8 w-8 rounded-lg ring-1 ring-gray-200 transition-transform duration-200 group-hover:scale-105 dark:ring-gray-700"
                   />
-                  <span className="ml-2 text-xl font-bold text-gray-900 dark:text-white">
+                  <span className="text-xl font-bold tracking-tightish text-gray-900 dark:text-white">
                     Montlify
                   </span>
                 </Link>
-                <div className="hidden sm:ml-6 sm:flex sm:space-x-8">
+                <div className="hidden sm:ml-8 sm:flex sm:items-center sm:gap-1">
                   {navigation
                     .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
                     .map((item) => {
@@ -60,23 +71,26 @@ const Header: React.FC = () => {
                         <Link
                           key={item.name}
                           to={item.href}
-                          className={`inline-flex items-center border-b-2 px-1 pt-1 text-sm font-medium transition-colors ${
+                          className={`relative inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                             isActive
-                              ? 'border-primary-500 text-gray-900 dark:text-white'
-                              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white'
+                              ? 'text-primary-700 dark:text-primary-300'
+                              : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white'
                           }`}
                         >
                           {item.name}
+                          {isActive && (
+                            <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-gradient-to-r from-primary-600 to-accent-600" />
+                          )}
                         </Link>
                       );
                     })}
                 </div>
               </div>
-              <div className="hidden sm:ml-6 sm:flex sm:items-center">
+              <div className="hidden sm:ml-6 sm:flex sm:items-center sm:gap-2">
                 {/* Dark Mode Toggle */}
                 <button
                   onClick={toggleDarkMode}
-                  className="p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-300 dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                  className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
                   aria-label="Toggle dark mode"
                 >
                   {darkMode ? (
@@ -87,23 +101,23 @@ const Header: React.FC = () => {
                 </button>
 
                 {/* Coin Display */}
-                <div className="ml-2">
-                  <CoinDisplay />
-                </div>
+                <CoinDisplay />
 
                 {isAuthenticated ? (
-                  <Menu as="div" className="relative ml-3">
+                  <Menu as="div" className="relative ml-1">
                     <div>
-                      <Menu.Button className="flex rounded-full bg-white dark:bg-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
+                      <Menu.Button className="flex rounded-full text-sm transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900">
                         <span className="sr-only">Open user menu</span>
                         {user?.avatar ? (
                           <img
-                            className="h-8 w-8 rounded-full"
+                            className="h-9 w-9 rounded-full ring-2 ring-white dark:ring-gray-800"
                             src={user.avatar}
                             alt={user.first_name}
                           />
                         ) : (
-                          <UserCircleIcon className="h-8 w-8 text-gray-400" />
+                          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-accent-600 text-sm font-semibold text-white">
+                            {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
+                          </span>
                         )}
                       </Menu.Button>
                     </div>
@@ -116,15 +130,24 @@ const Header: React.FC = () => {
                       leaveFrom="transform opacity-100 scale-100"
                       leaveTo="transform opacity-0 scale-95"
                     >
-                      <Menu.Items className="absolute right-0 z-10 mt-2 w-48 origin-top-right rounded-md bg-white py-1 shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none dark:bg-gray-700">
+                      <Menu.Items className="absolute right-0 z-10 mt-2 w-56 origin-top-right overflow-hidden rounded-2xl border border-gray-200 bg-white py-1.5 shadow-elevated focus:outline-none dark:border-gray-700 dark:bg-gray-800">
+                        <div className="border-b border-gray-100 px-4 py-3 dark:border-gray-700">
+                          <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                            {user?.first_name} {user?.last_name}
+                          </p>
+                          <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+                            {user?.email}
+                          </p>
+                        </div>
                         <Menu.Item>
                           {({ active }) => (
                             <Link
                               to="/profile"
                               className={`${
-                                active ? 'bg-gray-100 dark:bg-gray-600' : ''
-                              } block px-4 py-2 text-sm text-gray-700 dark:text-gray-200`}
+                                active ? 'bg-gray-100 dark:bg-gray-700' : ''
+                              } flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200`}
                             >
+                              <UserCircleIcon className="h-5 w-5 text-gray-400" />
                               Your Profile
                             </Link>
                           )}
@@ -134,21 +157,24 @@ const Header: React.FC = () => {
                             <Link
                               to="/referrals"
                               className={`${
-                                active ? 'bg-gray-100 dark:bg-gray-600' : ''
-                              } block px-4 py-2 text-sm text-gray-700 dark:text-gray-200`}
+                                active ? 'bg-gray-100 dark:bg-gray-700' : ''
+                              } flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200`}
                             >
-                              🎁 Refer a Friend
+                              <GiftIcon className="h-5 w-5 text-gray-400" />
+                              Refer a Friend
                             </Link>
                           )}
                         </Menu.Item>
+                        <div className="my-1 border-t border-gray-100 dark:border-gray-700" />
                         <Menu.Item>
                           {({ active }) => (
                             <button
                               onClick={handleLogout}
                               className={`${
-                                active ? 'bg-gray-100 dark:bg-gray-600' : ''
-                              } block w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-200`}
+                                active ? 'bg-gray-100 dark:bg-gray-700' : ''
+                              } flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-gray-700 dark:text-gray-200`}
                             >
+                              <ArrowRightOnRectangleIcon className="h-5 w-5 text-gray-400" />
                               Sign out
                             </button>
                           )}
@@ -157,24 +183,31 @@ const Header: React.FC = () => {
                     </Transition>
                   </Menu>
                 ) : (
-                  <div className="flex items-center space-x-4">
+                  <div className="flex items-center gap-2">
                     <Link
                       to="/login"
-                      className="text-gray-500 hover:text-gray-700 dark:text-gray-300 dark:hover:text-white"
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                     >
                       Sign in
                     </Link>
                     <Link
                       to="/register"
-                      className="btn btn-primary"
+                      className="btn btn-gradient"
                     >
                       Get Started
                     </Link>
                   </div>
                 )}
               </div>
-              <div className="-mr-2 flex items-center sm:hidden">
-                <Disclosure.Button className="inline-flex items-center justify-center rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500">
+              <div className="-mr-2 flex items-center gap-1 sm:hidden">
+                <button
+                  onClick={toggleDarkMode}
+                  className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                  aria-label="Toggle dark mode"
+                >
+                  {darkMode ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
+                </button>
+                <Disclosure.Button className="inline-flex items-center justify-center rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-gray-400 dark:hover:bg-gray-800">
                   <span className="sr-only">Open main menu</span>
                   {open ? (
                     <XMarkIcon className="block h-6 w-6" aria-hidden="true" />
@@ -186,8 +219,8 @@ const Header: React.FC = () => {
             </div>
           </div>
 
-          <Disclosure.Panel className="sm:hidden">
-            <div className="space-y-1 pb-3 pt-2">
+          <Disclosure.Panel className="border-t border-gray-200 bg-white sm:hidden dark:border-gray-800 dark:bg-gray-900">
+            <div className="space-y-1 px-3 pb-3 pt-3">
               {navigation
                 .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
                 .map((item) => {
@@ -196,99 +229,95 @@ const Header: React.FC = () => {
                       ? location.pathname === '/'
                       : location.pathname.startsWith(item.href);
                   return (
-                    <Link
+                    <Disclosure.Button
                       key={item.name}
+                      as={Link}
                       to={item.href}
-                      className={`block border-l-4 py-2 pl-3 pr-4 text-base font-medium transition-colors ${
+                      className={`block rounded-lg px-3 py-2.5 text-base font-medium transition-colors ${
                         isActive
-                          ? 'border-primary-500 bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300'
-                          : 'border-transparent text-gray-500 hover:border-gray-300 hover:bg-gray-50 hover:text-gray-700 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
+                          ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white'
                       }`}
                     >
                       {item.name}
-                    </Link>
+                    </Disclosure.Button>
                   );
                 })}
             </div>
-            <div className="border-t border-gray-200 pb-3 pt-4 dark:border-gray-700">
-              {/* Dark Mode Toggle for Mobile */}
-              <div className="px-4 pb-3 space-y-1">
-                <button
-                  onClick={toggleDarkMode}
-                  className="flex items-center w-full px-3 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white rounded-md"
-                >
-                  {darkMode ? (
-                    <SunIcon className="h-5 w-5 mr-3" />
-                  ) : (
-                    <MoonIcon className="h-5 w-5 mr-3" />
-                  )}
-                  {darkMode ? 'Light Mode' : 'Dark Mode'}
-                </button>
-                {/* Coin Display for Mobile */}
-                {isAuthenticated && (
-                  <div className="px-3 py-2">
-                    <CoinDisplay />
-                  </div>
-                )}
-              </div>
+            <div className="border-t border-gray-200 pb-3 pt-3 dark:border-gray-800">
+              {/* Coin Display for Mobile */}
+              {isAuthenticated && (
+                <div className="px-4 pb-2">
+                  <CoinDisplay />
+                </div>
+              )}
               {isAuthenticated ? (
                 <>
-                  <div className="flex items-center px-4">
+                  <div className="flex items-center px-4 py-2">
                     <div className="flex-shrink-0">
                       {user?.avatar ? (
                         <img
-                          className="h-10 w-10 rounded-full"
+                          className="h-10 w-10 rounded-full ring-2 ring-white dark:ring-gray-800"
                           src={user.avatar}
                           alt={user.first_name}
                         />
                       ) : (
-                        <UserCircleIcon className="h-10 w-10 text-gray-400" />
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-accent-600 text-base font-semibold text-white">
+                          {(user?.first_name?.[0] || user?.email?.[0] || 'U').toUpperCase()}
+                        </span>
                       )}
                     </div>
-                    <div className="ml-3">
-                      <div className="text-base font-medium text-gray-800 dark:text-white">
+                    <div className="ml-3 min-w-0">
+                      <div className="truncate text-base font-medium text-gray-800 dark:text-white">
                         {user?.first_name} {user?.last_name}
                       </div>
-                      <div className="text-sm font-medium text-gray-500 dark:text-gray-300">
+                      <div className="truncate text-sm font-medium text-gray-500 dark:text-gray-400">
                         {user?.email}
                       </div>
                     </div>
                   </div>
-                  <div className="mt-3 space-y-1">
-                    <Link
+                  <div className="mt-1 space-y-1 px-3">
+                    <Disclosure.Button
+                      as={Link}
                       to="/profile"
-                      className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                     >
+                      <UserCircleIcon className="h-5 w-5 text-gray-400" />
                       Your Profile
-                    </Link>
-                    <Link
+                    </Disclosure.Button>
+                    <Disclosure.Button
+                      as={Link}
                       to="/referrals"
-                      className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                     >
-                      🎁 Refer a Friend
-                    </Link>
+                      <GiftIcon className="h-5 w-5 text-gray-400" />
+                      Refer a Friend
+                    </Disclosure.Button>
                     <button
                       onClick={handleLogout}
-                      className="block w-full px-4 py-2 text-left text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                     >
+                      <ArrowRightOnRectangleIcon className="h-5 w-5 text-gray-400" />
                       Sign out
                     </button>
                   </div>
                 </>
               ) : (
-                <div className="mt-3 space-y-1">
-                  <Link
+                <div className="space-y-2 px-3">
+                  <Disclosure.Button
+                    as={Link}
                     to="/login"
-                    className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                    className="block rounded-lg px-3 py-2.5 text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
                   >
                     Sign in
-                  </Link>
-                  <Link
+                  </Disclosure.Button>
+                  <Disclosure.Button
+                    as={Link}
                     to="/register"
-                    className="block px-4 py-2 text-base font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                    className="btn btn-gradient w-full"
                   >
                     Get Started
-                  </Link>
+                  </Disclosure.Button>
                 </div>
               )}
             </div>

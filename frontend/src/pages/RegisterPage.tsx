@@ -87,7 +87,7 @@ const RegisterPage: React.FC = () => {
   // ── Verification screen after registration ──
   if (showVerification) {
     return (
-      <div className="w-full text-center">
+      <div className="w-full card text-center sm:p-8">
         <motion.div
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -108,7 +108,7 @@ const RegisterPage: React.FC = () => {
             {registeredEmail}
           </p>
 
-          <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 mb-6 text-left">
+          <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/40 rounded-xl p-4 mb-6 text-left">
             <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-300 mb-2">What to do next:</h3>
             <ol className="text-sm text-blue-700 dark:text-blue-400 space-y-1 list-decimal list-inside">
               <li>Open your email inbox</li>
@@ -157,8 +157,8 @@ const RegisterPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full">
-      <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
+    <div className="w-full card sm:p-8">
+      <h2 className="text-3xl font-bold tracking-tightish text-gray-900 dark:text-white">
         Create your account
       </h2>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -203,7 +203,7 @@ const RegisterPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-md bg-red-50 dark:bg-red-900/30 p-4"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/30"
           >
             <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
           </motion.div>

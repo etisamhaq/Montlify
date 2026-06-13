@@ -1,26 +1,33 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { CheckIcon } from '@heroicons/react/24/outline';
 
 const AuthLayout: React.FC = () => {
+  const highlights = [
+    '33+ AI tools in one platform',
+    'No credit card required to start',
+    'Cancel anytime — just $5/month',
+  ];
+
   return (
-    <div className="min-h-screen flex">
+    <div className="flex min-h-screen bg-gray-50 dark:bg-gray-950">
       {/* Left side - Auth form */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full">
+      <div className="flex flex-1 flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+        <div className="w-full max-w-md">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <div className="text-center mb-8">
-              <Link to="/" className="inline-flex items-center">
+            <div className="mb-8 text-center">
+              <Link to="/" className="inline-flex items-center gap-2">
                 <img
                   src="/logo.jpg"
                   alt="Montlify"
-                  className="w-12 h-12 rounded-lg"
+                  className="h-11 w-11 rounded-xl ring-1 ring-gray-200 dark:ring-gray-700"
                 />
-                <span className="ml-2 text-2xl font-bold text-gray-900 dark:text-white">
+                <span className="text-2xl font-bold tracking-tightish text-gray-900 dark:text-white">
                   Montlify
                 </span>
               </Link>
@@ -30,27 +37,48 @@ const AuthLayout: React.FC = () => {
         </div>
       </div>
 
-      {/* Right side - Background image/pattern */}
-      <div className="hidden lg:block lg:flex-1 relative">
-        <div className="absolute inset-0 bg-gradient-to-br from-primary-500 to-primary-700">
-          <div className="absolute inset-0 bg-black opacity-10"></div>
-          <div className="absolute inset-0 flex items-center justify-center p-12">
-            <div className="text-white text-center">
-              <h2 className="text-4xl font-bold mb-4">
-                Transform Your Writing with AI
+      {/* Right side - Brand panel */}
+      <div className="relative hidden lg:block lg:flex-1">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary-600 via-primary-700 to-accent-700">
+          {/* Decorative blobs */}
+          <div className="absolute inset-0 overflow-hidden">
+            <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-accent-400/20 blur-3xl" />
+          </div>
+
+          <div className="relative flex h-full items-center justify-center p-12">
+            <div className="max-w-md text-white">
+              <h2 className="text-4xl font-bold leading-tight">
+                Transform your work with AI
               </h2>
-              <p className="text-xl opacity-90 max-w-md">
-                Access powerful AI tools to enhance your writing, improve grammar,
-                and create compelling content effortlessly.
+              <p className="mt-4 text-lg leading-relaxed text-white/85">
+                Access a powerful suite of AI tools to enhance your writing,
+                research, and content — effortlessly.
               </p>
-              <div className="mt-8 flex justify-center space-x-8">
-                <div className="text-center">
+
+              <ul className="mt-8 space-y-3">
+                {highlights.map((item) => (
+                  <li key={item} className="flex items-center gap-3 text-white/90">
+                    <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-white/20">
+                      <CheckIcon className="h-4 w-4" />
+                    </span>
+                    <span className="text-sm font-medium">{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-10 flex gap-10 border-t border-white/15 pt-8">
+                <div>
                   <div className="text-3xl font-bold">33+</div>
-                  <div className="text-sm opacity-75">AI Tools</div>
+                  <div className="text-sm text-white/70">AI Tools</div>
                 </div>
-                <div className="text-center">
+                <div>
                   <div className="text-3xl font-bold">20+</div>
-                  <div className="text-sm opacity-75">Languages</div>
+                  <div className="text-sm text-white/70">Languages</div>
+                </div>
+                <div>
+                  <div className="text-3xl font-bold">$5</div>
+                  <div className="text-sm text-white/70">Per month</div>
                 </div>
               </div>
             </div>

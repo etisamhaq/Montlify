@@ -88,9 +88,10 @@ const ToolsPage: React.FC = () => {
         jsonLd={tools ? toolListJsonLd(tools) : undefined}
       />
       {/* Header */}
-      <div className="text-center mb-8">
-        <h1 className="text-4xl font-bold text-gray-900 dark:text-white">
-          AI-Powered Writing Tools
+      <div className="text-center mb-10">
+        <span className="badge badge-primary mb-4">33+ AI Tools</span>
+        <h1 className="text-4xl font-bold tracking-tightish text-gray-900 dark:text-white">
+          AI-Powered <span className="heading-gradient">Writing Tools</span>
         </h1>
         <p className="mt-4 text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
           Access 33+ AI-powered tools to enhance your writing, improve grammar,
@@ -141,7 +142,7 @@ const ToolsPage: React.FC = () => {
         <FunnelIcon className="h-4 w-4 text-gray-500 dark:text-gray-400" />
         <button
           onClick={() => setAccessFilter('all')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+          className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
             accessFilter === 'all'
               ? 'bg-primary-600 text-white shadow-sm'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -151,7 +152,7 @@ const ToolsPage: React.FC = () => {
         </button>
         <button
           onClick={() => setAccessFilter('free')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-full text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
             accessFilter === 'free'
               ? 'bg-green-600 text-white shadow-sm'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -161,7 +162,7 @@ const ToolsPage: React.FC = () => {
         </button>
         <button
           onClick={() => setAccessFilter('pro')}
-          className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+          className={`px-4 py-2 rounded-full text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
             accessFilter === 'pro'
               ? 'bg-yellow-600 text-white shadow-sm'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -180,7 +181,7 @@ const ToolsPage: React.FC = () => {
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => { setSelectedPersona(''); setSearchParams({}); }}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+            className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
               !selectedPersona
                 ? 'bg-gray-800 dark:bg-white text-white dark:text-gray-900 shadow-sm'
                 : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -202,7 +203,7 @@ const ToolsPage: React.FC = () => {
                     setSearchParams({});
                   }
                 }}
-                className={`px-4 py-2 rounded-lg text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-all inline-flex items-center gap-1.5 ${
                   isActive
                     ? `bg-gradient-to-r ${colors.gradient} text-white shadow-sm`
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
@@ -240,11 +241,12 @@ const ToolsPage: React.FC = () => {
       ) : isLoading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[...Array(6)].map((_, i) => (
-            <div key={i} className="card animate-pulse">
-              <div className="h-12 w-12 bg-gray-200 dark:bg-gray-700 rounded-lg mb-4"></div>
-              <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mb-2"></div>
-              <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-full mb-4"></div>
-              <div className="h-10 bg-gray-200 dark:bg-gray-700 rounded"></div>
+            <div key={i} className="card">
+              <div className="skeleton mb-4 h-12 w-12 rounded-xl"></div>
+              <div className="skeleton mb-2 h-6 w-3/4"></div>
+              <div className="skeleton mb-1.5 h-4 w-full"></div>
+              <div className="skeleton mb-4 h-4 w-5/6"></div>
+              <div className="skeleton h-10 w-full rounded-xl"></div>
             </div>
           ))}
         </div>

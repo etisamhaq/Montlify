@@ -64,8 +64,8 @@ const LoginPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full">
-      <h2 className="text-3xl font-bold text-gray-900 dark:text-white">
+    <div className="w-full card sm:p-8">
+      <h2 className="text-3xl font-bold tracking-tightish text-gray-900 dark:text-white">
         Welcome back
       </h2>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -96,7 +96,7 @@ const LoginPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-md bg-red-50 dark:bg-red-900/30 p-4"
+            className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/30"
           >
             <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
           </motion.div>
@@ -106,7 +106,7 @@ const LoginPage: React.FC = () => {
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="rounded-md bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-4"
+            className="rounded-xl bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-4"
           >
             <div className="flex items-start gap-3">
               <ExclamationTriangleIcon className="h-5 w-5 text-yellow-600 dark:text-yellow-400 flex-shrink-0 mt-0.5" />
