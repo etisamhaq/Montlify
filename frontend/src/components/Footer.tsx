@@ -37,8 +37,8 @@ const Footer: React.FC = () => {
               <span className="text-lg font-bold text-white">Montlify</span>
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-gray-400">
-              Your AI-powered creative assistant. 33+ tools for writing, education,
-              and productivity — all in one platform.
+              The all-in-one AI platform — 38+ AI tools, AI agents, and automation for
+              writing, research, learning, and business.
             </p>
             <div className="mt-6 flex space-x-4">
               <a

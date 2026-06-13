@@ -5,9 +5,9 @@ import { CheckIcon } from '@heroicons/react/24/outline';
 
 const AuthLayout: React.FC = () => {
   const highlights = [
-    '33+ AI tools in one platform',
+    '38+ AI tools, agents & automation in one platform',
     'No credit card required to start',
-    'Cancel anytime — just $5/month',
+    'Cancel anytime — Pro from just $5/month',
   ];
 
   return (
@@ -49,11 +49,11 @@ const AuthLayout: React.FC = () => {
           <div className="relative flex h-full items-center justify-center p-12">
             <div className="max-w-md text-white">
               <h2 className="text-4xl font-bold leading-tight">
-                Transform your work with AI
+                Your all-in-one AI platform
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-white/85">
-                Access a powerful suite of AI tools to enhance your writing,
-                research, and content — effortlessly.
+                38+ AI tools, AI agents, and automation in a single workspace — to write,
+                research, learn, create, and run your business, effortlessly.
               </p>
 
               <ul className="mt-8 space-y-3">
@@ -69,7 +69,7 @@ const AuthLayout: React.FC = () => {
 
               <div className="mt-10 flex gap-10 border-t border-white/15 pt-8">
                 <div>
-                  <div className="text-3xl font-bold">33+</div>
+                  <div className="text-3xl font-bold">38+</div>
                   <div className="text-sm text-white/70">AI Tools</div>
                 </div>
                 <div>

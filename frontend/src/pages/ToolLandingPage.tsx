@@ -338,8 +338,8 @@ const ToolLandingPage: React.FC = () => {
                 <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-900/30 mb-4">
                   <SparklesIcon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Part of 33+ Tools</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400">One platform, all the AI tools you need for writing, research, and productivity.</p>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Part of 38+ AI Tools</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400">One all-in-one platform with AI tools, agents, and automation for writing, research, learning, and business.</p>
               </motion.div>
             </div>
           </div>

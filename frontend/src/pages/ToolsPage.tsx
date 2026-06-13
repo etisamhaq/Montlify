@@ -38,7 +38,7 @@ const categories = [
 ];
 
 const ToolsPage: React.FC = () => {
-  usePageTitle('AI Writing Tools', 'Browse 33+ AI-powered writing, education, and productivity tools. Filter by category, search, or choose free and pro tools.');
+  usePageTitle('AI Tools', 'Browse 38+ AI-powered tools for writing, content, research, learning, and business — all in one platform. Filter by category, search, or choose free and pro tools.');
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -81,21 +81,21 @@ const ToolsPage: React.FC = () => {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       <SEOHead
-        title="AI Writing Tools"
-        description="Browse 33+ AI-powered writing, education, and productivity tools. Filter by category, search, or choose free and pro tools."
+        title="AI Tools"
+        description="Browse 38+ AI-powered tools for writing, content, research, learning, and business — all in one platform. Filter by category, search, or choose free and pro tools."
         canonical="/tools"
         keywords="AI writing tools, free AI tools, paraphrase tool, grammar checker, essay writer, text summarizer, citation generator"
         jsonLd={tools ? toolListJsonLd(tools) : undefined}
       />
       {/* Header */}
       <div className="text-center mb-10">
-        <span className="badge badge-primary mb-4">33+ AI Tools</span>
+        <span className="badge badge-primary mb-4">38+ AI Tools · 100+ coming soon</span>
         <h1 className="text-4xl font-bold tracking-tightish text-gray-900 dark:text-white">
-          AI-Powered <span className="heading-gradient">Writing Tools</span>
+          Your Complete <span className="heading-gradient">AI Toolkit</span>
         </h1>
         <p className="mt-4 text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-          Access 33+ AI-powered tools to enhance your writing, improve grammar,
-          and create compelling content with the power of AI.
+          38+ AI-powered tools for writing, content, research, learning, and business —
+          all in one platform, with AI agents and 100+ more on the way.
         </p>
       </div>
 
