@@ -7,7 +7,7 @@ import { MagnifyingGlassIcon, FunnelIcon, UserGroupIcon } from '@heroicons/react
 import { Link, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead, { toolListJsonLd } from '../components/SEOHead';
-import { PERSONAS, personaColors, getPersonaToolSlugs } from '../config/personas';
+import { PERSONAS, personaColors, getPersonaToolSlugs, getPersonaIcon } from '../config/personas';
 
 interface Tool {
   id: string;
@@ -192,6 +192,7 @@ const ToolsPage: React.FC = () => {
           {PERSONAS.map((persona) => {
             const colors = personaColors[persona.color] || personaColors.blue;
             const isActive = selectedPersona === persona.id;
+            const PersonaIcon = getPersonaIcon(persona.id);
             return (
               <button
                 key={persona.id}
@@ -209,7 +210,7 @@ const ToolsPage: React.FC = () => {
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
                 }`}
               >
-                <span>{persona.emoji}</span>
+                <PersonaIcon className="h-4 w-4" aria-hidden="true" />
                 {persona.label}
                 {isActive && (
                   <span className="ml-1 bg-white/20 px-1.5 py-0.5 rounded text-xs">

@@ -5,7 +5,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
 import PromoVideoSection from '../components/PromoVideoSection';
 import { useAuthStore } from '../store/authStore';
-import { PERSONAS, personaColors } from '../config/personas';
+import { PERSONAS, personaColors, personaIcons } from '../config/personas';
 import {
   CheckIcon,
   PencilSquareIcon,
@@ -24,7 +24,11 @@ import {
   ArrowTopRightOnSquareIcon,
   Squares2X2Icon,
   CpuChipIcon,
-  RocketLaunchIcon
+  RocketLaunchIcon,
+  WrenchScrewdriverIcon,
+  UserGroupIcon,
+  MicrophoneIcon,
+  PresentationChartBarIcon
 } from '@heroicons/react/24/outline';
 
 const categoryColorMap: Record<string, { bg: string; text: string }> = {
@@ -450,6 +454,7 @@ const HomePage: React.FC = () => {
           <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {PERSONAS.map((persona, index) => {
               const colors = personaColors[persona.color] || personaColors.blue;
+              const Icon = personaIcons[persona.id] || SparklesIcon;
               return (
                 <motion.div
                   key={persona.id}
@@ -462,7 +467,9 @@ const HomePage: React.FC = () => {
                     to={`/for/${persona.id}`}
                     className={`group block relative p-6 rounded-2xl border ${colors.border} ${colors.bg} hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 h-full`}
                   >
-                    <div className="text-4xl mb-4">{persona.emoji}</div>
+                    <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white/80 ring-1 ring-inset ring-black/5 dark:bg-white/5 dark:ring-white/10">
+                      <Icon className={`h-6 w-6 ${colors.text}`} aria-hidden="true" />
+                    </div>
                     <h3 className={`text-lg font-bold ${colors.text} mb-2`}>{persona.label}</h3>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
                       {persona.tagline}
@@ -645,14 +652,14 @@ const HomePage: React.FC = () => {
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'AI Agents', description: 'Autonomous agents that complete multi-step tasks end to end', icon: '🤖' },
-              { name: 'Agent Builder', description: 'Create, customize, publish & share your own AI agents — no code', icon: '🛠️' },
-              { name: '100+ AI Tools', description: 'A rapidly expanding library across every category', icon: '🧰' },
-              { name: 'Smart Automation', description: 'Chain tools and agents into hands-free workflows', icon: '⚡' },
-              { name: 'Team Workspaces', description: 'Collaborate and manage AI across your whole team', icon: '👥' },
-              { name: 'Voice & Audio AI', description: 'Transcribe, summarize, and generate from audio', icon: '🎙️' },
-              { name: 'Presentation Builder', description: 'Turn ideas into polished slides with AI', icon: '📊' },
-              { name: 'Advanced Analytics', description: 'Deeper insight into your AI usage and output', icon: '📈' },
+              { name: 'AI Agents', description: 'Autonomous agents that complete multi-step tasks end to end', icon: CpuChipIcon },
+              { name: 'Agent Builder', description: 'Create, customize, publish & share your own AI agents — no code', icon: WrenchScrewdriverIcon },
+              { name: '100+ AI Tools', description: 'A rapidly expanding library across every category', icon: Squares2X2Icon },
+              { name: 'Smart Automation', description: 'Chain tools and agents into hands-free workflows', icon: BoltIcon },
+              { name: 'Team Workspaces', description: 'Collaborate and manage AI across your whole team', icon: UserGroupIcon },
+              { name: 'Voice & Audio AI', description: 'Transcribe, summarize, and generate from audio', icon: MicrophoneIcon },
+              { name: 'Presentation Builder', description: 'Turn ideas into polished slides with AI', icon: PresentationChartBarIcon },
+              { name: 'Advanced Analytics', description: 'Deeper insight into your AI usage and output', icon: ChartBarIcon },
             ].map((tool, index) => (
               <motion.div
                 key={tool.name}
@@ -662,7 +669,9 @@ const HomePage: React.FC = () => {
                 viewport={{ once: true }}
                 className="relative bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow"
               >
-                <div className="text-3xl mb-3">{tool.icon}</div>
+                <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-accent-50 dark:from-primary-900/40 dark:to-accent-900/30">
+                  <tool.icon className="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                </div>
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                   {tool.name}
                 </h3>
