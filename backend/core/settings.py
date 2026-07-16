@@ -96,18 +96,31 @@ WSGI_APPLICATION = 'core.wsgi.application'
 ASGI_APPLICATION = 'core.asgi.application'
 
 # Database
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME', 'ai_writing_platform'),
-        'USER': os.getenv('DB_USER', 'postgres'),
-        'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
-        'HOST': os.getenv('DB_HOST', 'localhost'),
-        'PORT': os.getenv('DB_PORT', '5432'),
-        'CONN_MAX_AGE': int(os.getenv('CONN_MAX_AGE', '600')),
-        'CONN_HEALTH_CHECKS': True,
+# Prefer DATABASE_URL (used by Render/Heroku-style hosts); fall back to
+# discrete DB_* variables for local/Docker development.
+DATABASE_URL = os.getenv('DATABASE_URL', '')
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=os.getenv('DB_SSL_REQUIRE', 'True') == 'True',
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.getenv('DB_NAME', 'ai_writing_platform'),
+            'USER': os.getenv('DB_USER', 'postgres'),
+            'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
+            'HOST': os.getenv('DB_HOST', 'localhost'),
+            'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.getenv('CONN_MAX_AGE', '600')),
+            'CONN_HEALTH_CHECKS': True,
+        }
+    }
 
 # Redis URL — single source of truth for cache, channels, celery, services
 REDIS_URL = os.getenv('REDIS_URL', 'redis://127.0.0.1:6379/1')
@@ -269,6 +282,12 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_RESULT_EXPIRES = 86400
+
+# When no dedicated Celery worker is running (e.g. free-tier deployment),
+# run tasks synchronously inside the web process so email verification,
+# password reset and research tasks still execute.
+CELERY_TASK_ALWAYS_EAGER = os.getenv('CELERY_TASK_ALWAYS_EAGER', 'False').lower() == 'true'
+CELERY_TASK_EAGER_PROPAGATES = False
 
 # Channels
 CHANNEL_LAYERS = {
@@ -463,14 +482,23 @@ PREMIUM_TOOL_SLUGS = [
 
 # Tell Django to trust X-Forwarded-Proto from nginx reverse proxy
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-CSRF_TRUSTED_ORIGINS = os.getenv(
-    'CSRF_TRUSTED_ORIGINS',
-    'https://montlify.com,https://www.montlify.com,http://montlify.com,http://www.montlify.com'
-).split(',')
+CSRF_TRUSTED_ORIGINS = [
+    'https://montlify.com',
+    'https://www.montlify.com',
+    'http://montlify.com',
+    'http://www.montlify.com',
+]
+# Extra trusted origins (comma-separated) — e.g. the Vercel frontend URL.
+CSRF_TRUSTED_ORIGINS += [
+    o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
+]
 
 # Security Settings (for production)
 if not DEBUG:
-    SECURE_SSL_REDIRECT = True
+    # Render terminates TLS at its edge and its internal health check uses
+    # plain HTTP, so app-level SSL redirect is opt-in to avoid redirect loops
+    # on the health check. Enable with SECURE_SSL_REDIRECT=True if needed.
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'False') == 'True'
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_BROWSER_XSS_FILTER = True

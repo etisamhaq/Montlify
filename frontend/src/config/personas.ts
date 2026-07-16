@@ -6,6 +6,16 @@
  * ordering, filtering, and recommendations in the UI.
  */
 
+import type { ComponentType, SVGProps } from 'react';
+import {
+  AcademicCapIcon,
+  PencilSquareIcon,
+  BriefcaseIcon,
+  BeakerIcon,
+  CodeBracketIcon,
+  SparklesIcon,
+} from '@heroicons/react/24/outline';
+
 export interface Persona {
   id: string;
   label: string;
@@ -204,6 +214,19 @@ export const PERSONAS: Persona[] = [
     ],
   },
 ];
+
+/** Professional icon per persona id (replaces emoji in the UI) */
+export const personaIcons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
+  student: AcademicCapIcon,
+  creator: PencilSquareIcon,
+  professional: BriefcaseIcon,
+  researcher: BeakerIcon,
+  developer: CodeBracketIcon,
+};
+
+/** Resolve a persona's icon, falling back to a generic sparkles icon */
+export const getPersonaIcon = (id: string): ComponentType<SVGProps<SVGSVGElement>> =>
+  personaIcons[id] || SparklesIcon;
 
 /** Lookup a persona by its URL-safe id */
 export const getPersonaById = (id: string): Persona | undefined =>

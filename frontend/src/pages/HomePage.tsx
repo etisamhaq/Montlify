@@ -5,7 +5,7 @@ import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';
 import PromoVideoSection from '../components/PromoVideoSection';
 import { useAuthStore } from '../store/authStore';
-import { PERSONAS, personaColors } from '../config/personas';
+import { PERSONAS, personaColors, personaIcons } from '../config/personas';
 import {
   CheckIcon,
   PencilSquareIcon,
@@ -21,7 +21,14 @@ import {
   ShieldCheckIcon,
   CurrencyDollarIcon,
   ClockIcon,
-  ArrowTopRightOnSquareIcon
+  ArrowTopRightOnSquareIcon,
+  Squares2X2Icon,
+  CpuChipIcon,
+  RocketLaunchIcon,
+  WrenchScrewdriverIcon,
+  UserGroupIcon,
+  MicrophoneIcon,
+  PresentationChartBarIcon
 } from '@heroicons/react/24/outline';
 
 const categoryColorMap: Record<string, { bg: string; text: string }> = {
@@ -34,7 +41,7 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 };
 
 const HomePage: React.FC = () => {
-  usePageTitle(undefined, 'Montlify — Your AI-powered creative assistant. 33+ tools for writing, education, and productivity. All for just $5/month.');
+  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 38+ AI tools, AI agents, and automation for writing, research, learning, and business. From $5/month.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
@@ -119,53 +126,57 @@ const HomePage: React.FC = () => {
 
   const features = [
     {
-      name: 'Instant AI Processing',
-      description: 'Get results in seconds with our advanced AI models',
+      name: 'One Platform, Every AI Tool',
+      description: '38+ specialized AI tools for writing, research, learning, marketing, and media — replace a stack of subscriptions with a single workspace.',
+      icon: Squares2X2Icon,
+    },
+    {
+      name: 'AI Agents That Do the Work',
+      description: 'Put AI to work on multi-step tasks. Automate research, content, and repetitive workflows so you can focus on what actually matters.',
+      icon: CpuChipIcon,
+    },
+    {
+      name: 'Built for Speed & Automation',
+      description: 'Go from prompt to polished, production-ready output in seconds. Streamline busywork and ship more, faster.',
       icon: BoltIcon,
     },
     {
-      name: 'Multi-language Support',
-      description: 'Work with content in 20+ languages seamlessly',
-      icon: GlobeAltIcon,
-    },
-    {
-      name: 'Privacy Focused',
-      description: 'Your data is secure and never used for training',
+      name: 'Private & Secure by Default',
+      description: 'Your data is encrypted, never sold, and never used to train models. Enterprise-grade privacy, built in from day one.',
       icon: ShieldCheckIcon,
-    },
-    {
-      name: 'Affordable Pricing',
-      description: 'All 33+ tools for just $5/month with generous usage limits',
-      icon: CurrencyDollarIcon,
     },
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '33+', icon: BeakerIcon },
-    { label: 'Time Saved Daily', value: '2+ hrs', icon: ClockIcon },
+    { label: 'AI Tools Available', value: '38+', icon: BeakerIcon },
+    { label: 'Tools & Agents Coming', value: '100+', icon: RocketLaunchIcon },
     { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
 
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform offering 33+ tools for writing, education, productivity, and content creation. All tools are powered by advanced AI models.'
+      answer: 'Montlify is an all-in-one AI platform that brings 38+ AI tools, AI agents, and automation together in a single workspace — covering writing, content creation, research, learning, and business. Instead of paying for a dozen separate apps, you get everything in one place.'
+    },
+    {
+      question: 'How is Montlify different from other AI tools?',
+      answer: 'Most AI products do one thing. Montlify is a platform: 38+ specialized tools, AI agents that handle multi-step work, and a growing ecosystem — with 100+ tools, AI agents, and an Agent Builder on the way. One subscription replaces your entire AI stack.'
+    },
+    {
+      question: 'What are AI Agents and the Agent Builder?',
+      answer: 'AI Agents put AI to work on complete tasks — researching, drafting, and automating workflows end to end. The upcoming Agent Builder will let you create, customize, publish, and share your own AI agents — no code required.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Just $5/month for access to all 33+ tools with up to 2,000 uses per month. No hidden fees. Cancel anytime.'
+      answer: 'Start free, no credit card required. Pro is just $5/month for access to all 38+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
-      answer: 'No! All our tools are designed to be user-friendly. Simply input your text or requirements, and let AI do the work.'
+      answer: 'Not at all. Every tool is designed to be intuitive — describe what you need and Montlify handles the rest. No prompts to master, no setup required.'
     },
     {
       question: 'Is my data secure?',
-      answer: 'Yes, we take privacy seriously. Your data is encrypted, never shared with third parties, and not used for AI training.'
-    },
-    {
-      question: 'Can I try it for free?',
-      answer: 'Yes! You can try our tools with limited usage before subscribing. No credit card required for the free trial.'
+      answer: 'Absolutely. Your data is encrypted, never sold or shared with third parties, and never used to train AI models. Privacy is the default, not an add-on.'
     }
   ];
 
@@ -176,23 +187,23 @@ const HomePage: React.FC = () => {
   return (
     <div className="relative">
       <SEOHead
-        description="Montlify — Your AI-powered creative assistant. 33+ tools for writing, education, and productivity. All for just $5/month."
+        description="Montlify is the all-in-one AI platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month."
         canonical="/"
-        keywords="AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, citation generator, research assistant, productivity tools"
+        keywords="all-in-one AI platform, AI agents, AI tools, AI agent builder, AI automation, AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, research assistant, productivity tools"
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
           name: 'Montlify',
           url: 'https://montlify.com',
-          applicationCategory: 'UtilitiesApplication',
+          applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
-          description: '33+ AI-powered tools for writing, research, education, and productivity.',
+          description: 'The all-in-one AI platform — 38+ AI tools, AI agents, and automation for writing, content creation, research, learning, and business.',
           offers: {
             '@type': 'AggregateOffer',
             lowPrice: '0',
             highPrice: '5.00',
             priceCurrency: 'USD',
-            offerCount: '33',
+            offerCount: '38',
           },
         }}
       />
@@ -221,21 +232,23 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                33+ AI Tools in One Platform
+                The all-in-one AI platform · 38+ tools, agents &amp; automation
               </span>
             </motion.div>
 
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-gray-900 dark:text-white">
-              Your AI-Powered
+              Every AI tool your
               <br />
+              work needs,{' '}
               <span className="bg-gradient-to-r from-primary-600 to-purple-600 bg-clip-text text-transparent">
-                Creative Assistant
+                in one platform
               </span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
-              Transform your workflow with Montlify's comprehensive suite of AI tools.
-              From writing and education to productivity and content creation - all for just $5/month.
+              Montlify unifies 38+ AI tools, AI agents, and automation into a single workspace —
+              so you can write, research, learn, create, and run your business without juggling a
+              dozen apps. One login. One subscription. From just $5/month.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -287,12 +300,12 @@ const HomePage: React.FC = () => {
       <div className="py-24 bg-gray-50 dark:bg-gray-900">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="text-center">
-            <h2 className="text-base font-semibold leading-7 text-primary-600">Comprehensive Toolkit</h2>
+            <h2 className="text-base font-semibold leading-7 text-primary-600">One Workspace, Every Use Case</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              33+ AI Tools Organized for You
+              38+ AI Tools, Organized for How You Work
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              Everything you need for content creation, education, and productivity
+              From content and SEO to education, media, and productivity — find the right AI for any task in seconds.
             </p>
 
             {/* New Tools Coming Soon Message */}
@@ -304,7 +317,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-purple-600 dark:text-purple-400" />
               <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
-                🚀 New AI tools added weekly! We're constantly expanding our toolkit to serve you better.
+                🚀 Growing toward 100+ AI tools &amp; agents — new releases every week.
               </span>
             </motion.div>
           </div>
@@ -313,10 +326,10 @@ const HomePage: React.FC = () => {
           <div className="mt-10 flex flex-wrap justify-center gap-2">
             <button
               onClick={() => setSelectedCategory('all')}
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                 selectedCategory === 'all'
-                  ? 'bg-primary-600 text-white'
-                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  ? 'bg-primary-600 text-white shadow-primary'
+                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
               All Categories
@@ -325,10 +338,10 @@ const HomePage: React.FC = () => {
               <button
                 key={category.id}
                 onClick={() => setSelectedCategory(category.id)}
-                className={`px-4 py-2 rounded-lg font-medium transition-all ${
+                className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                   selectedCategory === category.id
-                    ? 'bg-primary-600 text-white'
-                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                    ? 'bg-primary-600 text-white shadow-primary'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 ring-1 ring-gray-200 dark:ring-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700'
                 }`}
               >
                 {category.name}
@@ -441,6 +454,7 @@ const HomePage: React.FC = () => {
           <div className="mt-16 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {PERSONAS.map((persona, index) => {
               const colors = personaColors[persona.color] || personaColors.blue;
+              const Icon = personaIcons[persona.id] || SparklesIcon;
               return (
                 <motion.div
                   key={persona.id}
@@ -453,7 +467,9 @@ const HomePage: React.FC = () => {
                     to={`/for/${persona.id}`}
                     className={`group block relative p-6 rounded-2xl border ${colors.border} ${colors.bg} hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 h-full`}
                   >
-                    <div className="text-4xl mb-4">{persona.emoji}</div>
+                    <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-white/80 ring-1 ring-inset ring-black/5 dark:bg-white/5 dark:ring-white/10">
+                      <Icon className={`h-6 w-6 ${colors.text}`} aria-hidden="true" />
+                    </div>
                     <h3 className={`text-lg font-bold ${colors.text} mb-2`}>{persona.label}</h3>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 leading-relaxed">
                       {persona.tagline}
@@ -482,9 +498,12 @@ const HomePage: React.FC = () => {
       <div className="py-24">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-base font-semibold leading-7 text-primary-600">Why Choose Montlify</h2>
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Why Montlify</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Built for Modern Creators
+              Built to Be Your Entire AI Workspace
+            </p>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Not just another AI tool — a complete platform that scales from a single task to your whole workflow.
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
@@ -623,24 +642,24 @@ const HomePage: React.FC = () => {
               <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">COMING SOON</span>
             </motion.div>
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              We're Building the Future of AI Tools
+              AI Agents, Agent Builder &amp; 100+ Tools
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Our team is working around the clock to bring you cutting-edge AI tools.
-              Here's what's in our development pipeline:
+              We're building Montlify into the most complete AI platform available — moving from a
+              toolkit to a true automation hub. Here's what's on the roadmap:
             </p>
           </div>
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'Voice Note Transcriber', description: 'Convert audio to formatted text', icon: '🎙️' },
-              { name: 'Presentation Builder', description: 'Create slides with AI', icon: '📊' },
-              { name: 'Document Analyzer Pro', description: 'Extract insights from PDFs', icon: '📄' },
-              { name: 'Legal Document Helper', description: 'Simplify legal language', icon: '⚖️' },
-              { name: 'Math Problem Solver', description: 'Step-by-step solutions', icon: '🔢' },
-              { name: 'Blog Post Optimizer', description: 'SEO-optimized blog posts', icon: '📝' },
-              { name: 'Data Visualization Tool', description: 'Turn data into charts', icon: '📈' },
-              { name: 'Meeting Notes Summarizer', description: 'AI-powered meeting summaries', icon: '🗒️' },
+              { name: 'AI Agents', description: 'Autonomous agents that complete multi-step tasks end to end', icon: CpuChipIcon },
+              { name: 'Agent Builder', description: 'Create, customize, publish & share your own AI agents — no code', icon: WrenchScrewdriverIcon },
+              { name: '100+ AI Tools', description: 'A rapidly expanding library across every category', icon: Squares2X2Icon },
+              { name: 'Smart Automation', description: 'Chain tools and agents into hands-free workflows', icon: BoltIcon },
+              { name: 'Team Workspaces', description: 'Collaborate and manage AI across your whole team', icon: UserGroupIcon },
+              { name: 'Voice & Audio AI', description: 'Transcribe, summarize, and generate from audio', icon: MicrophoneIcon },
+              { name: 'Presentation Builder', description: 'Turn ideas into polished slides with AI', icon: PresentationChartBarIcon },
+              { name: 'Advanced Analytics', description: 'Deeper insight into your AI usage and output', icon: ChartBarIcon },
             ].map((tool, index) => (
               <motion.div
                 key={tool.name}
@@ -650,7 +669,9 @@ const HomePage: React.FC = () => {
                 viewport={{ once: true }}
                 className="relative bg-white dark:bg-gray-800 p-6 rounded-xl shadow-md hover:shadow-lg transition-shadow"
               >
-                <div className="text-3xl mb-3">{tool.icon}</div>
+                <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-50 to-accent-50 dark:from-primary-900/40 dark:to-accent-900/30">
+                  <tool.icon className="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                </div>
                 <h3 className="text-base font-semibold text-gray-900 dark:text-white">
                   {tool.name}
                 </h3>
@@ -670,7 +691,7 @@ const HomePage: React.FC = () => {
             <div className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 rounded-lg shadow-md">
               <BoltIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                New AI tools added every week — stay tuned!
+                Go Pro now and get every new tool, agent &amp; feature the moment it ships.
               </p>
             </div>
           </div>
@@ -713,10 +734,10 @@ const HomePage: React.FC = () => {
       {/* Final CTA Section */}
       <div className="relative isolate overflow-hidden bg-gradient-to-br from-primary-600 via-purple-600 to-pink-600 px-6 py-24 sm:px-24 xl:py-32">
         <h2 className="mx-auto max-w-2xl text-center text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Ready to Transform Your Workflow?
+          Your entire AI workspace, ready in seconds
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-center text-lg leading-8 text-white/90">
-          Save hours every day with Montlify's comprehensive AI tools.
+          Join thousands using Montlify to write, research, automate, and create — all from one platform. Start free, no credit card required.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
           <Link

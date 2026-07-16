@@ -44,7 +44,7 @@ const plans = [
       'Content Calendar, Course Outline Creator',
       'Priority processing speed',
       'Priority email support',
-      'Early access to new features',
+      'Early access to AI agents, Agent Builder & 100+ upcoming tools',
     ],
     cta: 'Upgrade to Pro',
     popular: true,
@@ -52,7 +52,7 @@ const plans = [
 ];
 
 const PricingPage: React.FC = () => {
-  usePageTitle('Pricing', 'Simple, transparent pricing for Montlify. Free tier with 50 uses/month or Pro at $5/month for 2,000 uses across all 33+ AI tools.');
+  usePageTitle('Pricing', 'Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 38+ AI tools — plus early access to AI agents.');
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -91,7 +91,7 @@ const PricingPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Pricing"
-        description="Simple, transparent pricing for Montlify. Free tier with 50 uses/month or Pro at $5/month for 2,000 uses across all 33+ AI tools."
+        description="Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 38+ AI tools — plus early access to AI agents."
         canonical="/pricing"
         keywords="Montlify pricing, AI tools pricing, cheap AI tools, AI writing subscription, $5 AI tools"
       />
@@ -102,11 +102,12 @@ const PricingPage: React.FC = () => {
           transition={{ duration: 0.5 }}
           className="mx-auto max-w-4xl text-center"
         >
-          <h1 className="text-4xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-5xl">
-            Simple, Transparent Pricing
+          <span className="badge badge-primary mb-4">Pricing</span>
+          <h1 className="text-4xl font-bold tracking-tightish text-gray-900 dark:text-white sm:text-5xl">
+            Simple, <span className="heading-gradient">Transparent</span> Pricing
           </h1>
           <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-            Choose the plan that's right for you. Upgrade or downgrade at any time.
+            One subscription for the entire platform — 38+ AI tools today, with AI agents and 100+ more on the way. Upgrade or cancel anytime.
           </p>
         </motion.div>
 
@@ -117,17 +118,19 @@ const PricingPage: React.FC = () => {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
-              className={`rounded-2xl p-8 xl:p-10 ${
+              className={`relative rounded-3xl p-8 xl:p-10 ${
                 plan.popular
-                  ? 'ring-2 ring-primary-600 bg-gray-50 dark:bg-gray-800'
-                  : 'ring-1 ring-gray-200 dark:ring-gray-700'
+                  ? 'bg-white shadow-elevated ring-2 ring-primary-600 dark:bg-gray-800'
+                  : 'bg-white ring-1 ring-gray-200 dark:bg-gray-800/50 dark:ring-gray-700'
               }`}
             >
               {plan.popular && (
-                <p className="text-sm font-semibold text-primary-600 mb-4">Most popular</p>
+                <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-primary-600 to-accent-600 px-4 py-1.5 text-xs font-semibold text-white shadow-primary">
+                  ⭐ Most Popular
+                </span>
               )}
 
-              <h3 className="text-2xl font-semibold text-gray-900 dark:text-white">
+              <h3 className={`text-2xl font-semibold ${plan.popular ? 'text-primary-600 dark:text-primary-400' : 'text-gray-900 dark:text-white'}`}>
                 {plan.name}
               </h3>
 
@@ -147,11 +150,7 @@ const PricingPage: React.FC = () => {
                   (plan.price === 0 && user?.subscription_tier === 'free') ||
                   (plan.price > 0 && user?.is_pro)
                 }
-                className={`mt-8 block w-full rounded-md px-3.5 py-2.5 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
-                  plan.popular
-                    ? 'bg-primary-600 text-white hover:bg-primary-500 focus-visible:outline-primary-600'
-                    : 'text-primary-600 ring-1 ring-inset ring-primary-200 hover:ring-primary-300'
-                } disabled:opacity-50 disabled:cursor-not-allowed`}
+                className={`btn mt-8 w-full ${plan.popular ? 'btn-gradient' : 'btn-outline'}`}
               >
                 {isLoading ? 'Processing...' :
                  (plan.price === 0 && user?.subscription_tier === 'free') ? 'Current Plan' :

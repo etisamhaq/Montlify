@@ -65,25 +65,31 @@ urlpatterns = [
     path('visisense-ai/extract/', views.VisiSenseExtractView.as_view(), name='visisense_extract'),
     path('visisense-ai/summary/', views.VisiSenseSummaryView.as_view(), name='visisense_summary'),
 
-    # Video Downloader endpoints
-    path('video-download/info/', views.VideoInfoView.as_view(), name='video_info'),
-    path('video-download/download/', views.VideoDownloadView.as_view(), name='video_download'),
-    path('video-download/embed/', views.VideoEmbedView.as_view(), name='video_embed'),
-    path('video-download/file/<str:file_id>/', views.VideoFileDownloadView.as_view(), name='video_file'),
-
-    # Video Chat endpoints
-    path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
-    path('video-chat/transcript/', views.VideoTranscriptView.as_view(), name='video_transcript'),
-    path('video-chat/summary/', views.VideoSummaryView.as_view(), name='video_summary'),
-    path('video-chat/key-moments/', views.VideoKeyMomentsView.as_view(), name='video_key_moments'),
-
-    # Content Repurposer endpoints
-    path('content-repurposer/process/', views.ContentRepurposerProcessView.as_view(), name='content_repurposer_process'),
-    path('content-repurposer/generate/', views.ContentRepurposerGenerateView.as_view(), name='content_repurposer_generate'),
-    path('content-repurposer/regenerate/', views.ContentRepurposerRegenerateView.as_view(), name='content_repurposer_regenerate'),
-
-    # Image Comparison endpoints
-    path('image-comparison/compare/', views.ImageComparisonView.as_view(), name='image_comparison'),
+    # --- Heavy media/ML tools disabled for free-tier deployment ---
+    # Video Downloader, Video Chat, Content Repurposer, and Image Comparison
+    # require heavy deps (yt-dlp, moviepy, opencv, scikit-learn) that exceed
+    # the free-tier instance. Re-enable these routes when running on a larger
+    # instance with those deps restored in requirements.txt.
+    #
+    # # Video Downloader endpoints
+    # path('video-download/info/', views.VideoInfoView.as_view(), name='video_info'),
+    # path('video-download/download/', views.VideoDownloadView.as_view(), name='video_download'),
+    # path('video-download/embed/', views.VideoEmbedView.as_view(), name='video_embed'),
+    # path('video-download/file/<str:file_id>/', views.VideoFileDownloadView.as_view(), name='video_file'),
+    #
+    # # Video Chat endpoints
+    # path('video-chat/chat/', views.VideoChatView.as_view(), name='video_chat'),
+    # path('video-chat/transcript/', views.VideoTranscriptView.as_view(), name='video_transcript'),
+    # path('video-chat/summary/', views.VideoSummaryView.as_view(), name='video_summary'),
+    # path('video-chat/key-moments/', views.VideoKeyMomentsView.as_view(), name='video_key_moments'),
+    #
+    # # Content Repurposer endpoints
+    # path('content-repurposer/process/', views.ContentRepurposerProcessView.as_view(), name='content_repurposer_process'),
+    # path('content-repurposer/generate/', views.ContentRepurposerGenerateView.as_view(), name='content_repurposer_generate'),
+    # path('content-repurposer/regenerate/', views.ContentRepurposerRegenerateView.as_view(), name='content_repurposer_regenerate'),
+    #
+    # # Image Comparison endpoints
+    # path('image-comparison/compare/', views.ImageComparisonView.as_view(), name='image_comparison'),
 
     # Usage history
     path('usage-history/', views.ToolUsageHistoryView.as_view(), name='usage_history'),

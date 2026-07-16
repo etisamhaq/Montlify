@@ -8,44 +8,44 @@ import {
   SparklesIcon,
   BoltIcon,
   ShieldCheckIcon,
-  CurrencyDollarIcon,
   DocumentTextIcon,
   AcademicCapIcon,
   GlobeAltIcon,
   ClockIcon,
   ChartBarIcon,
-  UserGroupIcon,
   CloudArrowUpIcon,
   LockClosedIcon,
   CalendarIcon,
   VideoCameraIcon,
-  QuestionMarkCircleIcon
+  QuestionMarkCircleIcon,
+  CpuChipIcon,
+  RocketLaunchIcon
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
-  usePageTitle('Features', 'Discover Montlify\'s 33+ AI-powered tools for writing, education, research, SEO, and productivity. Lightning fast, private, and affordable.');
+  usePageTitle('Features', 'Explore the Montlify platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Plus 100+ tools and an Agent Builder coming soon.');
   const { isAuthenticated } = useAuthStore();
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
   const mainFeatures = [
     {
-      name: '33+ AI Tools',
-      description: 'Access a comprehensive suite of AI-powered writing tools for every content need.',
+      name: '38+ AI Tools in One Platform',
+      description: 'A complete suite for writing, content, research, learning, SEO, and media — all under a single login.',
       icon: SparklesIcon,
     },
     {
-      name: 'Lightning Fast',
-      description: 'Generate high-quality content in seconds, not hours. Save time and boost productivity.',
+      name: 'AI Agents',
+      description: 'Delegate multi-step work to AI agents that research, draft, and automate entire tasks for you.',
+      icon: CpuChipIcon,
+    },
+    {
+      name: 'Automation & Workflows',
+      description: 'Turn repetitive busywork into hands-free workflows and reclaim hours every single week.',
       icon: BoltIcon,
     },
     {
-      name: 'Always Accurate',
-      description: 'Powered by advanced AI models to ensure accuracy and relevance in every output.',
+      name: 'Private, Secure & Affordable',
+      description: 'Encrypted by default and never used to train models — with the full platform from just $5/month.',
       icon: ShieldCheckIcon,
-    },
-    {
-      name: 'Affordable Pricing',
-      description: 'Just $5/month for access to all tools. No hidden fees or surprises.',
-      icon: CurrencyDollarIcon,
     },
   ];
 
@@ -108,19 +108,31 @@ const FeaturesPage: React.FC = () => {
         'Video Chat AI',
         'Image Comparison Tool'
       ]
+    },
+    {
+      title: 'AI Agents & Automation — Coming Soon',
+      icon: CpuChipIcon,
+      tools: [
+        'AI Agents (multi-step tasks)',
+        'Agent Builder — no-code',
+        'Publish & share your agents',
+        'Custom automated workflows',
+        'Team workspaces',
+        '100+ tools & integrations'
+      ]
     }
   ];
 
   const benefits = [
     {
       icon: ClockIcon,
-      title: 'Save Hours Daily',
-      description: 'Reduce content creation time by up to 90% with our AI-powered tools.'
+      title: 'Save Hours Every Day',
+      description: 'Cut content, research, and admin time by up to 90% — let AI handle the heavy lifting.'
     },
     {
-      icon: UserGroupIcon,
-      title: 'Increase Productivity',
-      description: 'Complete writing tasks 10x faster with AI assistance and automation.'
+      icon: RocketLaunchIcon,
+      title: 'Automate the Busywork',
+      description: 'Hand repetitive, multi-step tasks to AI agents and workflows so your team can focus on high-impact work.'
     },
     {
       icon: CloudArrowUpIcon,
@@ -169,9 +181,9 @@ const FeaturesPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Features"
-        description="Discover Montlify's 33+ AI-powered tools for writing, education, research, SEO, and productivity. Lightning fast, private, and affordable."
+        description="Explore the Montlify platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. With 100+ tools and an Agent Builder coming soon."
         canonical="/features"
-        keywords="AI writing features, Montlify features, AI tool capabilities, writing assistant features"
+        keywords="all-in-one AI platform, AI agents, AI agent builder, AI automation, Montlify features, AI tool capabilities, AI workflows"
       />
       {/* Hero Section */}
       <div className="relative isolate px-6 pt-14 lg:px-8">
@@ -183,11 +195,11 @@ const FeaturesPage: React.FC = () => {
             className="text-center"
           >
             <h1 className="text-4xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-6xl">
-              Everything You Need to Write Better
+              Everything You Need, in One AI Platform
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              Discover our comprehensive suite of AI-powered tools designed to transform
-              your writing experience. From essays to emails, we've got you covered.
+              38+ AI tools, AI agents, and automation — built to power your writing, content,
+              research, learning, and business from a single workspace. And we're just getting started.
             </p>
           </motion.div>
         </div>
@@ -235,10 +247,10 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              33+ Specialized Tools
+              38+ Specialized Tools, One Platform
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Every tool you need for any writing task, all in one platform
+              Organized by use case — with AI agents and 100+ more tools on the way
             </p>
           </motion.div>
 
@@ -332,10 +344,10 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Why Choose Montlify?
+              Why Teams Choose Montlify
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              More than just tools - a complete content creation ecosystem
+              More than a set of tools — a complete AI platform that grows with you
             </p>
           </motion.div>
 
@@ -373,11 +385,11 @@ const FeaturesPage: React.FC = () => {
         <div className="px-6 py-16 sm:px-6 sm:py-24 lg:px-8">
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Ready to Transform Your Writing?
+              Ready to Put the Whole Platform to Work?
             </h2>
             <p className="mx-auto mt-6 max-w-xl text-lg leading-8 text-primary-100">
-              Join thousands who are already creating amazing content with Montlify.
-              Start your free trial today - no credit card required.
+              Join thousands using Montlify to write, research, automate, and create.
+              Start free today — no credit card required.
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link

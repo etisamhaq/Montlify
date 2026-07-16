@@ -16,7 +16,7 @@ interface SEOHeadProps {
 
 const BASE_TITLE = BRAND.name;
 const DEFAULT_DESCRIPTION =
-  'Montlify — 33+ AI-powered tools for writing, research, education, and productivity. Paraphrase, grammar check, summarize, generate essays, and more.';
+  'Montlify — the all-in-one AI platform. AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month.';
 const SITE_URL = BRAND.siteUrl;
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 
@@ -175,7 +175,7 @@ export function toolListJsonLd(
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: 'Montlify AI Writing & Research Tools',
-    description: 'Browse 33+ AI-powered tools for writing, research, education, and productivity.',
+    description: 'Browse 38+ AI-powered tools for writing, research, education, and productivity.',
     numberOfItems: tools.length,
     itemListElement: tools.map((tool, index) => ({
       '@type': 'ListItem',

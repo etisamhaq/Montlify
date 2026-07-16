@@ -249,7 +249,7 @@ def create_tools():
             'category': 'utility',
             'icon': 'video-camera',
             'is_premium': True,
-            'is_implemented': True,
+            'is_implemented': False,  # Disabled on free tier (requires yt-dlp/instaloader)
         },
         {
             'name': 'Video Chat AI',
@@ -258,7 +258,7 @@ def create_tools():
             'category': 'utility',
             'icon': 'chat-bubble-left-right',
             'is_premium': True,
-            'is_implemented': True,
+            'is_implemented': False,  # Disabled on free tier (requires yt-dlp/moviepy)
         },
         {
             'name': 'Image Comparison Tool',
@@ -267,7 +267,7 @@ def create_tools():
             'category': 'utility',
             'icon': 'photograph',
             'is_premium': True,
-            'is_implemented': True,
+            'is_implemented': False,  # Disabled on free tier (requires opencv/scikit-learn)
         },
         {
             'name': 'AI Content Repurposer',
@@ -276,7 +276,7 @@ def create_tools():
             'category': 'seo',
             'icon': 'sparkles',
             'is_premium': True,
-            'is_implemented': True,
+            'is_implemented': False,  # Disabled on free tier (requires yt-dlp)
         },
         {
             'name': 'Research Assistant',

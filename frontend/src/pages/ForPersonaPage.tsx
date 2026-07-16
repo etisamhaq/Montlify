@@ -6,7 +6,7 @@ import { apiClient } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead, { breadcrumbJsonLd } from '../components/SEOHead';
-import { PERSONAS, personaColors, getPersonaById } from '../config/personas';
+import { PERSONAS, personaColors, getPersonaById, getPersonaIcon } from '../config/personas';
 import { getToolIcon } from '../utils/toolIcons';
 import {
   ArrowRightIcon,
@@ -50,6 +50,7 @@ const ForPersonaPage: React.FC = () => {
   }
 
   const colors = personaColors[persona.color] || personaColors.blue;
+  const PersonaIcon = getPersonaIcon(persona.id);
   const allTools: Tool[] = Array.isArray(toolsRaw) ? toolsRaw : (toolsRaw as any)?.results ?? [];
 
   // Get persona tools in the defined order, then remaining tools
@@ -107,7 +108,9 @@ const ForPersonaPage: React.FC = () => {
             animate={{ opacity: 1, y: 0 }}
             className="text-center"
           >
-            <div className="text-6xl mb-6">{persona.emoji}</div>
+            <div className={`mx-auto mb-6 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-r ${colors.gradient} shadow-lg`}>
+              <PersonaIcon className="h-8 w-8 text-white" aria-hidden="true" />
+            </div>
             <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-gray-900 dark:text-white">
               AI Tools for{' '}
               <span className={`bg-gradient-to-r ${colors.gradient} bg-clip-text text-transparent`}>
@@ -356,13 +359,14 @@ const ForPersonaPage: React.FC = () => {
           <div className="flex flex-wrap justify-center gap-4">
             {PERSONAS.filter((p) => p.id !== persona.id).map((p) => {
               const pColors = personaColors[p.color] || personaColors.blue;
+              const PIcon = getPersonaIcon(p.id);
               return (
                 <Link
                   key={p.id}
                   to={`/for/${p.id}`}
                   className={`inline-flex items-center gap-2 px-5 py-3 rounded-xl border ${pColors.border} ${pColors.bg} hover:shadow-md transition-all`}
                 >
-                  <span className="text-xl">{p.emoji}</span>
+                  <PIcon className={`h-5 w-5 ${pColors.text}`} aria-hidden="true" />
                   <span className={`font-medium ${pColors.text}`}>For {p.label}</span>
                 </Link>
               );
