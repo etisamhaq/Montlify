@@ -121,6 +121,8 @@ class LLMStreamEvent:
     completion_tokens: int = 0
     finish_reason: str = ''
     error: str = ''
+    provider: str = ''
+    model: str = ''
 
 
 # ─── Provider interface ──────────────────────────────────────────────────
@@ -174,6 +176,8 @@ class BaseLLMProvider:
             type='usage',
             prompt_tokens=result.prompt_tokens,
             completion_tokens=result.completion_tokens,
+            provider=result.provider,
+            model=result.model,
         )
         yield LLMStreamEvent(type='done', finish_reason=result.finish_reason)
 
@@ -193,7 +197,7 @@ class GroqProvider(BaseLLMProvider):
     def is_configured(self) -> bool:
         return bool(getattr(settings, 'GROQ_API_KEY', None))
 
-    def _kwargs(self, *, messages, tools, tool_choice, temperature, max_tokens, model, stream=False):
+    def _kwargs(self, *, messages, tools, tool_choice, temperature, max_tokens, model=None, stream=False):
         kwargs: Dict[str, Any] = {
             'model': model or self.default_model,
             'messages': list(messages),
@@ -268,10 +272,23 @@ class GroqProvider(BaseLLMProvider):
             fr = getattr(chunk.choices[0], 'finish_reason', None)
             if fr:
                 finish_reason = fr
+            # Groq returns usage on the final streamed chunk. Depending on SDK
+            # version it appears either as ``chunk.usage`` or nested under the
+            # Groq-specific ``chunk.x_groq.usage`` (no stream_options needed).
             usage = getattr(chunk, 'usage', None)
-            if usage:
-                prompt_tokens = getattr(usage, 'prompt_tokens', prompt_tokens) or prompt_tokens
-                completion_tokens = getattr(usage, 'completion_tokens', completion_tokens) or completion_tokens
+            if usage is None:
+                x_groq = getattr(chunk, 'x_groq', None)
+                if isinstance(x_groq, dict):
+                    usage = x_groq.get('usage')
+                elif x_groq is not None:
+                    usage = getattr(x_groq, 'usage', None)
+            if usage is not None:
+                if isinstance(usage, dict):
+                    prompt_tokens = usage.get('prompt_tokens', prompt_tokens) or prompt_tokens
+                    completion_tokens = usage.get('completion_tokens', completion_tokens) or completion_tokens
+                else:
+                    prompt_tokens = getattr(usage, 'prompt_tokens', prompt_tokens) or prompt_tokens
+                    completion_tokens = getattr(usage, 'completion_tokens', completion_tokens) or completion_tokens
 
         if tool_buffer:
             calls: List[ToolCall] = []
@@ -287,6 +304,8 @@ class GroqProvider(BaseLLMProvider):
             type='usage',
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            provider=self.name,
+            model=params['model'],
         )
         yield LLMStreamEvent(type='done', finish_reason=finish_reason or 'stop')
 
@@ -546,17 +565,23 @@ class LLMRouter:
             raise LLMError('No LLM providers are configured')
         last_exc: Optional[Exception] = None
         for provider in chain:
+            yielded = False
             try:
-                yield from provider.stream_chat(**kwargs)
+                for evt in provider.stream_chat(**kwargs):
+                    yielded = True
+                    yield evt
                 return
             except Exception as exc:
                 logger.warning('LLM stream provider %s failed: %s', provider.name, exc)
                 last_exc = exc
-                # Restart on next provider — but only if we haven't yielded yet.
-                # We can't safely retry mid-stream, so the caller sees an error event.
-                yield LLMStreamEvent(type='error', error=str(exc))
-                return
-        raise LLMError(f'All LLM providers failed: {last_exc}')
+                # We can only fall back to the next provider if this one hadn't
+                # streamed anything yet; otherwise the client already has a
+                # partial answer and restarting would duplicate/garble it.
+                if yielded:
+                    yield LLMStreamEvent(type='error', error=str(exc))
+                    return
+                # else: loop to the next provider in the fallback chain.
+        yield LLMStreamEvent(type='error', error=f'All LLM providers failed: {last_exc}')
 
 
 _router: Optional[LLMRouter] = None

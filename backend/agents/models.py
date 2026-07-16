@@ -998,6 +998,47 @@ class AgentTemplateEditLock(models.Model):
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+class Agent(models.Model):
+    """A user-defined, reusable chat agent: a persona + a chosen toolset.
+
+    This is the user-facing "assistant" people create and name. A
+    :class:`Conversation` optionally references an Agent to apply its system
+    prompt (persona) and restrict which tools the planner may call. Public
+    agents act as starter templates any user can clone/chat with.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='agent_chat_agents',
+        null=True,
+        blank=True,
+    )
+    name = models.CharField(max_length=120)
+    description = models.TextField(blank=True, default='')
+    system_prompt = models.TextField(blank=True, default='')
+    # List of tool names the planner may call. Empty = all tools the user's
+    # tier can access.
+    allowed_tools = models.JSONField(default=list, blank=True)
+    temperature = models.FloatField(default=0.7)
+    icon = models.CharField(max_length=16, blank=True, default='🤖')
+    is_public = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_chat_agents'
+        ordering = ['-updated_at']
+        indexes = [
+            models.Index(fields=['user', '-updated_at'], name='ag_chat_agent_user_idx'),
+            models.Index(fields=['is_public'], name='ag_chat_agent_public_idx'),
+        ]
+
+    def __str__(self):
+        return self.name or f'agent:{self.id}'
+
+
 class Conversation(models.Model):
     """A user-owned chat thread with the streaming agent."""
 
@@ -1006,6 +1047,13 @@ class Conversation(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name='agent_chat_conversations',
+    )
+    agent = models.ForeignKey(
+        'Agent',
+        on_delete=models.SET_NULL,
+        related_name='conversations',
+        null=True,
+        blank=True,
     )
     title = models.CharField(max_length=200, blank=True)
     system_prompt = models.TextField(blank=True)

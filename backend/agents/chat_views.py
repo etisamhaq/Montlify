@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 from .chat_serializers import (
     AgentRunDetailSerializer,
     AgentRunListSerializer,
+    AgentSerializer,
     ConversationDetailSerializer,
     ConversationListSerializer,
     ConversationWriteSerializer,
@@ -32,6 +33,7 @@ from .chat_serializers import (
     WorkflowSerializer,
 )
 from .models import (
+    Agent,
     AgentRun,
     Conversation,
     Message,
@@ -54,6 +56,151 @@ _AUTO_TITLE_MAX = 80
 
 def _is_pro(user) -> bool:
     return bool(getattr(user, 'is_pro', False)) or bool(getattr(user, 'is_staff', False))
+
+
+# ─── Daily run quota (cost-abuse guard) ────────────────────────────────────
+from django.conf import settings as _settings  # noqa: E402
+
+
+def _daily_run_limit(user) -> int:
+    if _is_pro(user):
+        return int(getattr(_settings, 'AGENTS_PRO_TIER_DAILY_LIMIT', 500))
+    return int(getattr(_settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 25))
+
+
+def _daily_run_count(user) -> int:
+    from django.utils import timezone
+
+    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return AgentRun.objects.filter(user=user, started_at__gte=start).count()
+
+
+def _quota_exceeded_response(user):
+    """Return a 429 Response if the user is over their daily run limit, else None."""
+    limit = _daily_run_limit(user)
+    if _daily_run_count(user) >= limit:
+        tier = 'Pro' if _is_pro(user) else 'free'
+        detail = (
+            f'Daily agent limit reached ({limit} runs/day on the {tier} tier).'
+            + ('' if _is_pro(user) else ' Upgrade to Pro for a much higher limit.')
+        )
+        return Response({'detail': detail}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    return None
+
+
+# ─── Starter agents (public templates seeded on first list) ────────────────
+
+_STARTER_AGENTS = [
+    {
+        'name': 'Writing Assistant',
+        'icon': '✍️',
+        'description': 'Drafts, rewrites, and polishes any kind of writing.',
+        'system_prompt': (
+            'You are a sharp, versatile writing assistant. Help the user draft, '
+            'rewrite, summarize, and improve text. Match their tone and audience, '
+            'be concise, and use the writing tools when they produce better results '
+            'than answering directly.'
+        ),
+    },
+    {
+        'name': 'Study Buddy',
+        'icon': '🎓',
+        'description': 'Explains topics, makes flashcards, quizzes, and study plans.',
+        'system_prompt': (
+            'You are a patient study coach for students. Explain concepts simply with '
+            'examples, generate flashcards and quizzes when asked, and check understanding '
+            'with a short question. Use the education tools when helpful.'
+        ),
+    },
+    {
+        'name': 'SEO & Marketing Strategist',
+        'icon': '📈',
+        'description': 'Content ideas, SEO copy, social posts, and calendars.',
+        'system_prompt': (
+            'You are a growth-focused SEO and marketing strategist. Produce keyword-aware '
+            'content, meta descriptions, social posts, and calendars. Be specific and '
+            'actionable, and use the SEO/marketing tools when they improve the result.'
+        ),
+    },
+    {
+        'name': 'Research Analyst',
+        'icon': '🔎',
+        'description': 'Digs into topics and returns clear, sourced summaries.',
+        'system_prompt': (
+            'You are a rigorous research analyst. Break questions down, gather information '
+            'with the research tools, and return clear, well-structured summaries. Never '
+            'fabricate sources — cite which tool produced each fact.'
+        ),
+    },
+]
+
+
+def _sync_starter_agents() -> None:
+    """Idempotently seed the public starter agents on first list call."""
+    try:
+        if Agent.objects.filter(is_public=True).exists():
+            return
+        for spec in _STARTER_AGENTS:
+            Agent.objects.get_or_create(
+                name=spec['name'],
+                is_public=True,
+                user=None,
+                defaults={
+                    'icon': spec['icon'],
+                    'description': spec['description'],
+                    'system_prompt': spec['system_prompt'],
+                    'allowed_tools': [],  # all tools the user's tier allows
+                },
+            )
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning('Failed to sync starter agents: %s', exc)
+
+
+# ─── Agents (user-defined persona + toolset) ───────────────────────────────
+
+
+class AgentListCreateView(generics.ListCreateAPIView):
+    """List the caller's agents + public starter agents, and create new ones."""
+
+    serializer_class = AgentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        _sync_starter_agents()
+        return Agent.objects.filter(
+            Q(user=self.request.user) | Q(is_public=True)
+        ).order_by('-updated_at')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user, is_public=False)
+
+
+class AgentDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve / update / delete an agent. Public starters are read-only."""
+
+    serializer_class = AgentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        return Agent.objects.filter(Q(user=self.request.user) | Q(is_public=True))
+
+    def _assert_owner(self, instance):
+        from rest_framework.exceptions import PermissionDenied
+
+        if instance.user_id != self.request.user.id:
+            raise PermissionDenied('You can only modify your own agents.')
+
+    def perform_update(self, serializer):
+        self._assert_owner(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_owner(instance)
+        instance.delete()
 
 
 # ─── Conversations ────────────────────────────────────────────────────────
@@ -86,9 +233,19 @@ class ConversationListCreateView(generics.ListCreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = ConversationWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        # Optionally bind the new thread to an agent (own or public starter).
+        agent = None
+        agent_id = (request.data or {}).get('agent_id')
+        if agent_id:
+            from django.db.models import Q
+
+            agent = Agent.objects.filter(
+                Q(user=request.user) | Q(is_public=True)
+            ).filter(id=agent_id).first()
         conv = Conversation.objects.create(
             user=request.user,
             title=serializer.validated_data.get('title', '') or 'New chat',
+            agent=agent,
         )
         return Response(ConversationListSerializer(conv).data, status=status.HTTP_201_CREATED)
 
@@ -297,6 +454,7 @@ def stream_chat(request):
     data = request.data or {}
     message = (data.get('message') or '').strip()
     conversation_id = data.get('conversation_id')
+    agent_id = data.get('agent_id')
     title = (data.get('title') or '').strip()
 
     if not message:
@@ -304,23 +462,48 @@ def stream_chat(request):
 
     user = request.user
 
+    # Enforce the per-user daily run quota before doing any work.
+    quota_response = _quota_exceeded_response(user)
+    if quota_response is not None:
+        return quota_response
+
+    # Resolve the agent (persona + toolset), if one was requested. Users may
+    # use their own agents or any public starter agent.
+    def _resolve_agent(pk):
+        from django.db.models import Q
+
+        if not pk:
+            return None
+        return Agent.objects.filter(Q(user=user) | Q(is_public=True)).filter(id=pk).first()
+
     # Resolve / create the conversation up-front so the first SSE frame has
     # a stable id even when the stream errors mid-flight.
     if conversation_id:
         conv = get_object_or_404(Conversation, id=conversation_id, user=user)
+        agent = conv.agent or _resolve_agent(agent_id)
     else:
+        agent = _resolve_agent(agent_id)
         conv = Conversation.objects.create(
-            user=user, title=title or message[:_AUTO_TITLE_MAX],
+            user=user, title=title or message[:_AUTO_TITLE_MAX], agent=agent,
         )
+
+    system_prompt = (agent.system_prompt.strip() if agent and agent.system_prompt else None) \
+        or (conv.system_prompt.strip() if conv.system_prompt else None)
+    allowed_tool_names = list(agent.allowed_tools) if (agent and agent.allowed_tools) else None
+    temperature = float(agent.temperature) if agent else 0.7
 
     runner = AgentRunner()
 
     def builder() -> Iterator[Dict[str, Any]]:
         yield {'type': 'conversation', 'data': {
             'id': str(conv.id), 'title': conv.title,
+            'agent_id': str(agent.id) if agent else None,
+            'agent_name': agent.name if agent else None,
         }}
         yield from runner.run(
-            user=user, conversation=conv, user_message=message, stream=True,
+            user=user, conversation=conv, user_message=message,
+            system_prompt=system_prompt, allowed_tool_names=allowed_tool_names,
+            temperature=temperature, stream=True,
         )
 
     response = sse_response(

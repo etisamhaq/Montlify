@@ -44,10 +44,37 @@ export interface AgentMessage {
   created_at: string;
 }
 
+/** A user-defined (or public starter) chat agent: persona + toolset. */
+export interface Agent {
+  id: string;
+  name: string;
+  description: string;
+  system_prompt: string;
+  allowed_tools: string[];
+  temperature: number;
+  icon: string;
+  is_public: boolean;
+  is_owner: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgentWriteInput {
+  name: string;
+  description?: string;
+  system_prompt?: string;
+  allowed_tools?: string[];
+  temperature?: number;
+  icon?: string;
+}
+
 export interface AgentConversation {
   id: string;
   title: string;
   is_archived: boolean;
+  agent?: string | null;
+  agent_name?: string | null;
+  agent_icon?: string | null;
   created_at: string;
   updated_at: string;
   last_message_at: string;
@@ -159,6 +186,20 @@ export interface AgentStreamEvent<T = any> {
 const CHAT_BASE = '/agents/chat';
 
 export const agentsService = {
+  /* Agents (persona + toolset) */
+  listAgents: () =>
+    apiClient.get<{ results: Agent[]; count: number } | Agent[]>(`${CHAT_BASE}/agents/`),
+
+  getAgent: (id: string) => apiClient.get<Agent>(`${CHAT_BASE}/agents/${id}/`),
+
+  createAgent: (input: AgentWriteInput) =>
+    apiClient.post<Agent>(`${CHAT_BASE}/agents/`, input),
+
+  updateAgent: (id: string, input: Partial<AgentWriteInput>) =>
+    apiClient.patch<Agent>(`${CHAT_BASE}/agents/${id}/`, input),
+
+  deleteAgent: (id: string) => apiClient.delete<void>(`${CHAT_BASE}/agents/${id}/`),
+
   /* Conversations */
   listConversations: (archived = false) =>
     apiClient.get<{ results: AgentConversation[]; count: number } | AgentConversation[]>(
@@ -168,8 +209,11 @@ export const agentsService = {
   getConversation: (id: string) =>
     apiClient.get<AgentConversationDetail>(`${CHAT_BASE}/conversations/${id}/`),
 
-  createConversation: (title: string) =>
-    apiClient.post<AgentConversation>(`${CHAT_BASE}/conversations/`, { title }),
+  createConversation: (title: string, agentId?: string) =>
+    apiClient.post<AgentConversation>(`${CHAT_BASE}/conversations/`, {
+      title,
+      ...(agentId ? { agent_id: agentId } : {}),
+    }),
 
   renameConversation: (id: string, title: string) =>
     apiClient.patch<AgentConversation>(`${CHAT_BASE}/conversations/${id}/`, { title }),
@@ -227,6 +271,7 @@ export const agentsService = {
 export interface StreamChatParams {
   message: string;
   conversation_id?: string;
+  agent_id?: string;
   title?: string;
 }
 
@@ -276,27 +321,66 @@ export function streamWorkflow(
   return _stream(`${API_URL}/agents/chat/workflows/${slug}/run/`, { inputs }, handlers);
 }
 
+/**
+ * Exchange the stored refresh token for a fresh access token. The SSE path uses
+ * raw `fetch` (EventSource can't POST), so it bypasses the axios 401→refresh
+ * interceptor — we replicate that refresh here. Returns the new access token, or
+ * null if refresh failed (in which case the caller should surface the 401).
+ */
+async function refreshAccessToken(): Promise<string | null> {
+  const refresh = localStorage.getItem('refresh_token');
+  if (!refresh) return null;
+  try {
+    const resp = await fetch(`${API_URL}/auth/token/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    if (data?.access) {
+      localStorage.setItem('access_token', data.access);
+      return data.access as string;
+    }
+  } catch {
+    /* ignore — treated as refresh failure */
+  }
+  return null;
+}
+
 function _stream(
   url: string,
   body: any,
   handlers: StreamHandlers
 ): StreamSubscription {
   const controller = new AbortController();
-  const token = localStorage.getItem('access_token');
+
+  const doFetch = (token: string | null) =>
+    fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
 
   const done = (async () => {
     let response: Response;
     try {
-      response = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'text/event-stream',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(body),
-      });
+      response = await doFetch(localStorage.getItem('access_token'));
+      // If the access token expired, refresh once and retry before giving up.
+      if (response.status === 401) {
+        const fresh = await refreshAccessToken();
+        if (fresh) {
+          response = await doFetch(fresh);
+        } else {
+          localStorage.removeItem('access_token');
+          localStorage.removeItem('refresh_token');
+        }
+      }
     } catch (err: any) {
       if (controller.signal.aborted) {
         handlers.onComplete?.();
@@ -322,24 +406,31 @@ function _stream(
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
 
-    const emit = (rawDataLines: string[], _eventName: string | null) => {
+    const emit = (rawDataLines: string[], eventName: string | null) => {
       if (!rawDataLines.length) return;
       const text = rawDataLines.join('\n').trim();
       if (!text) return;
+
+      let data: any;
       try {
-        const parsed = JSON.parse(text);
-        // Server already sends {type, data}; pass through verbatim.
-        if (parsed && typeof parsed === 'object' && 'type' in parsed) {
-          handlers.onEvent?.(parsed as AgentStreamEvent);
-        } else {
-          handlers.onEvent?.({ type: 'token', data: parsed } as AgentStreamEvent);
-        }
+        data = JSON.parse(text);
       } catch {
-        handlers.onEvent?.({
-          type: 'token',
-          data: { delta: text },
-        } as AgentStreamEvent);
+        data = { delta: text };
       }
+
+      // Primary framing: the backend puts the event type in the SSE `event:`
+      // line and a data-only JSON payload in `data:` (see streaming.format_sse).
+      if (eventName) {
+        handlers.onEvent?.({ type: eventName as AgentStreamEventType, data } as AgentStreamEvent);
+        return;
+      }
+      // Fallbacks: some events may embed {type, data} in the payload itself…
+      if (data && typeof data === 'object' && 'type' in data) {
+        handlers.onEvent?.(data as AgentStreamEvent);
+        return;
+      }
+      // …otherwise treat an unnamed frame as a content token.
+      handlers.onEvent?.({ type: 'token', data } as AgentStreamEvent);
     };
 
     try {

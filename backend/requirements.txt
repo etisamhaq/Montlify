@@ -68,26 +68,30 @@ psutil==5.9.6  # System monitoring
 # imagehash==4.3.1
 # numpy==1.26.4
 
-# ─── Agent platform (control plane) ────────────────────────────────────
-# LangChain/LangGraph power the enterprise workflow engine in agents/services/.
-# Pydantic is used for strict schema validation. Authlib + cryptography back
-# connector OAuth flows. OpenTelemetry + Langfuse give distributed tracing.
-langchain>=0.3.0,<0.4.0
-langgraph>=0.2.0,<0.3.0
+# ─── Agent chat runtime (streaming / function-calling) ─────────────────
+# The consumer chat-agent runtime (agents/services/runner.py) runs on Groq via
+# the existing api_key_manager pool + a lightweight in-process tool registry.
+# It needs no LLM framework.
+#
+# The enterprise control plane (Stack B) is DISABLED for this free-tier deploy
+# (see agents/urls.py), so its heavy/unused deps are removed to keep the build
+# and runtime memory small:
+#   langchain, langgraph        — only langgraph was ever imported (lazily), and
+#                                 its path is behaviorally identical to the plain
+#                                 sequential executor; ~100MB+ for zero benefit.
+#   opentelemetry-*, langfuse   — never imported anywhere in the source.
+# Re-add these if/when the control plane is restored on a larger instance.
+PyYAML==6.0.1
 pydantic>=2.9.0,<3.0.0
 httpx>=0.27.0,<1.0.0
-authlib>=1.3.0,<2.0.0
-cryptography>=43.0.0,<46.0.0
-opentelemetry-api>=1.27.0,<2.0.0
-opentelemetry-sdk>=1.27.0,<2.0.0
-langfuse>=2.40.0,<3.0.0
-
-# ─── Agent chat runtime (streaming / function-calling) ─────────────────
-# YAML workflows + multi-provider LLM router. Optional fallback providers
-# (OpenAI / Anthropic) are installed but only activated when the matching
-# *_API_KEY env var is set.
-PyYAML==6.0.1
+# Optional LLM fallback providers — only activated when the matching *_API_KEY
+# env var is set (Groq is the default and only configured provider today).
 openai==1.55.3
 anthropic==0.39.0
+# Connector OAuth + token encryption (used only by the disabled control plane;
+# cryptography is also a common transitive dep). Kept lightweight.
+authlib>=1.3.0,<2.0.0
+cryptography>=43.0.0,<46.0.0
+# Test-only helpers
 freezegun==1.5.1
 responses==0.25.3

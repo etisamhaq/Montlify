@@ -41,9 +41,11 @@ const AgentPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const conversationId = searchParams.get('c') || undefined;
+  const agentId = searchParams.get('agent') || undefined;
 
   const chat = useAgentChat({
     conversationId,
+    agentId,
     onConversationCreated: (id) => {
       const next = new URLSearchParams(searchParams);
       next.set('c', id);

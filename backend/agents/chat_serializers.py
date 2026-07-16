@@ -10,6 +10,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from .models import (
+    Agent,
     AgentRun,
     AgentRunStep,
     Conversation,
@@ -18,6 +19,45 @@ from .models import (
     Workflow,
     WorkflowRun,
 )
+
+
+class AgentSerializer(serializers.ModelSerializer):
+    """Read/write serializer for a user-defined chat agent (persona + tools)."""
+
+    is_owner = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Agent
+        fields = [
+            'id', 'name', 'description', 'system_prompt', 'allowed_tools',
+            'temperature', 'icon', 'is_public', 'is_owner',
+            'created_at', 'updated_at',
+        ]
+        read_only_fields = ['id', 'is_public', 'is_owner', 'created_at', 'updated_at']
+
+    def get_is_owner(self, obj):
+        request = self.context.get('request')
+        return bool(request and obj.user_id and obj.user_id == getattr(request.user, 'id', None))
+
+    def validate_name(self, value):
+        value = (value or '').strip()
+        if not value:
+            raise serializers.ValidationError('name is required')
+        return value
+
+    def validate_allowed_tools(self, value):
+        if value in (None, ''):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('allowed_tools must be a list of tool names')
+        return [str(v) for v in value]
+
+    def validate_temperature(self, value):
+        if value is None:
+            return 0.7
+        if not 0 <= value <= 2:
+            raise serializers.ValidationError('temperature must be between 0 and 2')
+        return value
 
 
 class MessageSerializer(serializers.ModelSerializer):
@@ -40,14 +80,17 @@ class MessageSerializer(serializers.ModelSerializer):
 class ConversationListSerializer(serializers.ModelSerializer):
     is_archived = serializers.SerializerMethodField()
     message_count = serializers.IntegerField(read_only=True, default=0)
+    agent_name = serializers.CharField(source='agent.name', read_only=True, default=None)
+    agent_icon = serializers.CharField(source='agent.icon', read_only=True, default=None)
 
     class Meta:
         model = Conversation
         fields = [
-            'id', 'title', 'is_archived', 'message_count',
+            'id', 'title', 'is_archived', 'message_count', 'agent',
+            'agent_name', 'agent_icon',
             'last_message_at', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'last_message_at']
+        read_only_fields = ['id', 'agent', 'created_at', 'updated_at', 'last_message_at']
 
     def get_is_archived(self, obj):
         return obj.archived_at is not None

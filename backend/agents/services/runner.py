@@ -100,10 +100,19 @@ def _execute_tool(tool: AgentTool, args: Dict[str, Any], ctx: ToolContext) -> An
         raise TimeoutError(f'Tool {tool.name} exceeded {tool.timeout_s}s timeout') from exc
 
 
-def _allowed_tools_for(user) -> List[AgentTool]:
-    """Free-tier users see only non-premium tools."""
+def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> List[AgentTool]:
+    """Return the tools this run may call.
+
+    Free-tier users see only non-premium tools. If ``allowed_tool_names`` is
+    provided (a per-Agent tool selection), the result is further restricted to
+    that set — an empty/None selection means "all tools the user can access".
+    """
     is_pro = bool(getattr(user, 'is_pro', False)) or bool(getattr(user, 'is_staff', False))
-    return registry.filter(allow_premium=is_pro)
+    tools = registry.filter(allow_premium=is_pro)
+    if allowed_tool_names:
+        allowed = set(allowed_tool_names)
+        tools = [t for t in tools if t.name in allowed]
+    return tools
 
 
 class AgentRunner:
@@ -122,6 +131,8 @@ class AgentRunner:
         conversation: Conversation,
         user_message: str,
         system_prompt: Optional[str] = None,
+        allowed_tool_names: Optional[List[str]] = None,
+        temperature: float = 0.7,
         stream: bool = True,
     ) -> Iterator[Dict[str, Any]]:
         """Execute one user turn and yield events.
@@ -176,7 +187,7 @@ class AgentRunner:
         messages: List[Dict[str, Any]] = system_messages + history
 
         # 3. Loop.
-        tools = _allowed_tools_for(user)
+        tools = _allowed_tools_for(user, allowed_tool_names)
         tool_schemas = [t.to_openai_function() for t in tools]
         tool_index: Dict[str, AgentTool] = {t.name: t for t in tools}
 
@@ -201,7 +212,7 @@ class AgentRunner:
                     for evt in self.router.stream_chat(
                         messages=messages, tools=tool_schemas or None,
                         tool_choice='auto' if tool_schemas else 'none',
-                        temperature=0.7, max_tokens=2048,
+                        temperature=temperature, max_tokens=2048,
                     ):
                         if evt.type == 'delta':
                             content_buf.append(evt.delta)
@@ -211,13 +222,17 @@ class AgentRunner:
                         elif evt.type == 'usage':
                             step_tokens['prompt'] = evt.prompt_tokens
                             step_tokens['completion'] = evt.completion_tokens
+                            if evt.provider:
+                                provider_name = evt.provider
+                            if evt.model:
+                                model_name = evt.model
                         elif evt.type == 'error':
                             raise LLMError(evt.error)
                 else:
                     res = self.router.chat(
                         messages=messages, tools=tool_schemas or None,
                         tool_choice='auto' if tool_schemas else 'none',
-                        temperature=0.7, max_tokens=2048,
+                        temperature=temperature, max_tokens=2048,
                     )
                     content_buf.append(res.content)
                     tool_calls = res.tool_calls
@@ -345,6 +360,9 @@ class AgentRunner:
             run.final_output = final_text
             run.provider = provider_name or settings.AGENTS_DEFAULT_PROVIDER
             run.model = model_name or settings.AGENTS_PLANNER_MODEL
+            # mark_finished only saves status/error/finished_at, so persist the
+            # output/provider/model explicitly first.
+            run.save(update_fields=['final_output', 'provider', 'model'])
             run.mark_finished('completed')
             yield {'type': 'done', 'data': {
                 'status': 'completed',

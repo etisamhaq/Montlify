@@ -28,13 +28,13 @@ function makeReadableStream(chunks: string[]): ReadableStream<Uint8Array> {
 }
 
 beforeEach(() => {
-  // @ts-expect-error - partial mock
+  // @ts-ignore - partial mock
   global.fetch = jest.fn();
   localStorage.clear();
 });
 
 afterEach(() => {
-  // @ts-expect-error - reset
+  // @ts-ignore - reset
   delete global.fetch;
 });
 

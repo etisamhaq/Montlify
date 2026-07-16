@@ -202,12 +202,14 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
 export interface UseAgentChatOptions {
   /** Optionally hydrate the chat with an existing conversation. */
   conversationId?: string;
+  /** Bind new conversations to this agent (persona + toolset). */
+  agentId?: string;
   /** Called when the conversation id is first known (for URL sync, etc). */
   onConversationCreated?: (id: string) => void;
 }
 
 export function useAgentChat(options: UseAgentChatOptions = {}) {
-  const { conversationId: initialConversationId, onConversationCreated } = options;
+  const { conversationId: initialConversationId, agentId, onConversationCreated } = options;
   const [state, dispatch] = useReducer(reducer, initialState);
   const subscriptionRef = useRef<StreamSubscription | null>(null);
   const conversationCreatedRef = useRef<string | null>(null);
@@ -287,6 +289,9 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
         {
           message: trimmed,
           conversation_id: state.conversationId || undefined,
+          // agent binds on the first message; afterwards the conversation
+          // already carries its agent server-side.
+          agent_id: !state.conversationId && agentId ? agentId : undefined,
         },
         {
           onEvent: (event) => dispatch({ type: 'event', event }),
@@ -296,7 +301,7 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
         }
       );
     },
-    [state.conversationId, state.status]
+    [state.conversationId, state.status, agentId]
   );
 
   const startNewChat = useCallback(() => {

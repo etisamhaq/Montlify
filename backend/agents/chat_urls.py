@@ -12,6 +12,10 @@ from . import chat_views as v
 app_name = 'agents-chat'
 
 urlpatterns = [
+    # Agents (user-defined persona + toolset)
+    path('agents/', v.AgentListCreateView.as_view(), name='agent-list'),
+    path('agents/<uuid:pk>/', v.AgentDetailView.as_view(), name='agent-detail'),
+
     # Conversations
     path('conversations/', v.ConversationListCreateView.as_view(), name='conversation-list'),
     path('conversations/<uuid:pk>/', v.ConversationDetailView.as_view(), name='conversation-detail'),

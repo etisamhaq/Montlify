@@ -35,12 +35,12 @@ function frame(type: string, data: any) {
 beforeEach(() => {
   localStorage.clear();
   jest.clearAllMocks();
-  // @ts-expect-error - we provide a partial Response mock
+  // @ts-ignore - partial Response mock
   global.fetch = jest.fn();
 });
 
 afterEach(() => {
-  // @ts-expect-error - reset
+  // @ts-ignore - reset
   delete global.fetch;
 });
 

@@ -51,15 +51,11 @@ const ForPersonaPage = lazy(() => import('./pages/ForPersonaPage'));
 const MarketplacePage = lazy(() => import('./pages/MarketplacePage'));
 const MarketplaceToolDetailPage = lazy(() => import('./pages/MarketplaceToolDetailPage'));
 
-// Enterprise agent control plane (workspaces, runs, marketplace, sellers)
+// AI Agents — the focused consumer surface: an agent gallery (create/manage
+// named agents = persona + toolset) plus a streaming chat with function calling
+// and YAML workflows. The former enterprise control plane (workspaces, runs,
+// marketplace, sellers) is disabled for the free-tier deployment.
 const AgentsPage = lazy(() => import('./pages/AgentsPage'));
-const AgentRunDetailPage = lazy(() => import('./pages/AgentRunDetailPage'));
-const AgentMarketplacePage = lazy(() => import('./pages/agents/AgentMarketplacePage'));
-const AgentMarketplaceDetailPage = lazy(() => import('./pages/agents/AgentMarketplaceDetailPage'));
-const PublishListingPage = lazy(() => import('./pages/agents/PublishListingPage'));
-const SellerDashboardPage = lazy(() => import('./pages/agents/SellerDashboardPage'));
-
-// Streaming chat agent (multi-LLM router, function calling, YAML workflows)
 const AgentChatPage = lazy(() => import('./pages/AgentPage'));
 
 const CommunityPage = lazy(() => import('./pages/community/CommunityPage'));
@@ -181,15 +177,8 @@ function App() {
                             <Route path="/marketplace" element={<MarketplacePage />} />
                             <Route path="/marketplace/:slug" element={<MarketplaceToolDetailPage />} />
 
-                            {/* Enterprise agent platform */}
+                            {/* AI Agents — gallery (create/manage) + streaming chat */}
                             <Route path="/agents" element={<AgentsPage />} />
-                            <Route path="/agents/runs/:runId" element={<AgentRunDetailPage />} />
-                            <Route path="/agents/marketplace" element={<AgentMarketplacePage />} />
-                            <Route path="/agents/marketplace/publish" element={<PublishListingPage />} />
-                            <Route path="/agents/marketplace/dashboard" element={<SellerDashboardPage />} />
-                            <Route path="/agents/marketplace/:id" element={<AgentMarketplaceDetailPage />} />
-
-                            {/* Streaming chat agent — full-screen immersive surface */}
                             <Route path="/chat" element={<AgentChatPage />} />
 
                             <Route path="/referrals" element={<ReferralPage />} />
