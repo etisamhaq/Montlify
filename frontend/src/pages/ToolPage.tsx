@@ -28,12 +28,13 @@ import MetaDescriptionGenerator from '../components/tools/MetaDescriptionGenerat
 import ContentCalendarTool from '../components/tools/ContentCalendarTool';
 import CourseOutlineCreator from '../components/tools/CourseOutlineCreator';
 import VisiSenseAI from '../components/tools/VisiSenseAI';
-import VideoDownloader from '../components/tools/VideoDownloader';
-import VideoChat from '../components/tools/VideoChat';
-import ImageComparison from '../components/tools/ImageComparison';
+// Heavy media/ML tools disabled for free-tier deployment (see below):
+// import VideoDownloader from '../components/tools/VideoDownloader';
+// import VideoChat from '../components/tools/VideoChat';
+// import ImageComparison from '../components/tools/ImageComparison';
 import LinkedInPostOptimizer from '../components/tools/LinkedInPostOptimizer';
 import KeywordExtractorTool from '../components/tools/KeywordExtractorTool';
-import ContentRepurposer from '../components/tools/ContentRepurposer';
+// import ContentRepurposer from '../components/tools/ContentRepurposer';
 import EmailWriterTool from '../components/tools/EmailWriterTool';
 import SocialMediaGeneratorTool from '../components/tools/SocialMediaGeneratorTool';
 import ResumeBuilderTool from '../components/tools/ResumeBuilderTool';
@@ -83,12 +84,10 @@ const toolComponents: { [key: string]: React.ComponentType<any> } = {
   'content-calendar': ContentCalendarTool,
   'course-outline-creator': CourseOutlineCreator,
   'visisense-ai': VisiSenseAI,
-  'video-downloader': VideoDownloader,
-  'video-chat': VideoChat,
-  'image-comparison': ImageComparison,
+  // Disabled on free tier (heavy deps): video-downloader, video-chat,
+  // image-comparison, content-repurposer -> render "coming soon" fallback.
   'linkedin-post-optimizer': LinkedInPostOptimizer,
   'keyword-extractor': KeywordExtractorTool,
-  'content-repurposer': ContentRepurposer,
   'email-writer': EmailWriterTool,
   'social-media-generator': SocialMediaGeneratorTool,
   'resume-builder': ResumeBuilderTool,

@@ -46,19 +46,22 @@ pre-commit==3.7.1
 wikipedia
 pytesseract==0.3.10
 langdetect==1.0.9
-yt-dlp>=2025.01.01
-instaloader==4.11
-moviepy==1.0.3
+# --- Heavy media/ML deps disabled for free-tier deployment (Render) ---
+# Re-enable these to restore Video Downloader, Video Chat, Image Comparison,
+# and Content Repurposer tools (they also require a larger instance).
+# yt-dlp>=2025.01.01
+# instaloader==4.11
+# moviepy==1.0.3
 # openai-whisper==20231117  # For video transcription
 # ffmpeg-python==0.2.0  # For audio extraction
 psutil==5.9.6  # System monitoring
 # locust==2.17.0  # Load testing
 
-# Image processing and ML libraries
-opencv-python==4.8.1.78
+# Image processing and ML libraries (disabled for free-tier deployment)
+# opencv-python==4.8.1.78
 # opencv-contrib-python==4.8.1.78
 # torch==2.1.0
 # torchvision==0.16.0
-scikit-learn==1.5.0
-imagehash==4.3.1
-numpy==1.26.4
+# scikit-learn==1.5.0
+# imagehash==4.3.1
+# numpy==1.26.4
