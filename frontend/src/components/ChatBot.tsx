@@ -12,7 +12,7 @@
  * existing `<ConditionalChatBot/>` slot in `App.tsx`.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -27,6 +27,8 @@ import {
   ExclamationTriangleIcon,
   ArchiveBoxIcon,
   TrashIcon,
+  ChevronDownIcon,
+  CpuChipIcon,
 } from '@heroicons/react/24/outline';
 import { ChatBubbleLeftRightIcon as ChatBubbleSolid } from '@heroicons/react/24/solid';
 import ReactMarkdown from 'react-markdown';
@@ -34,7 +36,12 @@ import remarkGfm from 'remark-gfm';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
-import { agentsService, AgentConversation, AgentMessage } from '../services/agents';
+import { agentsService, Agent, AgentConversation, AgentMessage } from '../services/agents';
+import AssistantPane from './AssistantPane';
+
+function unwrapAgents(r: { results: Agent[]; count: number } | Agent[]): Agent[] {
+  return Array.isArray(r) ? r : r?.results || [];
+}
 
 const QUICK_SUGGESTIONS = [
   'Write a 600-word blog post about morning routines',
@@ -52,10 +59,29 @@ const ChatBot: React.FC = () => {
   const [activeConversationId, setActiveConversationId] = useState<string | undefined>(undefined);
   const [hasUnread, setHasUnread] = useState(false);
 
+  // Which brain is the widget talking to?
+  //   'assistant' → the simple help chatbot (default)
+  //   'agent'     → the tool-calling Montlify Agent (optionally a specific agent)
+  const [mode, setMode] = useState<'assistant' | 'agent'>('assistant');
+  const [agentId, setAgentId] = useState<string | undefined>(undefined);
+  const [assistantKey, setAssistantKey] = useState(0); // bump to reset assistant chat
+
   const queryClient = useQueryClient();
+
+  const agentsQ = useQuery({
+    queryKey: ['agents'],
+    queryFn: async () => unwrapAgents(await agentsService.listAgents()),
+    staleTime: 30_000,
+    enabled: isAuthenticated,
+  });
+  const activeAgent = useMemo(
+    () => (agentId ? (agentsQ.data || []).find((a) => a.id === agentId) : undefined),
+    [agentsQ.data, agentId]
+  );
 
   const chat = useAgentChat({
     conversationId: activeConversationId,
+    agentId,
     onConversationCreated: (id) => {
       setActiveConversationId(id);
       // The list has a new conversation — refresh sidebar.
@@ -103,18 +129,47 @@ const ChatBot: React.FC = () => {
             aria-label="Montlify Agent"
           >
             <ChatHeader
+              mode={mode}
+              agents={agentsQ.data || []}
+              activeAgentId={agentId}
+              title={
+                mode === 'assistant'
+                  ? 'Montlify Assistant'
+                  : activeAgent?.name || 'Montlify Agent'
+              }
+              subtitle={
+                mode === 'assistant'
+                  ? 'Help & tool finder'
+                  : chat.conversationTitle || 'New chat'
+              }
               view={view}
-              onSwitch={(v) => setView(v)}
-              onClose={() => setIsOpen(false)}
-              onNewChat={() => {
+              onSelectAssistant={() => {
+                setMode('assistant');
+                setView('chat');
+              }}
+              onSelectAgent={(id) => {
+                setMode('agent');
+                setAgentId(id);
                 chat.startNewChat();
                 setActiveConversationId(undefined);
                 setView('chat');
               }}
-              title={chat.conversationTitle}
+              onToggleHistory={() => setView(view === 'chat' ? 'history' : 'chat')}
+              onClose={() => setIsOpen(false)}
+              onNewChat={() => {
+                if (mode === 'assistant') {
+                  setAssistantKey((k) => k + 1);
+                } else {
+                  chat.startNewChat();
+                  setActiveConversationId(undefined);
+                }
+                setView('chat');
+              }}
             />
 
-            {view === 'chat' ? (
+            {mode === 'assistant' ? (
+              <AssistantPane key={assistantKey} />
+            ) : view === 'chat' ? (
               <ChatPane chat={chat} />
             ) : (
               <ConversationsPane
@@ -184,46 +239,163 @@ const ChatBot: React.FC = () => {
 /* ─── Header ─────────────────────────────────────────────────────────── */
 
 interface ChatHeaderProps {
+  mode: 'assistant' | 'agent';
+  agents: Agent[];
+  activeAgentId?: string;
+  title: string;
+  subtitle: string;
   view: 'chat' | 'history';
-  onSwitch: (v: 'chat' | 'history') => void;
+  onSelectAssistant: () => void;
+  onSelectAgent: (id?: string) => void;
+  onToggleHistory: () => void;
   onClose: () => void;
   onNewChat: () => void;
-  title: string;
 }
 
-const ChatHeader: React.FC<ChatHeaderProps> = ({ view, onSwitch, onClose, onNewChat, title }) => (
-  <div className="bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 flex items-center justify-between flex-shrink-0">
-    <div className="flex items-center gap-2 min-w-0">
-      <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-        <SparklesIcon className="w-5 h-5 text-white" />
-      </div>
-      <div className="min-w-0">
-        <h3 className="text-white font-semibold text-sm truncate">Montlify Agent</h3>
-        <p className="text-primary-100 text-xs truncate">{title || 'New chat'}</p>
-      </div>
-    </div>
-    <div className="flex items-center gap-1">
-      <HeaderButton
-        onClick={onNewChat}
-        active={false}
-        title="New chat"
-        ariaLabel="Start a new chat"
+const ChatHeader: React.FC<ChatHeaderProps> = ({
+  mode,
+  agents,
+  activeAgentId,
+  title,
+  subtitle,
+  view,
+  onSelectAssistant,
+  onSelectAgent,
+  onToggleHistory,
+  onClose,
+  onNewChat,
+}) => {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const myAgents = agents.filter((a) => a.is_owner);
+  const starters = agents.filter((a) => a.is_public && !a.is_owner);
+
+  return (
+    <div className="bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 flex items-center justify-between flex-shrink-0 relative">
+      <button
+        type="button"
+        onClick={() => setPickerOpen((o) => !o)}
+        className="flex items-center gap-2 min-w-0 text-left rounded-lg hover:bg-white/10 -ml-1 pl-1 pr-2 py-0.5"
+        aria-label="Switch assistant"
       >
-        <PlusIcon className="w-4 h-4" />
-      </HeaderButton>
-      <HeaderButton
-        onClick={() => onSwitch(view === 'chat' ? 'history' : 'chat')}
-        active={view === 'history'}
-        title="Conversations"
-        ariaLabel="Toggle conversations list"
-      >
-        <ClockIcon className="w-4 h-4" />
-      </HeaderButton>
-      <HeaderButton onClick={onClose} title="Close" ariaLabel="Close chat">
-        <XMarkIcon className="w-4 h-4" />
-      </HeaderButton>
+        <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+          {mode === 'assistant' ? (
+            <SparklesIcon className="w-5 h-5 text-white" />
+          ) : (
+            <CpuChipIcon className="w-5 h-5 text-white" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-white font-semibold text-sm truncate flex items-center gap-1">
+            {title}
+            <ChevronDownIcon className="w-3.5 h-3.5 opacity-80 flex-shrink-0" />
+          </h3>
+          <p className="text-primary-100 text-xs truncate">{subtitle}</p>
+        </div>
+      </button>
+
+      <div className="flex items-center gap-1">
+        <HeaderButton onClick={onNewChat} title="New chat" ariaLabel="Start a new chat">
+          <PlusIcon className="w-4 h-4" />
+        </HeaderButton>
+        {mode === 'agent' && (
+          <HeaderButton
+            onClick={onToggleHistory}
+            active={view === 'history'}
+            title="Conversations"
+            ariaLabel="Toggle conversations list"
+          >
+            <ClockIcon className="w-4 h-4" />
+          </HeaderButton>
+        )}
+        <HeaderButton onClick={onClose} title="Close" ariaLabel="Close chat">
+          <XMarkIcon className="w-4 h-4" />
+        </HeaderButton>
+      </div>
+
+      {pickerOpen && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setPickerOpen(false)} />
+          <div className="absolute left-3 top-full mt-1 z-20 w-64 max-h-80 overflow-y-auto rounded-xl bg-white dark:bg-gray-800 shadow-xl border border-gray-200 dark:border-gray-700 py-1">
+            <PickerItem
+              icon={<SparklesIcon className="w-4 h-4" />}
+              label="Montlify Assistant"
+              hint="Help & tool finder"
+              active={mode === 'assistant'}
+              onClick={() => {
+                onSelectAssistant();
+                setPickerOpen(false);
+              }}
+            />
+            <PickerItem
+              icon={<CpuChipIcon className="w-4 h-4" />}
+              label="Montlify Agent"
+              hint="Runs tools for you"
+              active={mode === 'agent' && !activeAgentId}
+              onClick={() => {
+                onSelectAgent(undefined);
+                setPickerOpen(false);
+              }}
+            />
+            {myAgents.length > 0 && <PickerDivider label="Your agents" />}
+            {myAgents.map((a) => (
+              <PickerItem
+                key={a.id}
+                icon={a.icon ? <span className="text-base leading-none">{a.icon}</span> : <CpuChipIcon className="w-4 h-4" />}
+                label={a.name}
+                hint={a.description}
+                active={activeAgentId === a.id}
+                onClick={() => {
+                  onSelectAgent(a.id);
+                  setPickerOpen(false);
+                }}
+              />
+            ))}
+            {starters.length > 0 && <PickerDivider label="Starter agents" />}
+            {starters.map((a) => (
+              <PickerItem
+                key={a.id}
+                icon={<CpuChipIcon className="w-4 h-4" />}
+                label={a.name}
+                hint={a.description}
+                active={activeAgentId === a.id}
+                onClick={() => {
+                  onSelectAgent(a.id);
+                  setPickerOpen(false);
+                }}
+              />
+            ))}
+          </div>
+        </>
+      )}
     </div>
-  </div>
+  );
+};
+
+const PickerItem: React.FC<{
+  icon: React.ReactNode;
+  label: string;
+  hint?: string;
+  active?: boolean;
+  onClick: () => void;
+}> = ({ icon, label, hint, active, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={`w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
+      active ? 'bg-primary-50 dark:bg-primary-900/30' : ''
+    }`}
+  >
+    <span className="mt-0.5 text-gray-500 dark:text-gray-400 flex-shrink-0">{icon}</span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-sm font-medium text-gray-900 dark:text-white truncate">{label}</span>
+      {hint && <span className="block text-xs text-gray-500 dark:text-gray-400 truncate">{hint}</span>}
+    </span>
+    {active && <CheckCircleIcon className="w-4 h-4 text-primary-600 flex-shrink-0 mt-0.5" />}
+  </button>
+);
+
+const PickerDivider: React.FC<{ label: string }> = ({ label }) => (
+  <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{label}</div>
 );
 
 interface HeaderButtonProps {
