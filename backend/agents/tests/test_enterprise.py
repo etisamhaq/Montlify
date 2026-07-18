@@ -35,6 +35,20 @@ from agents.services.crypto import TokenCipher
 from agents.services.reliability_notifications import notify_reliability_alert
 from payments.models import UsageQuota
 
+import pytest
+
+# The enterprise agent control plane (Stack B: workspaces/RBAC/SSO, workflow
+# templates, background runs, approvals, connectors, triggers, orchestration,
+# marketplace, SLO/trace dashboards) is DISABLED for the consumer free-tier
+# deployment — its routes were removed from agents/urls.py (see that file for
+# the rationale: unresolved security issues + Celery-worker/RAM requirements the
+# free tier can't meet). These tests exercise those removed routes, so they are
+# skipped. Re-enable them alongside the routes if the control plane is restored.
+pytestmark = pytest.mark.skip(
+    reason='Enterprise agent control plane disabled for free-tier deployment '
+    '(routes removed from agents/urls.py).'
+)
+
 
 class AgentsApiTests(APITestCase):
     def setUp(self):

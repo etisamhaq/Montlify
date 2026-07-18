@@ -58,8 +58,14 @@ class CreateServiceRequestView(APIView):
             **data,
         )
 
+        # Queue background AI analysis. Never let a broker hiccup fail the
+        # request — under CELERY_TASK_ALWAYS_EAGER this runs inline, and if the
+        # broker is unreachable we simply skip the (best-effort) analysis.
         from .tasks import analyze_service_request
-        analyze_service_request.delay(str(sr.id))
+        try:
+            analyze_service_request.delay(str(sr.id))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning('Failed to queue service-request analysis for %s: %s', sr.id, exc)
 
         self._send_notifications(sr)
 
