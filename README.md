@@ -299,7 +299,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 - Documentation: [docs/](docs/)
 - Issues: [GitHub Issues](https://github.com/etisamhaq/Montlify-AI-Tools/issues)
-- Email: support@montlify.com
+- Email: montlify.tech@gmail.com
 
 ## ✅ Production Status
 
