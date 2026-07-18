@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from agents.models import Agent, AgentRun, Conversation
 from agents.registry import AgentTool, registry
+from agents.llm import ToolCall
 
 from .conftest import FakeRouterScript
 
@@ -158,6 +159,51 @@ def test_stream_endpoint_accepts_event_stream_header(api, fake_router):
     body = b''.join(resp.streaming_content).decode()
     # Backend framing: `event: <type>\ndata: <json>`
     assert 'event:' in body and 'data:' in body
+
+
+@pytest.mark.django_db
+def test_tools_execute_through_mcp_and_emit_stage_events(user, fake_router):
+    """Tools registered in the registry are exposed via the in-process FastMCP
+    server, executed through the in-memory MCP client, and the runner emits the
+    visual-flow stage events."""
+    from agents.services.mcp_bridge import call_tool, list_tool_specs
+    from agents.services.runner import AgentRunner
+
+    def echo_tool(text: str) -> str:
+        return f'echo: {text}'
+
+    registry.register(AgentTool(
+        name='echo_tool', description='Echo the input text back.',
+        parameters={'type': 'object', 'properties': {'text': {'type': 'string'}}, 'required': ['text']},
+        handler=echo_tool, category='test'))
+
+    # The MCP server exposes the tool and executes it via a real MCP round-trip.
+    specs = list_tool_specs()
+    assert any(s['name'] == 'echo_tool' for s in specs)
+    assert call_tool('echo_tool', {'text': 'hi'}) == 'echo: hi'
+
+    # Runner: model calls the tool, then answers. Verify stage events + result.
+    conv = Conversation.objects.create(user=user)
+    fake_router.script = [
+        FakeRouterScript(tool_calls=[ToolCall(id='c1', name='echo_tool', arguments={'text': 'hi'})]),
+        FakeRouterScript(content='All done.'),
+    ]
+    runner = AgentRunner(router=fake_router)
+    events = list(runner.run(
+        user=user, conversation=conv, user_message='echo hi please',
+        allowed_tool_names=['echo_tool'], stream=True,
+    ))
+
+    stages = [e['data'].get('stage') for e in events if e['type'] == 'stage']
+    assert 'start' in stages and 'tool' in stages and 'responding' in stages
+
+    start = next(e for e in events if e['type'] == 'stage' and e['data'].get('stage') == 'start')
+    assert 'echo_tool' in start['data']['available_tools']
+
+    results = [e for e in events if e['type'] == 'tool_result']
+    assert results and results[0]['data']['name'] == 'echo_tool'
+    assert results[0]['data']['error'] is False
+    assert 'echo: hi' in str(results[0]['data']['result'])
 
 
 @pytest.mark.django_db

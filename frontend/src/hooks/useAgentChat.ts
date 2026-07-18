@@ -31,6 +31,16 @@ export interface ToolInvocation {
   startedAt: number;
 }
 
+/** One node in the visual "agent flow" timeline. */
+export interface FlowStep {
+  id: string;
+  stage: 'start' | 'analyzing' | 'tool' | 'responding' | string;
+  label: string;
+  tool?: string;
+  status: 'active' | 'complete' | 'error';
+  durationMs?: number;
+}
+
 interface ChatState {
   conversationId: string | null;
   conversationTitle: string;
@@ -39,6 +49,10 @@ interface ChatState {
   streamingText: string;
   /** Tools called during the current turn (cleared on next turn). */
   toolInvocations: ToolInvocation[];
+  /** Visual-flow timeline for the current turn. */
+  flowSteps: FlowStep[];
+  /** Tools this agent can access (announced at run start). */
+  availableTools: string[];
   status: ChatStatus;
   error: string | null;
   lastRunId: string | null;
@@ -59,6 +73,8 @@ const initialState: ChatState = {
   messages: [],
   streamingText: '',
   toolInvocations: [],
+  flowSteps: [],
+  availableTools: [],
   status: 'idle',
   error: null,
   lastRunId: null,
@@ -85,6 +101,8 @@ function reducer(state: ChatState, action: Action): ChatState {
         messages: [...state.messages, action.tempMessage],
         streamingText: '',
         toolInvocations: [],
+        flowSteps: [],
+        availableTools: [],
         status: 'connecting',
         error: null,
       };
@@ -119,6 +137,32 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
     case 'run_start': {
       const data = event.data as { run_id: string };
       return { ...state, lastRunId: data.run_id, status: 'streaming' };
+    }
+    case 'stage': {
+      const data = event.data as {
+        stage: string;
+        label: string;
+        tool?: string;
+        available_tools?: string[];
+      };
+      const steps = state.flowSteps.map((s) =>
+        s.status === 'active' ? { ...s, status: 'complete' as const } : s
+      );
+      steps.push({
+        id: `${data.stage}-${steps.length}`,
+        stage: data.stage,
+        label: data.label,
+        tool: data.tool,
+        status: 'active',
+      });
+      return {
+        ...state,
+        flowSteps: steps,
+        availableTools:
+          data.stage === 'start' && data.available_tools
+            ? data.available_tools
+            : state.availableTools,
+      };
     }
     case 'message_start':
       return { ...state, status: 'streaming' };
@@ -180,6 +224,15 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
             ? { ...t, result: data.result, duration_ms: data.duration_ms, error: data.error }
             : t
         ),
+        flowSteps: state.flowSteps.map((s) =>
+          s.stage === 'tool' && s.tool === data.name && s.status === 'active'
+            ? {
+                ...s,
+                status: data.error ? ('error' as const) : ('complete' as const),
+                durationMs: data.duration_ms,
+              }
+            : s
+        ),
       };
     }
     case 'done': {
@@ -188,6 +241,9 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
         ...state,
         status: data.status === 'failed' ? 'error' : 'idle',
         streamingText: '',
+        flowSteps: state.flowSteps.map((s) =>
+          s.status === 'active' ? { ...s, status: 'complete' as const } : s
+        ),
       };
     }
     case 'error': {

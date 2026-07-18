@@ -30,6 +30,7 @@ import { toast } from 'react-hot-toast';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
+import AgentFlow from '../components/agents/AgentFlow';
 import {
   agentsService,
   AgentConversation,
@@ -532,6 +533,7 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
 
   return (
     <div className="space-y-3 text-sm">
+      <AgentFlow steps={chat.flowSteps} availableTools={chat.availableTools} />
       <KV label="Status" value={chat.status} />
       <KV label="Conversation" value={chat.conversationId?.slice(0, 12) ?? '—'} />
       <KV label="Last run" value={chat.lastRunId?.slice(0, 12) ?? '—'} />

@@ -84,6 +84,9 @@ psutil==5.9.6  # System monitoring
 PyYAML==6.0.1
 pydantic>=2.9.0,<3.0.0
 httpx>=0.27.0,<1.0.0
+# FastMCP — the chat agent's tools live in an in-process MCP server
+# (agents/mcp_server.py) and are executed via the in-memory MCP client.
+fastmcp>=2.8.0,<3.0.0
 # Optional LLM fallback providers — only activated when the matching *_API_KEY
 # env var is set (Groq is the default and only configured provider today).
 openai==1.55.3

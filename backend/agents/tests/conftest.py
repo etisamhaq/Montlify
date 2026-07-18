@@ -120,6 +120,10 @@ def isolate_registry(request):
     registry.clear()
     for tool in snapshot:
         registry.register(tool)
+    # The MCP server caches tool handlers; reset it so the next test rebuilds
+    # from its own registry (handlers can change under a reused tool name).
+    from agents.mcp_server import reset_mcp_server
+    reset_mcp_server()
 
 
 @pytest.fixture(autouse=True)

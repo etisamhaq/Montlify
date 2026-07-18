@@ -27,11 +27,10 @@ database for observability and post-hoc debugging.
 
 from __future__ import annotations
 
-import inspect
 import json
 import logging
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Dict, Iterator, List, Optional
@@ -56,12 +55,6 @@ DEFAULT_SYSTEM_PROMPT = (
 )
 
 
-_TOOL_EXECUTOR = ThreadPoolExecutor(
-    max_workers=int(getattr(settings, 'AGENTS_TOOL_WORKERS', 8)),
-    thread_name_prefix='agent-tool',
-)
-
-
 @dataclass
 class RunResult:
     run_id: str
@@ -81,22 +74,17 @@ def _model_message_to_dict(*, content: str, tool_calls: List[ToolCall]) -> Dict[
 
 
 def _execute_tool(tool: AgentTool, args: Dict[str, Any], ctx: ToolContext) -> Any:
-    """Run a tool handler with timeout enforcement.
+    """Execute a tool through the in-process FastMCP server.
 
-    We pass ``ctx`` as ``ctx=`` if the handler declares it; otherwise just
-    forward the model-supplied arguments. This lets simple tools stay
-    one-liners while complex ones get full request context.
+    This is a real (in-memory) MCP round-trip: the agent asks the MCP server to
+    run the tool by name and returns its result. Timeouts are enforced by the
+    bridge's background-loop future.
     """
-    sig = inspect.signature(tool.handler)
-    kwargs = dict(args or {})
-    if 'ctx' in sig.parameters:
-        kwargs['ctx'] = ctx
+    from .mcp_bridge import call_tool
 
-    future = _TOOL_EXECUTOR.submit(tool.handler, **kwargs)
     try:
-        return future.result(timeout=tool.timeout_s)
+        return call_tool(tool.name, dict(args or {}), timeout=tool.timeout_s)
     except FuturesTimeoutError as exc:
-        future.cancel()
         raise TimeoutError(f'Tool {tool.name} exceeded {tool.timeout_s}s timeout') from exc
 
 
@@ -191,6 +179,13 @@ class AgentRunner:
         tool_schemas = [t.to_openai_function() for t in tools]
         tool_index: Dict[str, AgentTool] = {t.name: t for t in tools}
 
+        # Visual-flow: announce the agent's toolset up front.
+        yield {'type': 'stage', 'data': {
+            'stage': 'start',
+            'label': 'Understanding your request',
+            'available_tools': [t.name for t in tools],
+        }}
+
         total_prompt = 0
         total_completion = 0
         total_cost = Decimal('0')
@@ -203,6 +198,11 @@ class AgentRunner:
             for step in range(self.max_steps):
                 steps_done = step + 1
                 yield {'type': 'message_start', 'data': {'step': steps_done}}
+                yield {'type': 'stage', 'data': {
+                    'stage': 'analyzing',
+                    'step': steps_done,
+                    'label': 'Thinking' if steps_done == 1 else 'Reviewing tool results',
+                }}
 
                 content_buf: List[str] = []
                 tool_calls: List[ToolCall] = []
@@ -295,11 +295,17 @@ class AgentRunner:
 
                 if not tool_calls:
                     final_text = content_text
+                    yield {'type': 'stage', 'data': {'stage': 'responding', 'label': 'Answering'}}
                     break
 
                 # Execute tool calls sequentially. (Parallel execution is an
                 # easy follow-up but breaks streaming UX.)
                 for call in tool_calls:
+                    yield {'type': 'stage', 'data': {
+                        'stage': 'tool',
+                        'tool': call.name,
+                        'label': f'Calling {call.name}',
+                    }}
                     yield {'type': 'tool_call', 'data': {
                         'id': call.id,
                         'name': call.name,

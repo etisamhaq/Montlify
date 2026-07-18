@@ -163,6 +163,7 @@ export interface WorkflowRun {
 export type AgentStreamEventType =
   | 'conversation'
   | 'run_start'
+  | 'stage'
   | 'message_start'
   | 'token'
   | 'message_end'
