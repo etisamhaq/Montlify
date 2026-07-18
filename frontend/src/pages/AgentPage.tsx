@@ -33,6 +33,7 @@ import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
 import {
   agentsService,
+  Agent,
   AgentConversation,
   AgentMessage,
   AgentTool,
@@ -71,6 +72,25 @@ const AgentPage: React.FC = () => {
     staleTime: 60_000,
   });
 
+  const agentsQ = useQuery({
+    queryKey: ['agents'],
+    queryFn: async () => {
+      const r = await agentsService.listAgents();
+      return (Array.isArray(r) ? r : (r as any).results || []) as Agent[];
+    },
+    staleTime: 30_000,
+  });
+
+  // Which agent is this chat using? The ?agent= param for a fresh chat, else
+  // the loaded conversation's bound agent.
+  const activeAgent = useMemo<Agent | null>(() => {
+    const agents = agentsQ.data || [];
+    if (agentId) return agents.find((a) => a.id === agentId) || null;
+    const conv = (conversationsQ.data || []).find((c) => c.id === conversationId);
+    if (conv?.agent) return agents.find((a) => a.id === conv.agent) || null;
+    return null;
+  }, [agentsQ.data, agentId, conversationsQ.data, conversationId]);
+
   const handleSelect = (id: string) => {
     const next = new URLSearchParams(searchParams);
     next.set('c', id);
@@ -98,7 +118,7 @@ const AgentPage: React.FC = () => {
           onNew={handleNew}
         />
         <main className="col-span-12 md:col-span-7 lg:col-span-7 flex flex-col bg-white dark:bg-gray-900 border-x border-gray-200 dark:border-gray-800 min-h-0">
-          <ChatStream chat={chat} />
+          <ChatStream chat={chat} agent={activeAgent} />
         </main>
         <aside className="hidden lg:flex col-span-3 flex-col border-l border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 min-h-0">
           <RightRail tools={toolsQ.data?.tools || []} chat={chat} />
@@ -213,10 +233,12 @@ const Sidebar: React.FC<SidebarProps> = ({ conversations, activeId, isLoading, o
 
 interface ChatStreamProps {
   chat: ReturnType<typeof useAgentChat>;
+  agent?: Agent | null;
 }
 
-const ChatStream: React.FC<ChatStreamProps> = ({ chat }) => {
+const ChatStream: React.FC<ChatStreamProps> = ({ chat, agent }) => {
   const [draft, setDraft] = useState('');
+  const agentName = agent?.name || 'Montlify Agent';
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -235,23 +257,27 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat }) => {
       <header className="px-6 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between flex-shrink-0">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            {agent?.icon ? (
+              <span className="text-xl leading-none">{agent.icon}</span>
+            ) : (
+              <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+            )}
             <h1 className="text-lg font-semibold text-gray-900 dark:text-white truncate">
-              {chat.conversationTitle || 'New chat'}
+              {agentName}
             </h1>
           </div>
-          {chat.lastRunId && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 ml-7 truncate">
-              run {chat.lastRunId.slice(0, 8)}…
-            </p>
-          )}
+          <p className="text-xs text-gray-500 dark:text-gray-400 ml-7 truncate">
+            {chat.conversationTitle && chat.conversationTitle !== 'New chat'
+              ? chat.conversationTitle
+              : agent?.description || 'Ask anything — it will use tools when they help.'}
+          </p>
         </div>
         <Status status={chat.status} />
       </header>
 
       <div ref={containerRef} className="flex-1 overflow-y-auto px-6 py-6 space-y-4 min-h-0">
         {chat.messages.length === 0 && !chat.streamingText && (
-          <EmptyState onPick={(s) => chat.sendMessage(s)} />
+          <EmptyState onPick={(s) => chat.sendMessage(s)} agentName={agentName} />
         )}
         {chat.messages.map((m) => (
           <Bubble key={m.id} message={m} />
@@ -298,7 +324,7 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat }) => {
                 handleSubmit(e);
               }
             }}
-            placeholder="Message Montlify Agent…"
+            placeholder={`Message ${agentName}…`}
             rows={1}
             className="flex-1 resize-none text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 px-4 py-3 text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent max-h-40"
             maxLength={8000}
@@ -443,7 +469,7 @@ const ToolBlock: React.FC<{ tool: ToolInvocation }> = ({ tool }) => {
   );
 };
 
-const EmptyState: React.FC<{ onPick: (s: string) => void }> = ({ onPick }) => {
+const EmptyState: React.FC<{ onPick: (s: string) => void; agentName?: string }> = ({ onPick, agentName }) => {
   const samples = [
     'Write a 600-word blog post about morning routines',
     'Summarise this paragraph and turn it into a tweet thread',
@@ -456,7 +482,7 @@ const EmptyState: React.FC<{ onPick: (s: string) => void }> = ({ onPick }) => {
         <SparklesIcon className="w-7 h-7 text-primary-600 dark:text-primary-400" />
       </div>
       <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-        What can the agent help you with?
+        What can {agentName || 'the agent'} help you with?
       </h2>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
         Describe what you want and the agent will pick the right tools, run them, and stream the answer.

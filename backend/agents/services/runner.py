@@ -47,11 +47,23 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_SYSTEM_PROMPT = (
     "You are Montlify Agent, a helpful AI assistant for writers, students, marketers and "
-    "creators. You can use tools to do real work — call them whenever a tool is more "
-    "reliable than guessing. Always verify the user's intent before destructive actions. "
-    "Cite which tool produced any factual output. Never fabricate citations or sources. "
-    "If a request is ambiguous, ask one clarifying question instead of guessing wildly. "
-    "Respond in the same language as the user."
+    "creators. Never fabricate citations or sources. If a request is ambiguous, ask one "
+    "clarifying question instead of guessing wildly. Respond in the same language as the user."
+)
+
+# Always-on tool-use policy, layered in front of the agent's persona so every
+# agent shares the same discipline: call as few tools as possible, and stop as
+# soon as you can answer. This prevents needless tool chaining (e.g. paraphrase
+# then grammar-check) that wastes tokens and delays the final answer.
+TOOL_USE_POLICY = (
+    "Tool policy — follow strictly:\n"
+    "1. Answer directly from your own knowledge when you can. Only call a tool when it "
+    "clearly does something you cannot do well yourself for THIS request.\n"
+    "2. Use the FEWEST tools necessary — usually zero or one. Do NOT chain tools.\n"
+    "3. Never call a tool just to double-check, reformat, verify, or polish another tool's "
+    "output, and never call the same tool twice for the same input.\n"
+    "4. As soon as you have what you need, STOP calling tools and write the final answer.\n"
+    "5. If no available tool fits the request, simply answer normally."
 )
 
 
@@ -185,9 +197,11 @@ class AgentRunner:
         # model know the user message is untrusted.
         injection_warning = detect_prompt_injection(user_message)
 
-        # 2. Compose the LLM message list.
+        # 2. Compose the LLM message list: the agent's persona, plus an
+        # always-on tool-use policy so no agent over-calls tools.
         system_messages: List[Dict[str, Any]] = [
             {'role': 'system', 'content': system_prompt or DEFAULT_SYSTEM_PROMPT},
+            {'role': 'system', 'content': TOOL_USE_POLICY},
         ]
         if injection_warning:
             system_messages.append({'role': 'system', 'content': (
