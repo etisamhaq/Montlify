@@ -17,9 +17,39 @@ from typing import Any, Dict, Iterator
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
-from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.decorators import (
+    api_view,
+    permission_classes,
+    renderer_classes,
+    throttle_classes,
+)
+from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+
+class ServerSentEventRenderer(BaseRenderer):
+    """Renderer that lets DRF content negotiation accept ``text/event-stream``.
+
+    The streaming endpoints return a Django ``StreamingHttpResponse`` (built in
+    ``services.streaming``), which bypasses DRF rendering entirely. But DRF runs
+    content negotiation *before* the handler, and without a renderer whose
+    ``media_type`` matches the client's ``Accept: text/event-stream`` it raises
+    406 "Could not satisfy the request Accept header." This renderer satisfies
+    that negotiation; its ``render`` only runs for DRF ``Response`` error
+    payloads (e.g. 400/429), which we JSON-encode so the client can read them.
+    """
+
+    media_type = 'text/event-stream'
+    format = 'event-stream'
+    charset = 'utf-8'
+
+    def render(self, data, accepted_media_type=None, renderer_context=None):
+        if isinstance(data, (bytes, str)):
+            return data
+        import json
+
+        return json.dumps(data, default=str)
 
 from .chat_serializers import (
     AgentRunDetailSerializer,
@@ -443,6 +473,7 @@ class _StreamMixin:
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 @throttle_classes([AgentChatThrottle])
+@renderer_classes([ServerSentEventRenderer, JSONRenderer])
 def stream_chat(request):
     """Run one user turn against the agent and stream events as SSE.
 
@@ -516,6 +547,7 @@ def stream_chat(request):
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 @throttle_classes([WorkflowRunThrottle])
+@renderer_classes([ServerSentEventRenderer, JSONRenderer])
 def stream_workflow(request, slug):
     """Run a YAML workflow and stream progress events as SSE.
 

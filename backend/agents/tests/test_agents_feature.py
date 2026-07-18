@@ -143,6 +143,24 @@ def test_runner_applies_agent_persona_and_tool_filter(user, fake_router):
 
 
 @pytest.mark.django_db
+def test_stream_endpoint_accepts_event_stream_header(api, fake_router):
+    """The SSE endpoint must satisfy an ``Accept: text/event-stream`` request
+    (regression: DRF returned 406 because the view only had JSONRenderer)."""
+    fake_router.script = [FakeRouterScript(content='Hi there', finish_reason='stop')]
+    resp = api.post(
+        '/api/agents/chat/stream/',
+        {'message': 'hello'},
+        format='json',
+        HTTP_ACCEPT='text/event-stream',
+    )
+    assert resp.status_code == 200, getattr(resp, 'data', resp)
+    assert resp['content-type'].startswith('text/event-stream')
+    body = b''.join(resp.streaming_content).decode()
+    # Backend framing: `event: <type>\ndata: <json>`
+    assert 'event:' in body and 'data:' in body
+
+
+@pytest.mark.django_db
 def test_runner_streaming_captures_usage_and_provider(user, fake_router):
     from agents.services.runner import AgentRunner
 
