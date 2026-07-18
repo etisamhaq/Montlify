@@ -80,6 +80,47 @@ const initialState: ChatState = {
   lastRunId: null,
 };
 
+/**
+ * Turn a raw stream/HTTP error (network failure, or a non-OK response body like
+ * `{"detail": "..."}`) into a friendly, user-facing message.
+ */
+function humanizeStreamError(raw: string): string {
+  let text = (raw || '').trim();
+
+  // Non-OK responses arrive as their JSON/text body — pull out `detail`.
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object') {
+      text = parsed.detail || parsed.message || parsed.error || text;
+    }
+  } catch {
+    /* not JSON — use as-is */
+  }
+
+  const low = text.toLowerCase();
+  if (
+    low.includes('429') ||
+    low.includes('rate limit') ||
+    low.includes('too many requests') ||
+    low.includes('tokens per day') ||
+    low.includes('quota')
+  ) {
+    // A daily-limit message from our own API is already friendly — keep it.
+    if (low.includes('daily agent limit')) return text;
+    return 'The AI is temporarily rate-limited. Please try again in a little while.';
+  }
+  if (low.includes('401') || low.includes('unauthorized') || low.includes('authentication')) {
+    return 'Your session expired. Please refresh the page and sign in again.';
+  }
+  if (low.includes('failed to fetch') || low.includes('networkerror') || low.includes('network')) {
+    return 'Network error — please check your connection and try again.';
+  }
+  if (!text || text.startsWith('HTTP ')) {
+    return 'Something went wrong. Please try again.';
+  }
+  return text;
+}
+
 function reducer(state: ChatState, action: Action): ChatState {
   switch (action.type) {
     case 'reset':
@@ -109,11 +150,13 @@ function reducer(state: ChatState, action: Action): ChatState {
     case 'set_title':
       return { ...state, conversationTitle: action.title };
     case 'stream_error':
-      return { ...state, status: 'error', error: action.message };
+      return { ...state, status: 'error', error: humanizeStreamError(action.message) };
     case 'stream_done':
       return {
         ...state,
-        status: 'idle',
+        // Don't clobber an error that the stream already surfaced (the SSE
+        // `error`/`done:failed` events fire just before onComplete).
+        status: state.status === 'error' ? 'error' : 'idle',
         streamingText: '',
         toolInvocations: [],
       };

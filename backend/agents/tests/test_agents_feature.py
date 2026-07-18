@@ -207,6 +207,26 @@ def test_tools_execute_through_mcp_and_emit_stage_events(user, fake_router):
 
 
 @pytest.mark.django_db
+def test_rate_limit_error_is_humanized(user, fake_router):
+    """A raw Groq 429 becomes a friendly, actionable message (no raw detail)."""
+    from agents.services.runner import AgentRunner
+
+    conv = Conversation.objects.create(user=user)
+    fake_router.script = [FakeRouterScript(
+        error='Error code: 429 - rate limit reached for model on tokens per day '
+              '(TPD): Limit 100000, Used 99624. Please try again in 21m19s.'
+    )]
+    runner = AgentRunner(router=fake_router)
+    events = list(runner.run(user=user, conversation=conv, user_message='hi', stream=True))
+
+    err = next(e for e in events if e['type'] == 'error')
+    assert err['data']['code'] == 'rate_limit'
+    assert 'rate-limited' in err['data']['message'].lower()
+    assert '429' not in err['data']['message']  # raw detail is hidden from users
+    assert events[-1]['type'] == 'done' and events[-1]['data']['status'] == 'failed'
+
+
+@pytest.mark.django_db
 def test_runner_streaming_captures_usage_and_provider(user, fake_router):
     from agents.services.runner import AgentRunner
 

@@ -65,6 +65,31 @@ class RunResult:
     steps: int
 
 
+def _classify_error(exc: Exception) -> Dict[str, str]:
+    """Turn a raw LLM/tool exception into a user-facing message + code.
+
+    Keeps the technical detail out of the chat while still being specific about
+    common, actionable cases (rate limits, timeouts).
+    """
+    import re
+
+    raw = str(exc)
+    low = raw.lower()
+
+    if '429' in raw or 'rate limit' in low or 'tokens per day' in low or 'quota' in low:
+        match = re.search(r'try again in ([0-9hms.\s]+?)[.\"\']', raw)
+        wait = f' Please try again in about {match.group(1).strip()}.' if match else ' Please try again in a little while.'
+        return {
+            'code': 'rate_limit',
+            'message': 'The AI is temporarily rate-limited — the shared usage limit was reached.' + wait,
+        }
+    if 'timeout' in low or 'timed out' in low:
+        return {'code': 'timeout', 'message': 'That request took too long and timed out. Please try again.'}
+    if 'no llm providers' in low or 'not configured' in low:
+        return {'code': 'unavailable', 'message': 'The AI service is temporarily unavailable. Please try again soon.'}
+    return {'code': 'error', 'message': 'Something went wrong while generating a response. Please try again.'}
+
+
 def _model_message_to_dict(*, content: str, tool_calls: List[ToolCall]) -> Dict[str, Any]:
     """Build the assistant-side message dict to feed back to the LLM."""
     out: Dict[str, Any] = {'role': 'assistant', 'content': content or None}
@@ -383,7 +408,8 @@ class AgentRunner:
             logger.exception('Agent run %s failed: %s', run.id, exc)
             run.error_message = str(exc)
             run.mark_finished('failed', error=str(exc))
-            yield {'type': 'error', 'data': {'message': str(exc)}}
+            info = _classify_error(exc)
+            yield {'type': 'error', 'data': {'message': info['message'], 'code': info['code']}}
             yield {'type': 'done', 'data': {'status': 'failed', 'run_id': str(run.id)}}
 
     # ─── helpers ──────────────────────────────────────────────────────
