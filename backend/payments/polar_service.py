@@ -26,10 +26,11 @@ class PolarService:
     Service for interacting with Polar API
     """
 
-    # Polar product IDs for subscription plans
-    PRODUCT_IDS = {
-        'pro_monthly': '7a620e51-4f87-4a0a-a28f-f4bb3de333b7',  # $5/month
-    }
+    @property
+    def PRODUCT_IDS(self):
+        return {
+            'pro_monthly': settings.POLAR_PRO_MONTHLY_PRODUCT_ID,
+        }
 
     def __init__(self):
         """Initialize Polar client"""

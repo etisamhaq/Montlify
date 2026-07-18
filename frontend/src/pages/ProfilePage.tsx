@@ -101,12 +101,12 @@ interface ProfileFormData {
 }
 
 const ProfileTab: React.FC = () => {
-  const { user, updateUser } = useAuthStore();
+  const { user } = useAuthStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<ProfileFormData>({
+  const { register, handleSubmit } = useForm<ProfileFormData>({
     defaultValues: {
       first_name: user?.first_name || '',
       last_name: user?.last_name || '',

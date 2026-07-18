@@ -129,13 +129,17 @@ echo "=== AI Writing Platform Health Check ==="
 echo "Time: $(date)"
 echo "======================================="
 
+# Compose v2 derives container names as <project>-<service>-<index>.
+# Override COMPOSE_PROJECT_NAME if your stack uses a different prefix.
+COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-ai-writing-platform}
+
 # Check all services
-check_service "Backend API" "http://localhost:8000/api/health/" "ai-writing-platform_backend_1"
-check_service "Frontend" "http://localhost/health" "ai-writing-platform_frontend_1"
-check_service "PostgreSQL" "" "ai-writing-platform_db_1"
-check_service "Redis" "" "ai-writing-platform_redis_1"
-check_service "Celery Worker" "" "ai-writing-platform_celery_1"
-check_service "Celery Beat" "" "ai-writing-platform_celery-beat_1"
+check_service "Backend API"   "http://localhost:8000/api/health/" "${COMPOSE_PROJECT_NAME}-backend-1"
+check_service "Frontend"      "http://localhost/health"            "${COMPOSE_PROJECT_NAME}-frontend-1"
+check_service "PostgreSQL"    ""                                   "${COMPOSE_PROJECT_NAME}-db-1"
+check_service "Redis"         ""                                   "${COMPOSE_PROJECT_NAME}-redis-1"
+check_service "Celery Worker" ""                                   "${COMPOSE_PROJECT_NAME}-celery-1"
+check_service "Celery Beat"   ""                                   "${COMPOSE_PROJECT_NAME}-celery-beat-1"
 
 # System checks
 echo ""

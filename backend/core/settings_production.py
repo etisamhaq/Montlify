@@ -9,10 +9,11 @@ DEBUG = False
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '.vercel.app,.railway.app,.herokuapp.com').split(',')
 
 # Add your frontend URL
-CORS_ALLOWED_ORIGINS = [
-    "https://your-frontend.vercel.app",
-    "http://localhost:3000",  # For local development
-]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOWED_ORIGINS = os.getenv(
+    'CORS_ALLOWED_ORIGINS',
+    'https://montlify.com,https://www.montlify.com'
+).split(',')
 
 # Database - Use DATABASE_URL from environment
 DATABASES = {
@@ -58,5 +59,5 @@ if os.getenv('SENTRY_DSN'):
         dsn=os.getenv('SENTRY_DSN'),
         integrations=[DjangoIntegration()],
         traces_sample_rate=0.1,
-        send_default_pii=True
+        send_default_pii=False,
     )

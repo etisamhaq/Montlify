@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { apiClient } from '../../services/api';
 import {
   EyeIcon,
@@ -11,7 +11,6 @@ import {
   ClipboardDocumentIcon,
   ArrowPathIcon,
   XMarkIcon,
-  CheckIcon,
   InformationCircleIcon,
   SparklesIcon
 } from '@heroicons/react/24/outline';

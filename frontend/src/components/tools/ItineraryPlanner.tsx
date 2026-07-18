@@ -5,8 +5,6 @@ import { apiClient } from '../../services/api';
 import { toast } from 'react-hot-toast';
 import {
   GlobeAltIcon,
-  PlusIcon,
-  XMarkIcon,
   SparklesIcon,
   ArrowDownTrayIcon,
   BookmarkIcon,
@@ -22,7 +20,6 @@ import {
   CalendarDaysIcon,
   CheckCircleIcon,
   LightBulbIcon,
-  ExclamationTriangleIcon,
   ShieldCheckIcon,
   TruckIcon,
   ShoppingBagIcon,
@@ -32,7 +29,6 @@ import {
   StarIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  InformationCircleIcon,
   BanknotesIcon,
   BuildingStorefrontIcon,
   HomeIcon,

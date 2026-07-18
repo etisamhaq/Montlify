@@ -1,54 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { HelmetProvider } from 'react-helmet-async';
 import { useAuthStore } from './store/authStore';
-import { analytics, usePageTracking } from './services/analytics';
+import { analytics } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { queryClient } from './services/queryClient';
 
-// Pages
-import HomePage from './pages/HomePage';
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import ToolsPage from './pages/ToolsPage';
-import ToolPage from './pages/ToolPage';
-import ProfilePage from './pages/ProfilePage';
-import PricingPage from './pages/PricingPage';
-import AboutPage from './pages/AboutPage';
-import ContactPage from './pages/ContactPage';
-import BlogPage from './pages/BlogPage';
-import BlogPostPage from './pages/BlogPostPage';
-import FeaturesPage from './pages/FeaturesPage';
-import PrivacyPage from './pages/PrivacyPage';
-import TermsPage from './pages/TermsPage';
-import NotFoundPage from './pages/NotFoundPage';
-import HistoryPage from './pages/HistoryPage';
-import ReferralPage from './pages/ReferralPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import VerifyEmailPage from './pages/VerifyEmailPage';
-import WorkflowsPage from './pages/WorkflowsPage';
-import TryToolsPage from './pages/TryToolsPage';
-import SharedResultPage from './pages/SharedResultPage';
-import ToolLandingPage from './pages/ToolLandingPage';
-import ForPersonaPage from './pages/ForPersonaPage';
-import MarketplacePage from './pages/MarketplacePage';
-import MarketplaceToolDetailPage from './pages/MarketplaceToolDetailPage';
-import CommunityPage from './pages/community/CommunityPage';
-import PostDetailPage from './pages/community/PostDetailPage';
-import NewPostPage from './pages/community/NewPostPage';
-import EditPostPage from './pages/community/EditPostPage';
-import MyPostsPage from './pages/community/MyPostsPage';
-
-// Layouts
 import MainLayout from './components/layouts/MainLayout';
 import AuthLayout from './components/layouts/AuthLayout';
 
-// Components
 import PrivateRoute from './components/PrivateRoute';
 import LoadingScreen from './components/LoadingScreen';
 import ScrollToTop from './components/ScrollToTop';
@@ -56,13 +19,73 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
 
+// All page bundles are code-split. Each `lazy()` call produces an async chunk
+// that's only fetched on first navigation, dramatically improving initial
+// paint time and TTI on cold loads.
+const HomePage = lazy(() => import('./pages/HomePage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const ToolPage = lazy(() => import('./pages/ToolPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const BlogPage = lazy(() => import('./pages/BlogPage'));
+const BlogPostPage = lazy(() => import('./pages/BlogPostPage'));
+const FeaturesPage = lazy(() => import('./pages/FeaturesPage'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const HistoryPage = lazy(() => import('./pages/HistoryPage'));
+const ReferralPage = lazy(() => import('./pages/ReferralPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const WorkflowsPage = lazy(() => import('./pages/WorkflowsPage'));
+const TryToolsPage = lazy(() => import('./pages/TryToolsPage'));
+const SharedResultPage = lazy(() => import('./pages/SharedResultPage'));
+const ToolLandingPage = lazy(() => import('./pages/ToolLandingPage'));
+const ForPersonaPage = lazy(() => import('./pages/ForPersonaPage'));
+const MarketplacePage = lazy(() => import('./pages/MarketplacePage'));
+const MarketplaceToolDetailPage = lazy(() => import('./pages/MarketplaceToolDetailPage'));
+
+// AI Agents — the focused consumer surface: an agent gallery (create/manage
+// named agents = persona + toolset) plus a streaming chat with function calling
+// and YAML workflows. The former enterprise control plane (workspaces, runs,
+// marketplace, sellers) is disabled for the free-tier deployment.
+const AgentsPage = lazy(() => import('./pages/AgentsPage'));
+const AgentChatPage = lazy(() => import('./pages/AgentPage'));
+
+const CommunityPage = lazy(() => import('./pages/community/CommunityPage'));
+const PostDetailPage = lazy(() => import('./pages/community/PostDetailPage'));
+const NewPostPage = lazy(() => import('./pages/community/NewPostPage'));
+const EditPostPage = lazy(() => import('./pages/community/EditPostPage'));
+const MyPostsPage = lazy(() => import('./pages/community/MyPostsPage'));
+const SolutionAutomationPage = lazy(() => import('./pages/solutions/SolutionAutomationPage'));
+const SolutionAgentsPage = lazy(() => import('./pages/solutions/SolutionAgentsPage'));
+const SolutionOptimizationPage = lazy(() => import('./pages/solutions/SolutionOptimizationPage'));
+const RequestSuccessPage = lazy(() => import('./pages/solutions/RequestSuccessPage'));
+const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequestsPage'));
+const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
+
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
-// Hide ChatBot on auth pages where it's irrelevant
+// Hide ChatBot on auth + full-screen chat agent page where it's redundant or
+// distracting. The dedicated /chat page already exposes the same agent runtime
+// in a wider, immersive layout.
 const ConditionalChatBot: React.FC = () => {
   const location = useLocation();
-  const authPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
-  if (authPaths.some(path => location.pathname.startsWith(path))) return null;
+  const hidePrefixes = [
+    '/login',
+    '/register',
+    '/forgot-password',
+    '/reset-password',
+    '/verify-email',
+    '/chat',
+  ];
+  if (hidePrefixes.some((p) => location.pathname.startsWith(p))) return null;
   return <ChatBot />;
 };
 
@@ -75,7 +98,6 @@ function App() {
   }, [fetchUser]);
 
   useEffect(() => {
-    // Set user ID for analytics
     if (user?.id) {
       analytics.setUserId(user.id);
     }
@@ -87,98 +109,102 @@ function App() {
 
   return (
     <HelmetProvider>
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <Router>
-          <ScrollToTop />
-          <AppWithAnalytics>
-            <ErrorBoundary>
-            <div className="min-h-screen">
-            <Toaster
-            position="top-right"
-            toastOptions={{
-              duration: 4000,
-              style: {
-                background: '#363636',
-                color: '#fff',
-              },
-              success: {
-                style: {
-                  background: '#10b981',
-                },
-              },
-              error: {
-                style: {
-                  background: '#ef4444',
-                },
-              },
-            }}
-          />
-          <Routes>
-            {/* Public routes */}
-            <Route element={<MainLayout />}>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/pricing" element={<PricingPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/blog" element={<BlogPage />} />
-              <Route path="/blog/:slug" element={<BlogPostPage />} />
-              <Route path="/features" element={<FeaturesPage />} />
-              <Route path="/workflows" element={<WorkflowsPage />} />
-              <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/terms" element={<TermsPage />} />
-              <Route path="/try-tools" element={<TryToolsPage />} />
-              <Route path="/shared/:shareId" element={<SharedResultPage />} />
-              <Route path="/community" element={<CommunityPage />} />
-              <Route path="/community/post/:slug" element={<PostDetailPage />} />
+      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <Router>
+              <ScrollToTop />
+              <AppWithAnalytics>
+                <ErrorBoundary>
+                  <div className="min-h-screen">
+                    <Toaster
+                      position="top-right"
+                      toastOptions={{
+                        duration: 4000,
+                        style: { background: '#363636', color: '#fff' },
+                        success: { style: { background: '#10b981' } },
+                        error: { style: { background: '#ef4444' } },
+                      }}
+                    />
+                    <Suspense fallback={<LoadingScreen />}>
+                      <Routes>
+                        {/* Public routes */}
+                        <Route element={<MainLayout />}>
+                          <Route path="/" element={<HomePage />} />
+                          <Route path="/pricing" element={<PricingPage />} />
+                          <Route path="/about" element={<AboutPage />} />
+                          <Route path="/contact" element={<ContactPage />} />
+                          <Route path="/blog" element={<BlogPage />} />
+                          <Route path="/blog/:slug" element={<BlogPostPage />} />
+                          <Route path="/features" element={<FeaturesPage />} />
+                          <Route path="/workflows" element={<WorkflowsPage />} />
+                          <Route path="/privacy" element={<PrivacyPage />} />
+                          <Route path="/terms" element={<TermsPage />} />
+                          <Route path="/try-tools" element={<TryToolsPage />} />
+                          <Route path="/shared/:shareId" element={<SharedResultPage />} />
+                          <Route path="/community" element={<CommunityPage />} />
+                          <Route path="/community/post/:slug" element={<PostDetailPage />} />
 
-              {/* SEO: Public tool landing pages — crawlable by Google */}
-              <Route path="/tool/:slug" element={<ToolLandingPage />} />
+                          {/* Solutions landing pages */}
+                          <Route path="/solutions/automation" element={<SolutionAutomationPage />} />
+                          <Route path="/solutions/agents" element={<SolutionAgentsPage />} />
+                          <Route path="/solutions/optimization" element={<SolutionOptimizationPage />} />
+                          <Route path="/solutions/request-success" element={<RequestSuccessPage />} />
 
-              {/* SEO: Persona-based discovery pages */}
-              <Route path="/for/:personaId" element={<ForPersonaPage />} />
-            </Route>
+                          {/* SEO: Public tool landing pages — crawlable by Google */}
+                          <Route path="/tool/:slug" element={<ToolLandingPage />} />
 
-            {/* Auth routes */}
-            <Route element={<AuthLayout />}>
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
-              <Route path="/verify-email" element={<VerifyEmailPage />} />
-            </Route>
+                          {/* SEO: Persona-based discovery pages */}
+                          <Route path="/for/:personaId" element={<ForPersonaPage />} />
+                        </Route>
 
-            {/* Protected routes (authenticated tool interface) */}
-            <Route element={<PrivateRoute />}>
-              <Route element={<MainLayout />}>
-                <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/tools" element={<ToolsPage />} />
-                <Route path="/tools/:slug" element={<ToolPage />} />
-                <Route path="/history" element={<HistoryPage />} />
-                <Route path="/marketplace" element={<MarketplacePage />} />
-                <Route path="/marketplace/:slug" element={<MarketplaceToolDetailPage />} />
-                <Route path="/referrals" element={<ReferralPage />} />
-                <Route path="/profile" element={<ProfilePage />} />
-                <Route path="/community/new" element={<NewPostPage />} />
-                <Route path="/community/edit/:slug" element={<EditPostPage />} />
-                <Route path="/community/my-posts" element={<MyPostsPage />} />
-              </Route>
-            </Route>
+                        {/* Auth routes */}
+                        <Route element={<AuthLayout />}>
+                          <Route path="/login" element={<LoginPage />} />
+                          <Route path="/register" element={<RegisterPage />} />
+                          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                          <Route path="/reset-password" element={<ResetPasswordPage />} />
+                          <Route path="/verify-email" element={<VerifyEmailPage />} />
+                        </Route>
 
-            {/* Catch all - 404 */}
-            <Route element={<MainLayout />}>
-              <Route path="*" element={<NotFoundPage />} />
-            </Route>
-          </Routes>
-          <ConditionalChatBot />
-          </div>
-          </ErrorBoundary>
-          </AppWithAnalytics>
-        </Router>
-      </ThemeProvider>
-    </QueryClientProvider>
-    </GoogleOAuthProvider>
+                        {/* Protected routes (authenticated tool interface) */}
+                        <Route element={<PrivateRoute />}>
+                          <Route element={<MainLayout />}>
+                            <Route path="/dashboard" element={<DashboardPage />} />
+                            <Route path="/tools" element={<ToolsPage />} />
+                            <Route path="/tools/:slug" element={<ToolPage />} />
+                            <Route path="/history" element={<HistoryPage />} />
+                            <Route path="/marketplace" element={<MarketplacePage />} />
+                            <Route path="/marketplace/:slug" element={<MarketplaceToolDetailPage />} />
+
+                            {/* AI Agents — gallery (create/manage) + streaming chat */}
+                            <Route path="/agents" element={<AgentsPage />} />
+                            <Route path="/chat" element={<AgentChatPage />} />
+
+                            <Route path="/referrals" element={<ReferralPage />} />
+                            <Route path="/profile" element={<ProfilePage />} />
+                            <Route path="/community/new" element={<NewPostPage />} />
+                            <Route path="/community/edit/:slug" element={<EditPostPage />} />
+                            <Route path="/community/my-posts" element={<MyPostsPage />} />
+                            <Route path="/solutions/my-requests" element={<MyServiceRequestsPage />} />
+                            <Route path="/admin/service-requests" element={<AdminServiceRequestsPage />} />
+                          </Route>
+                        </Route>
+
+                        {/* Catch all - 404 */}
+                        <Route element={<MainLayout />}>
+                          <Route path="*" element={<NotFoundPage />} />
+                        </Route>
+                      </Routes>
+                    </Suspense>
+                    <ConditionalChatBot />
+                  </div>
+                </ErrorBoundary>
+              </AppWithAnalytics>
+            </Router>
+          </ThemeProvider>
+        </QueryClientProvider>
+      </GoogleOAuthProvider>
     </HelmetProvider>
   );
 }

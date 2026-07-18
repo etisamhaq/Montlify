@@ -50,6 +50,8 @@ INSTALLED_APPS = [
     'research',
     'rewards',
     'community',
+    'agents.apps.AgentsConfig',
+    'solutions',
 ]
 
 MIDDLEWARE = [
@@ -63,6 +65,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'core.middleware.SecurityHeadersMiddleware',
+    'core.middleware.RequestIDMiddleware',
     'core.middleware.RateLimitMiddleware',
     'core.middleware.UsageTrackingMiddleware',
     'core.middleware.APILoggingMiddleware',
@@ -114,19 +117,34 @@ else:
             'PASSWORD': os.getenv('DB_PASSWORD', 'postgres'),
             'HOST': os.getenv('DB_HOST', 'localhost'),
             'PORT': os.getenv('DB_PORT', '5432'),
+            'CONN_MAX_AGE': int(os.getenv('CONN_MAX_AGE', '600')),
+            'CONN_HEALTH_CHECKS': True,
         }
     }
+
+# Redis URL — single source of truth for cache, channels, celery, services
+REDIS_URL = os.getenv('REDIS_URL', 'redis://127.0.0.1:6379/1')
 
 # Cache
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
-        'LOCATION': os.getenv('REDIS_URL', 'redis://127.0.0.1:6379/1'),
+        'LOCATION': REDIS_URL,
         'OPTIONS': {
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'SOCKET_CONNECT_TIMEOUT': 5,
+            'SOCKET_TIMEOUT': 5,
+            'IGNORE_EXCEPTIONS': True,
         }
     }
 }
+
+# Database connection pooling — keep persistent connections for 10 minutes.
+# (CONN_MAX_AGE / CONN_HEALTH_CHECKS also set in DATABASES['default'] above; this
+# re-asserts them here for clarity and to keep settings grouped by concern.)
+CONN_MAX_AGE = int(os.getenv('CONN_MAX_AGE', '600'))
+DATABASES['default']['CONN_MAX_AGE'] = CONN_MAX_AGE
+DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
@@ -223,6 +241,9 @@ REST_FRAMEWORK = {
         'user': '2000/hour',  # Increased from 1000
         'public_tools': '5/day',  # Anonymous tool usage limit
         'community_upload': '120/hour',
+        # Agentic surface — generous for Pro, tight for free.
+        'agent_chat': '120/hour',
+        'agent_workflow': '40/hour',
     }
 }
 
@@ -255,6 +276,12 @@ CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_ENABLE_UTC = True
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_TASK_TIME_LIMIT = 300
+CELERY_TASK_SOFT_TIME_LIMIT = 240
+CELERY_RESULT_EXPIRES = 86400
 
 # When no dedicated Celery worker is running (e.g. free-tier deployment),
 # run tasks synchronously inside the web process so email verification,
@@ -282,9 +309,14 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com')
+CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
+API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
 
 # Frontend URL for email links (verification, password reset, etc.)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+
+# Public site URL for sitemaps and canonical links
+SITE_URL = os.getenv('SITE_URL', 'https://montlify.com')
 
 # Google OAuth
 GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
@@ -293,6 +325,7 @@ GOOGLE_OAUTH_CLIENT_ID = os.getenv('GOOGLE_OAUTH_CLIENT_ID', '')
 POLAR_ACCESS_TOKEN = os.getenv('POLAR_ACCESS_TOKEN', '')
 POLAR_WEBHOOK_SECRET = os.getenv('POLAR_WEBHOOK_SECRET', '')
 POLAR_CUSTOMER_PORTAL_URL = os.getenv('POLAR_CUSTOMER_PORTAL_URL', 'https://polar.sh/portal')
+POLAR_PRO_MONTHLY_PRODUCT_ID = os.getenv('POLAR_PRO_MONTHLY_PRODUCT_ID', '')
 
 # Groq API Configuration with multiple keys support
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
@@ -310,6 +343,51 @@ USE_ASYNC_AI = os.getenv('USE_ASYNC_AI', 'True').lower() == 'true'
 AI_CACHE_TTL = int(os.getenv('AI_CACHE_TTL', 86400))  # 24 hours default
 AI_MAX_RETRIES = int(os.getenv('AI_MAX_RETRIES', 3))
 AI_TIMEOUT = int(os.getenv('AI_TIMEOUT', 30))  # 30 seconds default
+
+# ─── Agents (multi-provider LLM + planner/executor) ────────────────────────
+# The "agents" app exposes a tool-calling planner that can run any registered
+# AgentTool. Provider choice is layered: Groq is primary; OpenAI / Anthropic /
+# Ollama are fallback only when configured.
+AGENTS_DEFAULT_PROVIDER = os.getenv('AGENTS_DEFAULT_PROVIDER', 'groq')
+AGENTS_PLANNER_MODEL = os.getenv('AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
+AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
+AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
+AGENTS_FALLBACK_PROVIDERS = [
+    p.strip()
+    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq').split(',')
+    if p.strip()
+]
+AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
+AGENTS_FREE_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_FREE_TIER_DAILY_LIMIT', '20'))
+AGENTS_PRO_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_PRO_TIER_DAILY_LIMIT', '500'))
+
+# Optional fallback provider keys
+OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
+OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
+ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')
+ANTHROPIC_MODEL = os.getenv('ANTHROPIC_MODEL', 'claude-3-5-sonnet-latest')
+OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', '')
+OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.1:8b')
+
+# Sentry — initialized in BOTH default and production settings so dev/staging
+# also surface errors. No-ops cleanly when SENTRY_DSN is empty.
+SENTRY_DSN = os.getenv('SENTRY_DSN', '')
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+        from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.redis import RedisIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration(), CeleryIntegration(), RedisIntegration()],
+            traces_sample_rate=float(os.getenv('SENTRY_TRACES_SAMPLE_RATE', '0.05')),
+            send_default_pii=False,
+            environment=os.getenv('DJANGO_ENV', 'development'),
+        )
+    except Exception:  # pragma: no cover - sentry optional
+        pass
 
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {
@@ -334,6 +412,30 @@ USAGE_LIMIT_PRO = 2000  # 2000 uses per month for pro users (effectively unlimit
 # Marketplace settings
 # If True, authenticated users can submit external tools for review.
 MARKETPLACE_SUBMISSIONS_ENABLED = os.getenv('MARKETPLACE_SUBMISSIONS_ENABLED', 'True').lower() == 'true'
+
+# Agent platform settings
+AGENT_ENCRYPTION_KEY = os.getenv('AGENT_ENCRYPTION_KEY', '')
+AGENT_MAX_STEPS_PER_RUN = int(os.getenv('AGENT_MAX_STEPS_PER_RUN', '25'))
+AGENT_DEFAULT_TIMEOUT_SECONDS = int(os.getenv('AGENT_DEFAULT_TIMEOUT_SECONDS', '90'))
+AGENT_CONNECTOR_REFRESH_BUFFER_SECONDS = int(os.getenv('AGENT_CONNECTOR_REFRESH_BUFFER_SECONDS', '300'))
+AGENT_ALERT_LOOKBACK_MINUTES = int(os.getenv('AGENT_ALERT_LOOKBACK_MINUTES', '60'))
+AGENT_ALERT_MIN_RUNS = int(os.getenv('AGENT_ALERT_MIN_RUNS', '10'))
+AGENT_ALERT_FAILED_RUN_RATIO = float(os.getenv('AGENT_ALERT_FAILED_RUN_RATIO', '0.30'))
+AGENT_ALERT_NOTIFY_EMAIL_ENABLED = os.getenv('AGENT_ALERT_NOTIFY_EMAIL_ENABLED', 'true').lower() == 'true'
+AGENT_ALERT_NOTIFY_WEBHOOK_URL = os.getenv('AGENT_ALERT_NOTIFY_WEBHOOK_URL', '')
+AGENT_ALERT_NOTIFY_SEVERITIES = os.getenv('AGENT_ALERT_NOTIFY_SEVERITIES', 'critical,warning')
+AGENT_SLO_TARGET_SUCCESS_RATE = float(os.getenv('AGENT_SLO_TARGET_SUCCESS_RATE', '0.99'))
+AGENT_MEMORY_VECTOR_DIMENSIONS = int(os.getenv('AGENT_MEMORY_VECTOR_DIMENSIONS', '128'))
+
+# OAuth refresh credentials for connectors
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv('GOOGLE_OAUTH_CLIENT_SECRET', '')
+HUBSPOT_OAUTH_CLIENT_ID = os.getenv('HUBSPOT_OAUTH_CLIENT_ID', '')
+HUBSPOT_OAUTH_CLIENT_SECRET = os.getenv('HUBSPOT_OAUTH_CLIENT_SECRET', '')
+PIPEDRIVE_OAUTH_CLIENT_ID = os.getenv('PIPEDRIVE_OAUTH_CLIENT_ID', '')
+PIPEDRIVE_OAUTH_CLIENT_SECRET = os.getenv('PIPEDRIVE_OAUTH_CLIENT_SECRET', '')
+MICROSOFT_OAUTH_CLIENT_ID = os.getenv('MICROSOFT_OAUTH_CLIENT_ID', '')
+MICROSOFT_OAUTH_CLIENT_SECRET = os.getenv('MICROSOFT_OAUTH_CLIENT_SECRET', '')
+MICROSOFT_OAUTH_TENANT = os.getenv('MICROSOFT_OAUTH_TENANT', 'common')
 
 # Free tier tool slugs - these tools are available to free users
 FREE_TOOL_SLUGS = [
@@ -415,6 +517,11 @@ LOGGING = {
             'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
             'style': '{',
         },
+        'json': {
+            '()': 'django.utils.log.ServerFormatter',
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
     },
     'handlers': {
         'console': {
@@ -435,6 +542,26 @@ LOGGING = {
         'django': {
             'handlers': ['console', 'file'],
             'level': os.getenv('DJANGO_LOG_LEVEL', 'INFO'),
+            'propagate': False,
+        },
+        'agents': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'tools': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'solutions': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'celery': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
             'propagate': False,
         },
     },

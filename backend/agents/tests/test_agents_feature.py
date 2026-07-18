@@ -1,0 +1,158 @@
+"""Tests for the consumer Agent feature: CRUD, starters, quota, and the
+agent-driven runner (persona + tool filtering)."""
+
+from __future__ import annotations
+
+import pytest
+from rest_framework.test import APIClient
+
+from agents.models import Agent, AgentRun, Conversation
+from agents.registry import AgentTool, registry
+
+from .conftest import FakeRouterScript
+
+
+@pytest.fixture
+def api(user):
+    client = APIClient()
+    client.force_authenticate(user=user)
+    return client
+
+
+# ─── Agent CRUD + starters ──────────────────────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_listing_agents_seeds_public_starters(api):
+    assert Agent.objects.filter(is_public=True).count() == 0
+    resp = api.get('/api/agents/chat/agents/')
+    assert resp.status_code == 200
+    data = resp.json()
+    results = data['results'] if isinstance(data, dict) else data
+    names = {a['name'] for a in results}
+    assert 'Writing Assistant' in names
+    # Starters are public and not owned by the caller.
+    starters = [a for a in results if a['is_public']]
+    assert starters and all(a['is_owner'] is False for a in starters)
+
+
+@pytest.mark.django_db
+def test_create_update_delete_own_agent(api):
+    create = api.post('/api/agents/chat/agents/', {
+        'name': 'Blog Writer',
+        'description': 'Writes blog posts',
+        'system_prompt': 'You write punchy blog posts.',
+        'allowed_tools': ['paraphrase_text'],
+        'temperature': 0.4,
+        'icon': '📝',
+    }, format='json')
+    assert create.status_code == 201, create.content
+    agent = create.json()
+    assert agent['is_owner'] is True
+    assert agent['is_public'] is False
+    assert agent['allowed_tools'] == ['paraphrase_text']
+
+    # Update
+    upd = api.patch(f"/api/agents/chat/agents/{agent['id']}/",
+                    {'name': 'Blog Writer Pro'}, format='json')
+    assert upd.status_code == 200
+    assert upd.json()['name'] == 'Blog Writer Pro'
+
+    # Delete
+    dele = api.delete(f"/api/agents/chat/agents/{agent['id']}/")
+    assert dele.status_code == 204
+    assert not Agent.objects.filter(id=agent['id']).exists()
+
+
+@pytest.mark.django_db
+def test_cannot_edit_public_starter(api):
+    api.get('/api/agents/chat/agents/')  # seed starters
+    starter = Agent.objects.filter(is_public=True).first()
+    resp = api.patch(f'/api/agents/chat/agents/{starter.id}/',
+                     {'name': 'Hijacked'}, format='json')
+    assert resp.status_code == 403
+    starter.refresh_from_db()
+    assert starter.name != 'Hijacked'
+
+
+@pytest.mark.django_db
+def test_temperature_validation(api):
+    resp = api.post('/api/agents/chat/agents/',
+                    {'name': 'Bad', 'temperature': 9}, format='json')
+    assert resp.status_code == 400
+
+
+# ─── Daily quota ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_daily_quota_blocks_stream(api, user, settings):
+    settings.AGENTS_FREE_TIER_DAILY_LIMIT = 2
+    for _ in range(2):
+        conv = Conversation.objects.create(user=user)
+        AgentRun.objects.create(user=user, conversation=conv, status='completed')
+    resp = api.post('/api/agents/chat/stream/', {'message': 'hi'}, format='json')
+    assert resp.status_code == 429
+
+
+# ─── Agent-driven runner: persona + tool filtering ──────────────────────────
+
+
+@pytest.mark.django_db
+def test_runner_applies_agent_persona_and_tool_filter(user, fake_router):
+    # Register two tools; the agent will only allow one.
+    def _noop(**kwargs):
+        return {'ok': True}
+
+    registry.register(AgentTool(
+        name='tool_allowed', description='allowed', parameters={'type': 'object', 'properties': {}},
+        handler=_noop, category='test'))
+    registry.register(AgentTool(
+        name='tool_blocked', description='blocked', parameters={'type': 'object', 'properties': {}},
+        handler=_noop, category='test'))
+
+    from agents.services.runner import AgentRunner
+
+    conv = Conversation.objects.create(user=user)
+    fake_router.script = [FakeRouterScript(content='Done.', finish_reason='stop')]
+
+    runner = AgentRunner(router=fake_router)
+    events = list(runner.run(
+        user=user,
+        conversation=conv,
+        user_message='hello',
+        system_prompt='You are a very specific test persona.',
+        allowed_tool_names=['tool_allowed'],
+        temperature=0.3,
+        stream=True,
+    ))
+
+    # Terminal event is a successful 'done'.
+    assert events[-1]['type'] == 'done'
+    assert events[-1]['data']['status'] == 'completed'
+
+    call = fake_router.seen_calls[0]
+    # Persona applied as the system message.
+    assert call['messages'][0]['role'] == 'system'
+    assert call['messages'][0]['content'] == 'You are a very specific test persona.'
+    # Temperature threaded through.
+    assert call['temperature'] == 0.3
+    # Only the allowed tool is exposed to the model.
+    tool_names = {t['function']['name'] for t in (call['tools'] or [])}
+    assert tool_names == {'tool_allowed'}
+
+
+@pytest.mark.django_db
+def test_runner_streaming_captures_usage_and_provider(user, fake_router):
+    from agents.services.runner import AgentRunner
+
+    conv = Conversation.objects.create(user=user)
+    fake_router.script = [FakeRouterScript(
+        content='Hi there', prompt_tokens=42, completion_tokens=7)]
+
+    runner = AgentRunner(router=fake_router)
+    list(runner.run(user=user, conversation=conv, user_message='hello', stream=True))
+
+    run = AgentRun.objects.filter(user=user).latest('started_at')
+    assert run.total_prompt_tokens == 42
+    assert run.total_completion_tokens == 7

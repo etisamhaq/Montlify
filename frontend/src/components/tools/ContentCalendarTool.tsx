@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from '../../services/api';
 import { toast } from 'react-hot-toast';
-import { CalendarIcon, ClockIcon, HashtagIcon, PhotoIcon, DocumentTextIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
+import { CalendarIcon, ClockIcon, HashtagIcon, PhotoIcon, DocumentTextIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 
 interface CalendarDay {
   day: number;

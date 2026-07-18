@@ -219,7 +219,7 @@ class CircuitBreaker:
             if self.state == 'open':
                 # Check if recovery timeout has passed
                 if self.last_failure_time and \
-                   (datetime.now() - self.last_failure_time).seconds > self.recovery_timeout:
+                   (datetime.now() - self.last_failure_time).total_seconds() > self.recovery_timeout:
                     self.state = 'half-open'
                     return False
                 return True

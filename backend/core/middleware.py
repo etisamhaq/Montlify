@@ -3,6 +3,7 @@ Custom middleware for the AI Writing Platform
 """
 import time
 import json
+import uuid
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.conf import settings
@@ -11,6 +12,20 @@ from django.contrib.auth.models import AnonymousUser
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+class RequestIDMiddleware(MiddlewareMixin):
+    """Attach a unique request ID for log correlation."""
+
+    def process_request(self, request):
+        request.request_id = request.headers.get('X-Request-ID', str(uuid.uuid4()))
+        return None
+
+    def process_response(self, request, response):
+        rid = getattr(request, 'request_id', '')
+        if rid:
+            response['X-Request-ID'] = rid
+        return response
 
 
 class RateLimitMiddleware(MiddlewareMixin):
@@ -60,8 +75,10 @@ class RateLimitMiddleware(MiddlewareMixin):
         if not limit_config:
             limit_config = {'requests': 100, 'window': 60}  # 100 requests per minute default
 
-        # Create cache key
-        cache_key = f"rate_limit:{client_id}:{request.path}"
+        if request.path.startswith('/health'):
+            return None
+
+        cache_key = f"rate_limit:{client_id}"
 
         # Get current request count
         request_count = cache.get(cache_key, 0)
@@ -162,36 +179,40 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
         if not settings.DEBUG:
             response['Content-Security-Policy'] = (
                 "default-src 'self'; "
-                "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+                "script-src 'self' 'unsafe-inline'; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "font-src 'self' https://fonts.gstatic.com; "
                 "img-src 'self' data: https:; "
                 "connect-src 'self' https://api.polar.sh wss:; "
                 "frame-src https://polar.sh; "
             )
+            response['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
 
         return response
 
 
 class APILoggingMiddleware(MiddlewareMixin):
     """
-    Log API requests and responses for debugging and monitoring
+    Log API requests and responses with request ID correlation.
     """
 
     def process_request(self, request):
-        # Only log API requests
         if request.path.startswith('/api/'):
-            logger.info(f"API Request: {request.method} {request.path} - User: {request.user}")
+            rid = getattr(request, 'request_id', '-')
+            logger.info(f"[{rid}] {request.method} {request.path} user={request.user}")
         return None
 
     def process_response(self, request, response):
-        # Log API responses
         if request.path.startswith('/api/'):
-            logger.info(f"API Response: {request.method} {request.path} - Status: {response.status_code}")
+            rid = getattr(request, 'request_id', '-')
+            duration = ''
+            if hasattr(request, '_start_time'):
+                duration = f' {(time.time() - request._start_time) * 1000:.0f}ms'
+            logger.info(f"[{rid}] {request.method} {request.path} -> {response.status_code}{duration}")
         return response
 
     def process_exception(self, request, exception):
-        # Log API exceptions
         if request.path.startswith('/api/'):
-            logger.error(f"API Exception: {request.method} {request.path} - Error: {str(exception)}", exc_info=True)
+            rid = getattr(request, 'request_id', '-')
+            logger.error(f"[{rid}] {request.method} {request.path} EXCEPTION: {exception}", exc_info=True)
         return None

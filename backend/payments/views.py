@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
+from django.db.models import Sum
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import logging
@@ -169,6 +170,38 @@ class InvoiceListView(generics.ListAPIView):
 
     def get_queryset(self):
         return Invoice.objects.filter(user=self.request.user)
+
+
+class PaymentDashboardView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        quota, _ = UsageQuota.objects.get_or_create(user=user)
+        limit = user.get_usage_limit()
+        remaining = max(0, limit - user.monthly_usage_count)
+
+        payments = Payment.objects.filter(user=user)
+        completed_total = payments.filter(status='completed').aggregate(total=Sum('amount')).get('total') or 0
+        refunded_total = payments.filter(status='refunded').aggregate(total=Sum('amount')).get('total') or 0
+
+        marketplace_spend = payments.filter(
+            metadata__has_key='agent_marketplace_purchase_id',
+            status='completed',
+        ).aggregate(total=Sum('amount')).get('total') or 0
+
+        payload = {
+            'subscription_tier': user.subscription_tier,
+            'is_pro': user.is_pro,
+            'monthly_usage_count': user.monthly_usage_count,
+            'rate_limit_monthly': limit,
+            'rate_limit_remaining': remaining,
+            'bonus_credits': quota.bonus_credits,
+            'total_spend_usd': float(completed_total),
+            'total_refunds_usd': float(refunded_total),
+            'marketplace_spend_usd': float(marketplace_spend),
+        }
+        return Response(payload)
 
 
 @api_view(['POST'])
@@ -381,10 +414,13 @@ class PolarWebhookView(APIView):
 
         logger.info(f"Checkout updated: {checkout.id}, status={checkout_status}, user_id={user_id}")
 
+        if checkout_status == 'succeeded' and metadata.get('solution_service_type'):
+            logger.info(f"Solution checkout succeeded: {checkout.id}")
+            return
+
         if checkout_status == 'succeeded' and user_id:
             try:
                 user = User.objects.get(id=user_id)
-                # Save polar customer ID if available
                 if checkout.customer_id and not user.polar_customer_id:
                     user.polar_customer_id = checkout.customer_id
                     user.save(update_fields=['polar_customer_id'])
@@ -413,9 +449,72 @@ class PolarWebhookView(APIView):
     # ─── Order Handlers ─────────────────────────────────────
 
     def _handle_order_created(self, event):
-        """Handle order creation — log for now"""
+        """Handle order creation — check for solution purchases."""
         order = event.data
+        metadata = order.metadata or {}
         logger.info(f"Order created: {order.id}, product_id={order.product_id}")
+
+        if metadata.get('solution_service_type'):
+            self._handle_solution_order(order, metadata)
+
+    def _handle_solution_order(self, order, metadata):
+        """Update existing ServiceRequest or create new one when a solution checkout succeeds."""
+        from solutions.models import ServiceRequest
+        from solutions.tasks import analyze_service_request
+
+        user_id = metadata.get('user_id')
+        service_type = metadata.get('solution_service_type')
+        package_tier = metadata.get('solution_package_tier', 'starter')
+        amount = metadata.get('solution_amount', '0')
+        service_request_id = metadata.get('service_request_id')
+
+        user = None
+        if user_id:
+            try:
+                user = User.objects.get(id=user_id)
+            except User.DoesNotExist:
+                logger.warning(f"User {user_id} not found for solution order {order.id}")
+
+        sr = None
+        if service_request_id:
+            try:
+                sr = ServiceRequest.objects.get(id=service_request_id)
+                sr.polar_checkout_id = str(order.id)
+                sr.polar_transaction_id = str(order.id)
+                sr.status = 'paid'
+                sr.payment_status = 'paid'
+                sr.amount = amount
+                if user and not sr.user:
+                    sr.user = user
+                sr.save(update_fields=[
+                    'polar_checkout_id', 'polar_transaction_id',
+                    'status', 'payment_status', 'amount', 'user', 'updated_at',
+                ])
+                logger.info(f"Solution ServiceRequest updated from form: {sr.id}")
+            except ServiceRequest.DoesNotExist:
+                logger.warning(f"ServiceRequest {service_request_id} not found, creating new")
+                sr = None
+
+        if not sr:
+            sr = ServiceRequest.objects.create(
+                user=user,
+                service_type=service_type,
+                package_tier=package_tier,
+                name=user.get_full_name() if user else '',
+                email=user.email if user else '',
+                business_type='Not specified',
+                requirements='Submitted via checkout — details to follow.',
+                budget='under_500',
+                timeline='standard',
+                amount=amount,
+                polar_checkout_id=str(order.id),
+                polar_transaction_id=str(order.id),
+                status='paid',
+                payment_status='paid',
+            )
+            logger.info(f"Solution ServiceRequest created from webhook: {sr.id}")
+
+        analyze_service_request.delay(str(sr.id))
 
     # ─── Subscription Handlers ──────────────────────────────
 

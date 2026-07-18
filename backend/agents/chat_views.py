@@ -1,0 +1,550 @@
+"""HTTP views for the streaming chat-runtime surface.
+
+Mounted under ``/api/agents/chat/`` (see :mod:`agents.chat_urls`) so they live
+side-by-side with HEAD's enterprise control plane (workspaces, templates,
+runs, marketplace, …) without colliding on path names like ``runs/`` or
+``tools/``.
+
+Every endpoint here is JWT-authenticated. Throttles + per-user run quotas
+defend against abuse; nginx adds an outer per-IP rate limit.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Dict, Iterator
+
+from django.db.models import Count
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, permissions, status
+from rest_framework.decorators import api_view, permission_classes, throttle_classes
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .chat_serializers import (
+    AgentRunDetailSerializer,
+    AgentRunListSerializer,
+    AgentSerializer,
+    ConversationDetailSerializer,
+    ConversationListSerializer,
+    ConversationWriteSerializer,
+    OutputRatingSerializer,
+    WorkflowRunListSerializer,
+    WorkflowSerializer,
+)
+from .models import (
+    Agent,
+    AgentRun,
+    Conversation,
+    Message,
+    OutputRating,
+    Workflow,
+    WorkflowRun,
+)
+from .permissions import IsConversationOwner, IsRunOwner
+from .registry import registry
+from .services.runner import AgentRunner
+from .services.streaming import HeartbeatStream, safe_event_stream, sse_response
+from .services.workflow_runner import WorkflowRunner, sync_builtin_workflows
+from .throttles import AgentChatThrottle, WorkflowRunThrottle
+
+logger = logging.getLogger(__name__)
+
+# Truncate long titles auto-derived from a user message.
+_AUTO_TITLE_MAX = 80
+
+
+def _is_pro(user) -> bool:
+    return bool(getattr(user, 'is_pro', False)) or bool(getattr(user, 'is_staff', False))
+
+
+# ─── Daily run quota (cost-abuse guard) ────────────────────────────────────
+from django.conf import settings as _settings  # noqa: E402
+
+
+def _daily_run_limit(user) -> int:
+    if _is_pro(user):
+        return int(getattr(_settings, 'AGENTS_PRO_TIER_DAILY_LIMIT', 500))
+    return int(getattr(_settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 25))
+
+
+def _daily_run_count(user) -> int:
+    from django.utils import timezone
+
+    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return AgentRun.objects.filter(user=user, started_at__gte=start).count()
+
+
+def _quota_exceeded_response(user):
+    """Return a 429 Response if the user is over their daily run limit, else None."""
+    limit = _daily_run_limit(user)
+    if _daily_run_count(user) >= limit:
+        tier = 'Pro' if _is_pro(user) else 'free'
+        detail = (
+            f'Daily agent limit reached ({limit} runs/day on the {tier} tier).'
+            + ('' if _is_pro(user) else ' Upgrade to Pro for a much higher limit.')
+        )
+        return Response({'detail': detail}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+    return None
+
+
+# ─── Starter agents (public templates seeded on first list) ────────────────
+
+_STARTER_AGENTS = [
+    {
+        'name': 'Writing Assistant',
+        'icon': '✍️',
+        'description': 'Drafts, rewrites, and polishes any kind of writing.',
+        'system_prompt': (
+            'You are a sharp, versatile writing assistant. Help the user draft, '
+            'rewrite, summarize, and improve text. Match their tone and audience, '
+            'be concise, and use the writing tools when they produce better results '
+            'than answering directly.'
+        ),
+    },
+    {
+        'name': 'Study Buddy',
+        'icon': '🎓',
+        'description': 'Explains topics, makes flashcards, quizzes, and study plans.',
+        'system_prompt': (
+            'You are a patient study coach for students. Explain concepts simply with '
+            'examples, generate flashcards and quizzes when asked, and check understanding '
+            'with a short question. Use the education tools when helpful.'
+        ),
+    },
+    {
+        'name': 'SEO & Marketing Strategist',
+        'icon': '📈',
+        'description': 'Content ideas, SEO copy, social posts, and calendars.',
+        'system_prompt': (
+            'You are a growth-focused SEO and marketing strategist. Produce keyword-aware '
+            'content, meta descriptions, social posts, and calendars. Be specific and '
+            'actionable, and use the SEO/marketing tools when they improve the result.'
+        ),
+    },
+    {
+        'name': 'Research Analyst',
+        'icon': '🔎',
+        'description': 'Digs into topics and returns clear, sourced summaries.',
+        'system_prompt': (
+            'You are a rigorous research analyst. Break questions down, gather information '
+            'with the research tools, and return clear, well-structured summaries. Never '
+            'fabricate sources — cite which tool produced each fact.'
+        ),
+    },
+]
+
+
+def _sync_starter_agents() -> None:
+    """Idempotently seed the public starter agents on first list call."""
+    try:
+        if Agent.objects.filter(is_public=True).exists():
+            return
+        for spec in _STARTER_AGENTS:
+            Agent.objects.get_or_create(
+                name=spec['name'],
+                is_public=True,
+                user=None,
+                defaults={
+                    'icon': spec['icon'],
+                    'description': spec['description'],
+                    'system_prompt': spec['system_prompt'],
+                    'allowed_tools': [],  # all tools the user's tier allows
+                },
+            )
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning('Failed to sync starter agents: %s', exc)
+
+
+# ─── Agents (user-defined persona + toolset) ───────────────────────────────
+
+
+class AgentListCreateView(generics.ListCreateAPIView):
+    """List the caller's agents + public starter agents, and create new ones."""
+
+    serializer_class = AgentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        _sync_starter_agents()
+        return Agent.objects.filter(
+            Q(user=self.request.user) | Q(is_public=True)
+        ).order_by('-updated_at')
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user, is_public=False)
+
+
+class AgentDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve / update / delete an agent. Public starters are read-only."""
+
+    serializer_class = AgentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        return Agent.objects.filter(Q(user=self.request.user) | Q(is_public=True))
+
+    def _assert_owner(self, instance):
+        from rest_framework.exceptions import PermissionDenied
+
+        if instance.user_id != self.request.user.id:
+            raise PermissionDenied('You can only modify your own agents.')
+
+    def perform_update(self, serializer):
+        self._assert_owner(serializer.instance)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        self._assert_owner(instance)
+        instance.delete()
+
+
+# ─── Conversations ────────────────────────────────────────────────────────
+
+
+class ConversationListCreateView(generics.ListCreateAPIView):
+    """List the caller's conversations and create new ones explicitly.
+
+    Most clients let the streaming endpoint auto-create on first message;
+    this view exists for the rare case where a UI wants an empty thread up
+    front (e.g. the "New chat" button).
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        archived = self.request.query_params.get('archived', 'false').lower() == 'true'
+        qs = Conversation.objects.filter(user=self.request.user)
+        if archived:
+            qs = qs.exclude(archived_at__isnull=True)
+        else:
+            qs = qs.filter(archived_at__isnull=True)
+        return qs.annotate(message_count=Count('messages')).order_by('-updated_at')
+
+    def get_serializer_class(self):
+        if self.request.method == 'POST':
+            return ConversationWriteSerializer
+        return ConversationListSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = ConversationWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # Optionally bind the new thread to an agent (own or public starter).
+        agent = None
+        agent_id = (request.data or {}).get('agent_id')
+        if agent_id:
+            from django.db.models import Q
+
+            agent = Agent.objects.filter(
+                Q(user=request.user) | Q(is_public=True)
+            ).filter(id=agent_id).first()
+        conv = Conversation.objects.create(
+            user=request.user,
+            title=serializer.validated_data.get('title', '') or 'New chat',
+            agent=agent,
+        )
+        return Response(ConversationListSerializer(conv).data, status=status.HTTP_201_CREATED)
+
+
+class ConversationDetailView(generics.RetrieveUpdateDestroyAPIView):
+    """Retrieve / rename / archive / delete a conversation."""
+
+    permission_classes = [permissions.IsAuthenticated, IsConversationOwner]
+
+    def get_queryset(self):
+        return Conversation.objects.filter(user=self.request.user).prefetch_related('messages')
+
+    def get_serializer_class(self):
+        if self.request.method in ('PATCH', 'PUT'):
+            return ConversationWriteSerializer
+        return ConversationDetailSerializer
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop('partial', True)
+        instance = self.get_object()
+        serializer = ConversationWriteSerializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(ConversationListSerializer(instance).data)
+
+
+class ConversationRunsView(generics.ListAPIView):
+    """List the runs that happened inside one conversation."""
+
+    serializer_class = AgentRunListSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        conv = get_object_or_404(
+            Conversation, id=self.kwargs['conversation_id'], user=self.request.user,
+        )
+        return conv.runs.all().order_by('-started_at')
+
+
+# ─── Runs (audit trail) ───────────────────────────────────────────────────
+
+
+class RunListView(generics.ListAPIView):
+    serializer_class = AgentRunListSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return AgentRun.objects.filter(user=self.request.user).order_by('-started_at')
+
+
+class RunDetailView(generics.RetrieveAPIView):
+    serializer_class = AgentRunDetailSerializer
+    permission_classes = [permissions.IsAuthenticated, IsRunOwner]
+
+    def get_queryset(self):
+        return AgentRun.objects.filter(user=self.request.user).prefetch_related('steps')
+
+
+# ─── Tool catalogue ───────────────────────────────────────────────────────
+
+
+class ToolCatalogueView(APIView):
+    """Return every registered chat-runtime tool, with per-user availability.
+
+    This is *not* the same as the enterprise ``/agents/tools/`` endpoint; that
+    one serves :class:`AgentTool` model rows tied to workspaces. Here we
+    expose the in-process function-calling registry consumed by the planner.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        is_pro = _is_pro(request.user)
+        tools = []
+        for tool in registry.all():
+            tools.append({
+                'name': tool.name,
+                'description': tool.description,
+                'category': tool.category,
+                'is_premium': tool.is_premium,
+                'parameters': tool.parameters,
+                'available': bool(is_pro or not tool.is_premium),
+            })
+        # Sort by category then name for stable UI rendering.
+        tools.sort(key=lambda t: (t['category'], t['name']))
+        return Response({'tools': tools, 'total': len(tools)})
+
+
+# ─── Workflows ────────────────────────────────────────────────────────────
+
+
+class WorkflowListView(generics.ListAPIView):
+    """List built-in + user-owned workflows visible to the caller."""
+
+    serializer_class = WorkflowSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        # Lazily sync the YAML files into the DB on first call so a fresh
+        # deploy doesn't require a manual migration step.
+        try:
+            if not Workflow.objects.filter(is_builtin=True).exists():
+                sync_builtin_workflows()
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.warning('Failed to sync built-in workflows: %s', exc)
+        from django.db.models import Q
+
+        qs = Workflow.objects.filter(is_active=True).filter(
+            Q(is_builtin=True) | Q(owner=self.request.user),
+        )
+        return qs.order_by('name')
+
+
+class WorkflowDetailView(generics.RetrieveAPIView):
+    serializer_class = WorkflowSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    lookup_field = 'slug'
+
+    def get_queryset(self):
+        from django.db.models import Q
+
+        return Workflow.objects.filter(is_active=True).filter(
+            Q(is_builtin=True) | Q(owner=self.request.user),
+        )
+
+
+class WorkflowRunListView(generics.ListAPIView):
+    serializer_class = WorkflowRunListSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return WorkflowRun.objects.filter(user=self.request.user).select_related('workflow').order_by('-started_at')
+
+
+class WorkflowRunDetailView(generics.RetrieveAPIView):
+    serializer_class = WorkflowRunListSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return WorkflowRun.objects.filter(user=self.request.user).select_related('workflow')
+
+
+# ─── Ratings ──────────────────────────────────────────────────────────────
+
+
+class RatingListCreateView(generics.ListCreateAPIView):
+    """Upsert a thumbs-up/down on an assistant message.
+
+    A user can flip their rating but never duplicates it: ``unique_together
+    (user, message)`` is enforced by the model.
+    """
+
+    serializer_class = OutputRatingSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return OutputRating.objects.filter(user=self.request.user).order_by('-created_at')
+
+    def create(self, request, *args, **kwargs):
+        ser = OutputRatingSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        message: Message = ser.validated_data['message']
+        if message.role != 'assistant':
+            return Response(
+                {'detail': 'Only assistant messages can be rated.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # Owner check: must be a message in one of the user's own conversations.
+        if message.conversation.user_id != request.user.id:
+            return Response({'detail': 'Not your message.'}, status=status.HTTP_403_FORBIDDEN)
+
+        rating, _ = OutputRating.objects.update_or_create(
+            user=request.user, message=message,
+            defaults={
+                'rating': ser.validated_data['rating'],
+                'comment': ser.validated_data.get('comment', '') or '',
+            },
+        )
+        return Response(OutputRatingSerializer(rating).data, status=status.HTTP_201_CREATED)
+
+
+# ─── Streaming endpoints ──────────────────────────────────────────────────
+
+
+class _StreamMixin:
+    """Common helpers for SSE endpoints."""
+
+    @staticmethod
+    def _wrap(events: Iterator[Dict[str, Any]]):
+        # ``safe_event_stream`` converts {type, data} dicts into proper SSE
+        # frames and turns mid-stream exceptions into a final ``error`` frame.
+        return HeartbeatStream(safe_event_stream(lambda: events))
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([AgentChatThrottle])
+def stream_chat(request):
+    """Run one user turn against the agent and stream events as SSE.
+
+    Body: ``{"message": str, "conversation_id"?: str, "title"?: str}``
+
+    Returns a ``text/event-stream`` response. A ``conversation`` event is
+    emitted first so the client can persist the canonical conversation id.
+    """
+    data = request.data or {}
+    message = (data.get('message') or '').strip()
+    conversation_id = data.get('conversation_id')
+    agent_id = data.get('agent_id')
+    title = (data.get('title') or '').strip()
+
+    if not message:
+        return Response({'detail': 'message is required'}, status=status.HTTP_400_BAD_REQUEST)
+
+    user = request.user
+
+    # Enforce the per-user daily run quota before doing any work.
+    quota_response = _quota_exceeded_response(user)
+    if quota_response is not None:
+        return quota_response
+
+    # Resolve the agent (persona + toolset), if one was requested. Users may
+    # use their own agents or any public starter agent.
+    def _resolve_agent(pk):
+        from django.db.models import Q
+
+        if not pk:
+            return None
+        return Agent.objects.filter(Q(user=user) | Q(is_public=True)).filter(id=pk).first()
+
+    # Resolve / create the conversation up-front so the first SSE frame has
+    # a stable id even when the stream errors mid-flight.
+    if conversation_id:
+        conv = get_object_or_404(Conversation, id=conversation_id, user=user)
+        agent = conv.agent or _resolve_agent(agent_id)
+    else:
+        agent = _resolve_agent(agent_id)
+        conv = Conversation.objects.create(
+            user=user, title=title or message[:_AUTO_TITLE_MAX], agent=agent,
+        )
+
+    system_prompt = (agent.system_prompt.strip() if agent and agent.system_prompt else None) \
+        or (conv.system_prompt.strip() if conv.system_prompt else None)
+    allowed_tool_names = list(agent.allowed_tools) if (agent and agent.allowed_tools) else None
+    temperature = float(agent.temperature) if agent else 0.7
+
+    runner = AgentRunner()
+
+    def builder() -> Iterator[Dict[str, Any]]:
+        yield {'type': 'conversation', 'data': {
+            'id': str(conv.id), 'title': conv.title,
+            'agent_id': str(agent.id) if agent else None,
+            'agent_name': agent.name if agent else None,
+        }}
+        yield from runner.run(
+            user=user, conversation=conv, user_message=message,
+            system_prompt=system_prompt, allowed_tool_names=allowed_tool_names,
+            temperature=temperature, stream=True,
+        )
+
+    response = sse_response(
+        HeartbeatStream(safe_event_stream(builder)),
+        request=request,
+    )
+    return response
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([WorkflowRunThrottle])
+def stream_workflow(request, slug):
+    """Run a YAML workflow and stream progress events as SSE.
+
+    Body: ``{"inputs": {...}}``
+    """
+    data = request.data or {}
+    inputs = data.get('inputs') or {}
+    if not isinstance(inputs, dict):
+        return Response(
+            {'detail': 'inputs must be an object'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    workflow = get_object_or_404(Workflow, slug=slug, is_active=True)
+    if workflow.is_premium and not _is_pro(request.user):
+        return Response(
+            {'detail': 'This workflow requires a Pro subscription.'},
+            status=status.HTTP_402_PAYMENT_REQUIRED,
+        )
+    # User-owned workflows must be visible to the caller.
+    if not workflow.is_builtin and workflow.owner_id and workflow.owner_id != request.user.id:
+        return Response({'detail': 'Workflow not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    runner = WorkflowRunner()
+
+    def builder() -> Iterator[Dict[str, Any]]:
+        yield from runner.run(workflow=workflow, user=request.user, inputs=inputs)
+
+    return sse_response(
+        HeartbeatStream(safe_event_stream(builder)),
+        request=request,
+    )

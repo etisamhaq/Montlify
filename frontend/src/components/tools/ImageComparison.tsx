@@ -6,7 +6,6 @@ import {
   FolderOpenIcon,
   MagnifyingGlassIcon,
   CheckCircleIcon,
-  XCircleIcon,
   ArrowPathIcon,
   DocumentDuplicateIcon,
   SparklesIcon,

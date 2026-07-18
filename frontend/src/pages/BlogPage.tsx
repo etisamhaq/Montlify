@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'react-hot-toast';
-import { CalendarIcon, UserIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { blogPostsData } from './BlogPostPage';
 import { usePageTitle } from '../hooks/usePageTitle';
 import SEOHead from '../components/SEOHead';

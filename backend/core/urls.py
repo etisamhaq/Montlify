@@ -7,15 +7,27 @@ from django.conf import settings
 from django.conf.urls.static import static
 from .sitemap import SitemapIndexView, PagesSitemapView, ToolsSitemapView
 
+_api_routes = [
+    path('auth/', include('accounts.urls')),
+    path('tools/', include('tools.urls')),
+    path('payments/', include('payments.urls')),
+    path('research/', include('research.urls')),
+    path('rewards/', include('rewards.urls')),
+    path('community/', include('community.urls')),
+    path('agents/', include('agents.urls')),
+    path('solutions/', include('solutions.urls')),
+    path('', include('api.urls')),
+]
+
 urlpatterns = [
     path('admin/', admin.site.urls),
-    path('api/auth/', include('accounts.urls')),
-    path('api/tools/', include('tools.urls')),
-    path('api/payments/', include('payments.urls')),
-    path('api/research/', include('research.urls')),
-    path('api/rewards/', include('rewards.urls')),
-    path('api/community/', include('community.urls')),
-    path('api/', include('api.urls')),
+
+    # Versioned API (preferred). New clients MUST use /api/v1/; the unversioned
+    # /api/ prefix is kept for backward compatibility and will be deprecated in
+    # a future release.
+    path('api/v1/', include((_api_routes, 'api-v1'))),
+    path('api/', include(_api_routes)),
+
     path('monitoring/', include('monitoring.urls')),
 
     # SEO: Sitemaps

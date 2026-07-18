@@ -4,7 +4,6 @@ import toast from 'react-hot-toast';
 import { apiClient } from '../../services/api';
 import {
   MagnifyingGlassIcon,
-  DocumentTextIcon,
   NewspaperIcon,
   AcademicCapIcon,
   GlobeAltIcon,
@@ -12,7 +11,6 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CheckCircleIcon,
-  ExclamationCircleIcon,
   ClockIcon,
   LinkIcon,
 } from '@heroicons/react/24/outline';

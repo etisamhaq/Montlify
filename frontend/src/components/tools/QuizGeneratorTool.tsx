@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { apiClient } from '../../services/api';
 import { 
-  SparklesIcon, 
-  ClipboardDocumentIcon,
   ArrowPathIcon,
   AcademicCapIcon,
   QuestionMarkCircleIcon,

@@ -19,7 +19,8 @@ google-auth-oauthlib==1.2.0
 beautifulsoup4==4.12.2
 newspaper3k==0.2.8
 wikipedia-api==0.6.0
-lxml==5.1.0
+lxml==6.0.0
+lxml_html_clean==0.4.2
 networkx
 requests==2.31.0
 reportlab==4.0.7
@@ -62,6 +63,35 @@ psutil==5.9.6  # System monitoring
 # opencv-contrib-python==4.8.1.78
 # torch==2.1.0
 # torchvision==0.16.0
-# scikit-learn==1.5.0
+# Image-processing ML deps disabled for free-tier deployment (see top of file)
+# scikit-learn==1.7.2
 # imagehash==4.3.1
 # numpy==1.26.4
+
+# ─── Agent chat runtime (streaming / function-calling) ─────────────────
+# The consumer chat-agent runtime (agents/services/runner.py) runs on Groq via
+# the existing api_key_manager pool + a lightweight in-process tool registry.
+# It needs no LLM framework.
+#
+# The enterprise control plane (Stack B) is DISABLED for this free-tier deploy
+# (see agents/urls.py), so its heavy/unused deps are removed to keep the build
+# and runtime memory small:
+#   langchain, langgraph        — only langgraph was ever imported (lazily), and
+#                                 its path is behaviorally identical to the plain
+#                                 sequential executor; ~100MB+ for zero benefit.
+#   opentelemetry-*, langfuse   — never imported anywhere in the source.
+# Re-add these if/when the control plane is restored on a larger instance.
+PyYAML==6.0.1
+pydantic>=2.9.0,<3.0.0
+httpx>=0.27.0,<1.0.0
+# Optional LLM fallback providers — only activated when the matching *_API_KEY
+# env var is set (Groq is the default and only configured provider today).
+openai==1.55.3
+anthropic==0.39.0
+# Connector OAuth + token encryption (used only by the disabled control plane;
+# cryptography is also a common transitive dep). Kept lightweight.
+authlib>=1.3.0,<2.0.0
+cryptography>=43.0.0,<46.0.0
+# Test-only helpers
+freezegun==1.5.1
+responses==0.25.3

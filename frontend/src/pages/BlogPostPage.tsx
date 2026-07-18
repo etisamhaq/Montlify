@@ -793,7 +793,6 @@ const BlogPostPage: React.FC = () => {
   const renderContent = (content: string) => {
     const lines = content.trim().split('\n');
     const elements: React.ReactElement[] = [];
-    let inList = false;
     let listItems: string[] = [];
     let inTable = false;
     let tableRows: string[][] = [];
@@ -808,7 +807,6 @@ const BlogPostPage: React.FC = () => {
           </ul>
         );
         listItems = [];
-        inList = false;
       }
     };
 
@@ -885,8 +883,6 @@ const BlogPostPage: React.FC = () => {
       }
       // List items
       else if (trimmedLine.startsWith('- ')) {
-        inList = true;
-        // Handle bold text in list items
         let text = trimmedLine.slice(2);
         text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         listItems.push(text);

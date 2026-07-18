@@ -1,5 +1,6 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
+import { BRAND } from '../config/brand';
 
 interface SEOHeadProps {
   title?: string;
@@ -13,10 +14,10 @@ interface SEOHeadProps {
   children?: React.ReactNode;
 }
 
-const BASE_TITLE = 'Montlify';
+const BASE_TITLE = BRAND.name;
 const DEFAULT_DESCRIPTION =
-  'Montlify — the all-in-one AI platform. 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month.';
-const SITE_URL = 'https://montlify.com';
+  'Montlify — the all-in-one AI platform. AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month.';
+const SITE_URL = BRAND.siteUrl;
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 /**

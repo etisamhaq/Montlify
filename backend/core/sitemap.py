@@ -11,7 +11,9 @@ from django.views import View
 from tools.models import Tool
 
 
-SITE_URL = 'https://montlify.com'
+from django.conf import settings as django_settings
+
+SITE_URL = getattr(django_settings, 'SITE_URL', 'https://montlify.com')
 
 # Static pages with their change frequency and priority
 STATIC_PAGES = [
