@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { ArrowPathIcon, ArrowTrendingUpIcon, PuzzlePieceIcon, EyeIcon } from '@heroicons/react/24/outline';
-import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
-import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
 import { BRAND } from '../../config/brand';
-import { useSolutionPricing } from '../../hooks/useSolutionPricing';
+
+const CONTACT_HREF = `mailto:${BRAND.servicesEmail}?subject=${encodeURIComponent(
+  'Workflow Optimization — Pricing & Services Inquiry'
+)}`;
 
 const benefits = [
   { icon: EyeIcon, title: 'Process Audit', description: 'We map your current workflows and identify every bottleneck, redundancy, and automation opportunity.' },
@@ -14,46 +15,13 @@ const benefits = [
   { icon: ArrowPathIcon, title: 'Continuous Optimization', description: 'AI-powered monitoring that suggests further improvements as your business evolves.' },
 ];
 
-const TIER_FEATURES = {
-  starter: {
-    description: 'Optimize a single workflow',
-    features: ['1 workflow audit & optimization', 'Process mapping document', 'Implementation recommendations', '5-day delivery', '14 days of support'],
-  },
-  growth: {
-    description: 'Comprehensive workflow overhaul',
-    features: ['Up to 5 workflow audits', 'End-to-end process mapping', 'Tool integration optimization', 'Before/after metrics report', '14-day delivery', '60 days of support'],
-    popular: true,
-  },
-  pro: {
-    description: 'Full business process transformation',
-    features: ['Unlimited workflow audits', 'Organization-wide process mapping', 'Custom AI automation builds', 'Team training sessions', 'Continuous monitoring setup', 'Dedicated Slack channel', '30-day delivery', '6 months of support'],
-  },
-};
-
 const testimonials = [
-  { name: 'Lisa Thompson', role: 'COO, StreamlineHQ', quote: 'They reduced our onboarding workflow from 23 steps to 8. New hires are productive in half the time.' },
-  { name: 'David Kim', role: 'Operations, FastTrack', quote: 'The workflow audit alone was worth the investment. We found 3 major bottlenecks we had no idea existed.' },
-  { name: 'Aisha Mohammed', role: 'Founder, BizOptima', quote: 'Our team went from using 12 different tools to 5 integrated ones. Productivity jumped 40%.' },
+  { name: 'Lisa Thompson', quote: 'They reduced our onboarding workflow from 23 steps to 8. New hires are productive in half the time.' },
+  { name: 'David Kim', quote: 'The workflow audit alone was worth the investment. We found 3 major bottlenecks we had no idea existed.' },
+  { name: 'Aisha Mohammed', quote: 'Our team went from using 12 different tools to 5 integrated ones. Productivity jumped 40%.' },
 ];
 
 const SolutionOptimizationPage: React.FC = () => {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const prices = useSolutionPricing('optimization');
-  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
-
-  const tiers: PricingTier[] = useMemo(() => [
-    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
-    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
-    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
-  ], [prices]);
-
-  const handleSelectTier = (tier: PricingTier) => {
-    setSelectedTier(tier.name.toLowerCase() as any);
-    setSelectedPrice(tier.price);
-    setModalOpen(true);
-  };
-
   return (
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
@@ -79,20 +47,12 @@ const SolutionOptimizationPage: React.FC = () => {
               We analyze, redesign, and optimize your business workflows to eliminate bottlenecks,
               reduce errors, and dramatically improve throughput.
             </p>
-            <div className="mt-10 flex items-center justify-center gap-4">
-              <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+            <div className="mt-10 flex items-center justify-center">
+              <a
+                href={CONTACT_HREF}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
-                Request Service
-              </button>
-              <a
-                href={BRAND.bookCallUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-              >
-                Book a Call
+                Contact for Pricing
               </a>
             </div>
           </motion.div>
@@ -125,10 +85,28 @@ const SolutionOptimizationPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Pricing */}
-      <div className="bg-gray-50 dark:bg-gray-800/50">
-        <SolutionPricing tiers={tiers} serviceType="optimization" onSelectTier={handleSelectTier} />
-      </div>
+      {/* Pricing — contact us */}
+      <section className="bg-gray-50 dark:bg-gray-800/50 py-16 sm:py-24">
+        <div className="mx-auto max-w-2xl px-6 text-center">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Pricing</h2>
+          <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+            Every engagement is scoped to your needs, so we price each project individually.
+            Tell us what you're looking for and we'll send a tailored quote.
+          </p>
+          <a
+            href={CONTACT_HREF}
+            className="mt-8 inline-block rounded-lg bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 transition-colors"
+          >
+            Contact for Pricing
+          </a>
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            or email us at{' '}
+            <a href={CONTACT_HREF} className="font-medium text-emerald-600 hover:underline">
+              {BRAND.servicesEmail}
+            </a>
+          </p>
+        </div>
+      </section>
 
       {/* Testimonials */}
       <section className="py-16 sm:py-24">
@@ -147,7 +125,6 @@ const SolutionOptimizationPage: React.FC = () => {
                 <p className="text-gray-600 dark:text-gray-300 italic">"{t.quote}"</p>
                 <div className="mt-4">
                   <p className="font-semibold text-gray-900 dark:text-white">{t.name}</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{t.role}</p>
                 </div>
               </motion.div>
             ))}
@@ -160,32 +137,16 @@ const SolutionOptimizationPage: React.FC = () => {
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="text-3xl font-bold text-white">Ready to Optimize Your Workflows?</h2>
           <p className="mt-4 text-lg text-emerald-100">Start streamlining your operations today.</p>
-          <div className="mt-8 flex justify-center gap-4">
-            <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+          <div className="mt-8 flex justify-center">
+            <a
+              href={CONTACT_HREF}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-emerald-700 hover:bg-gray-100 transition-colors"
             >
-              Request Service
-            </button>
-            <a
-              href={BRAND.bookCallUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-            >
-              Book a Call
+              Contact Us
             </a>
           </div>
         </div>
       </section>
-
-      <ServiceRequestModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        serviceType="optimization"
-        packageTier={selectedTier}
-        price={selectedPrice}
-      />
     </div>
   );
 };

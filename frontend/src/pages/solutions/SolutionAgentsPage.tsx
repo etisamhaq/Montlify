@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { UserGroupIcon, SparklesIcon, CogIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
-import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
 import { BRAND } from '../../config/brand';
-import { useSolutionPricing } from '../../hooks/useSolutionPricing';
+
+const CONTACT_HREF = `mailto:${BRAND.servicesEmail}?subject=${encodeURIComponent(
+  'Custom AI Agents — Pricing & Services Inquiry'
+)}`;
 
 const benefits = [
   { icon: SparklesIcon, title: 'Intelligent Agents', description: 'Custom AI agents that understand your domain and make smart decisions on your behalf.' },
@@ -14,46 +15,13 @@ const benefits = [
   { icon: UserGroupIcon, title: 'Multi-Agent Systems', description: 'Orchestrate multiple agents that collaborate to handle complex business processes end-to-end.' },
 ];
 
-const TIER_FEATURES = {
-  starter: {
-    description: 'A single custom AI agent for one task',
-    features: ['1 custom AI agent', 'Single task automation', 'Basic memory & context', '10-day delivery', '30 days of support'],
-  },
-  growth: {
-    description: 'Multi-agent system with integrations',
-    features: ['Up to 3 AI agents', 'Multi-step workflows', 'External API integrations', 'Memory & knowledge base', 'Human-in-the-loop approvals', '21-day delivery', '90 days of support'],
-    popular: true,
-  },
-  pro: {
-    description: 'Enterprise-grade agent platform',
-    features: ['Unlimited AI agents', 'Multi-agent orchestration', 'Custom LLM fine-tuning', 'Advanced RAG pipeline', 'Real-time monitoring', 'Dedicated Slack channel', '30-day delivery', '6 months of support'],
-  },
-};
-
 const testimonials = [
-  { name: 'Alex Rivera', role: 'CTO, TechBridge', quote: 'Our custom AI agents handle 80% of customer support tickets autonomously. Response times dropped from hours to seconds.' },
-  { name: 'Emma Watson', role: 'VP Sales, GrowthCo', quote: 'The lead qualification agent saves our sales team 15 hours per week. It\'s like having an extra team member.' },
-  { name: 'Raj Gupta', role: 'Founder, AutoDesk.ai', quote: 'Montlify built us a multi-agent system that processes, categorizes, and responds to 500+ emails daily.' },
+  { name: 'Alex Rivera', quote: 'Our custom AI agents handle 80% of customer support tickets autonomously. Response times dropped from hours to seconds.' },
+  { name: 'Emma Watson', quote: 'The lead qualification agent saves our sales team 15 hours per week. It\'s like having an extra team member.' },
+  { name: 'Raj Gupta', quote: 'Montlify built us a multi-agent system that processes, categorizes, and responds to 500+ emails daily.' },
 ];
 
 const SolutionAgentsPage: React.FC = () => {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const prices = useSolutionPricing('agents');
-  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
-
-  const tiers: PricingTier[] = useMemo(() => [
-    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
-    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
-    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
-  ], [prices]);
-
-  const handleSelectTier = (tier: PricingTier) => {
-    setSelectedTier(tier.name.toLowerCase() as any);
-    setSelectedPrice(tier.price);
-    setModalOpen(true);
-  };
-
   return (
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
@@ -79,20 +47,12 @@ const SolutionAgentsPage: React.FC = () => {
               We design and deploy intelligent AI agents that think, decide, and act on behalf of your business
               — from customer support to data analysis to sales outreach.
             </p>
-            <div className="mt-10 flex items-center justify-center gap-4">
-              <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+            <div className="mt-10 flex items-center justify-center">
+              <a
+                href={CONTACT_HREF}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-indigo-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
-                Request Service
-              </button>
-              <a
-                href={BRAND.bookCallUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-              >
-                Book a Call
+                Contact for Pricing
               </a>
             </div>
           </motion.div>
@@ -125,10 +85,28 @@ const SolutionAgentsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Pricing */}
-      <div className="bg-gray-50 dark:bg-gray-800/50">
-        <SolutionPricing tiers={tiers} serviceType="agents" onSelectTier={handleSelectTier} />
-      </div>
+      {/* Pricing — contact us */}
+      <section className="bg-gray-50 dark:bg-gray-800/50 py-16 sm:py-24">
+        <div className="mx-auto max-w-2xl px-6 text-center">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Pricing</h2>
+          <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+            Every agent build is scoped to your needs, so we price each engagement individually.
+            Tell us what you're looking for and we'll send a tailored quote.
+          </p>
+          <a
+            href={CONTACT_HREF}
+            className="mt-8 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+          >
+            Contact for Pricing
+          </a>
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            or email us at{' '}
+            <a href={CONTACT_HREF} className="font-medium text-indigo-600 hover:underline">
+              {BRAND.servicesEmail}
+            </a>
+          </p>
+        </div>
+      </section>
 
       {/* Testimonials */}
       <section className="py-16 sm:py-24">
@@ -147,7 +125,6 @@ const SolutionAgentsPage: React.FC = () => {
                 <p className="text-gray-600 dark:text-gray-300 italic">"{t.quote}"</p>
                 <div className="mt-4">
                   <p className="font-semibold text-gray-900 dark:text-white">{t.name}</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{t.role}</p>
                 </div>
               </motion.div>
             ))}
@@ -160,32 +137,16 @@ const SolutionAgentsPage: React.FC = () => {
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="text-3xl font-bold text-white">Ready for Your Custom AI Agents?</h2>
           <p className="mt-4 text-lg text-indigo-100">Tell us what you need, and we'll build agents that deliver results.</p>
-          <div className="mt-8 flex justify-center gap-4">
-            <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+          <div className="mt-8 flex justify-center">
+            <a
+              href={CONTACT_HREF}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-indigo-700 hover:bg-gray-100 transition-colors"
             >
-              Request Service
-            </button>
-            <a
-              href={BRAND.bookCallUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-            >
-              Book a Call
+              Contact Us
             </a>
           </div>
         </div>
       </section>
-
-      <ServiceRequestModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        serviceType="agents"
-        packageTier={selectedTier}
-        price={selectedPrice}
-      />
     </div>
   );
 };

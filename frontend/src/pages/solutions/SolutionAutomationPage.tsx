@@ -1,11 +1,12 @@
-import React, { useState, useMemo } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { CpuChipIcon, BoltIcon, ClockIcon, ChartBarIcon } from '@heroicons/react/24/outline';
-import SolutionPricing, { PricingTier } from '../../components/solutions/SolutionPricing';
-import ServiceRequestModal from '../../components/solutions/ServiceRequestModal';
 import SEOHead from '../../components/SEOHead';
 import { BRAND } from '../../config/brand';
-import { useSolutionPricing } from '../../hooks/useSolutionPricing';
+
+const CONTACT_HREF = `mailto:${BRAND.servicesEmail}?subject=${encodeURIComponent(
+  'AI Automation Setup — Pricing & Services Inquiry'
+)}`;
 
 const benefits = [
   { icon: BoltIcon, title: 'Eliminate Manual Work', description: 'Automate repetitive data entry, report generation, and content scheduling so your team can focus on strategy.' },
@@ -14,67 +15,13 @@ const benefits = [
   { icon: CpuChipIcon, title: 'Custom-Built For You', description: 'No cookie-cutter templates. We build automations tailored to your exact business processes.' },
 ];
 
-const TIER_FEATURES = {
-  starter: {
-    description: 'Perfect for automating a single workflow',
-    features: [
-      '1 automated workflow',
-      'Up to 3 integration points',
-      'Basic error handling',
-      '7-day delivery',
-      '30 days of support',
-    ],
-  },
-  growth: {
-    description: 'For businesses ready to automate multiple processes',
-    features: [
-      'Up to 5 automated workflows',
-      'Unlimited integrations',
-      'Advanced error handling & retries',
-      'Dashboard monitoring',
-      '14-day delivery',
-      '90 days of support',
-    ],
-    popular: true,
-  },
-  pro: {
-    description: 'Full-scale automation transformation',
-    features: [
-      'Unlimited workflows',
-      'Custom AI agents included',
-      'Priority processing queues',
-      'Real-time analytics dashboard',
-      'Dedicated Slack channel',
-      '21-day delivery',
-      '6 months of support',
-    ],
-  },
-};
-
 const testimonials = [
-  { name: 'Sarah Chen', role: 'CEO, DataFlow Inc', quote: 'Montlify automated our entire report pipeline. What took 3 people 2 days now happens in minutes.' },
-  { name: 'Marcus Johnson', role: 'Ops Manager, ScaleUp', quote: 'We saved $4,000/month in labor costs within the first week of going live with our automations.' },
-  { name: 'Priya Patel', role: 'Founder, ContentPro', quote: 'The AI automation setup was seamless. Our content scheduling is now fully hands-off.' },
+  { name: 'Sarah Chen', quote: 'Montlify automated our entire report pipeline. What took 3 people 2 days now happens in minutes.' },
+  { name: 'Marcus Johnson', quote: 'We saved $4,000/month in labor costs within the first week of going live with our automations.' },
+  { name: 'Priya Patel', quote: 'The AI automation setup was seamless. Our content scheduling is now fully hands-off.' },
 ];
 
 const SolutionAutomationPage: React.FC = () => {
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<'starter' | 'growth' | 'pro'>('growth');
-  const prices = useSolutionPricing('automation');
-  const [selectedPrice, setSelectedPrice] = useState(prices.growth);
-
-  const tiers: PricingTier[] = useMemo(() => [
-    { name: 'Starter', price: prices.starter, ...TIER_FEATURES.starter },
-    { name: 'Growth', price: prices.growth, ...TIER_FEATURES.growth },
-    { name: 'Pro', price: prices.pro, ...TIER_FEATURES.pro },
-  ], [prices]);
-
-  const handleSelectTier = (tier: PricingTier) => {
-    setSelectedTier(tier.name.toLowerCase() as any);
-    setSelectedPrice(tier.price);
-    setModalOpen(true);
-  };
-
   return (
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
@@ -100,20 +47,12 @@ const SolutionAutomationPage: React.FC = () => {
               We build custom AI-powered automations that eliminate manual work, reduce errors,
               and let your team focus on what actually matters.
             </p>
-            <div className="mt-10 flex items-center justify-center gap-4">
-              <button
-                onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+            <div className="mt-10 flex items-center justify-center">
+              <a
+                href={CONTACT_HREF}
                 className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-primary-700 shadow-sm hover:bg-gray-100 transition-colors"
               >
-                Request Service
-              </button>
-              <a
-                href={BRAND.bookCallUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-              >
-                Book a Call
+                Contact for Pricing
               </a>
             </div>
           </motion.div>
@@ -146,10 +85,28 @@ const SolutionAutomationPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Pricing */}
-      <div className="bg-gray-50 dark:bg-gray-800/50">
-        <SolutionPricing tiers={tiers} serviceType="automation" onSelectTier={handleSelectTier} />
-      </div>
+      {/* Pricing — contact us */}
+      <section className="bg-gray-50 dark:bg-gray-800/50 py-16 sm:py-24">
+        <div className="mx-auto max-w-2xl px-6 text-center">
+          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Pricing</h2>
+          <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+            Every automation is scoped to your needs, so we price each engagement individually.
+            Tell us what you're looking for and we'll send a tailored quote.
+          </p>
+          <a
+            href={CONTACT_HREF}
+            className="mt-8 inline-block rounded-lg bg-primary-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 transition-colors"
+          >
+            Contact for Pricing
+          </a>
+          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+            or email us at{' '}
+            <a href={CONTACT_HREF} className="font-medium text-primary-600 hover:underline">
+              {BRAND.servicesEmail}
+            </a>
+          </p>
+        </div>
+      </section>
 
       {/* Testimonials */}
       <section className="py-16 sm:py-24">
@@ -168,7 +125,6 @@ const SolutionAutomationPage: React.FC = () => {
                 <p className="text-gray-600 dark:text-gray-300 italic">"{t.quote}"</p>
                 <div className="mt-4">
                   <p className="font-semibold text-gray-900 dark:text-white">{t.name}</p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{t.role}</p>
                 </div>
               </motion.div>
             ))}
@@ -181,32 +137,16 @@ const SolutionAutomationPage: React.FC = () => {
         <div className="mx-auto max-w-4xl px-6 text-center">
           <h2 className="text-3xl font-bold text-white">Ready to Automate Your Business?</h2>
           <p className="mt-4 text-lg text-primary-100">Get started today and see results within weeks.</p>
-          <div className="mt-8 flex justify-center gap-4">
-            <button
-              onClick={() => { setSelectedTier('growth'); setSelectedPrice(prices.growth); setModalOpen(true); }}
+          <div className="mt-8 flex justify-center">
+            <a
+              href={CONTACT_HREF}
               className="rounded-lg bg-white px-6 py-3 text-sm font-semibold text-primary-700 hover:bg-gray-100 transition-colors"
             >
-              Request Service
-            </button>
-            <a
-              href={BRAND.bookCallUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg border border-white/30 px-6 py-3 text-sm font-semibold text-white hover:bg-white/10 transition-colors"
-            >
-              Book a Call
+              Contact Us
             </a>
           </div>
         </div>
       </section>
-
-      <ServiceRequestModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        serviceType="automation"
-        packageTier={selectedTier}
-        price={selectedPrice}
-      />
     </div>
   );
 };

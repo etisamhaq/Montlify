@@ -3,6 +3,8 @@ export const BRAND = {
   siteUrl: process.env.REACT_APP_SITE_URL || 'https://montlify.com',
   bookCallUrl: process.env.REACT_APP_BOOK_CALL_URL || 'https://calendly.com',
   contactEmail: process.env.REACT_APP_CONTACT_EMAIL || 'support@montlify.com',
+  // Where services / solutions pricing inquiries are sent.
+  servicesEmail: process.env.REACT_APP_SERVICES_EMAIL || 'montlify.tech@gmail.com',
   social: {
     linkedin: 'https://linkedin.com/company/montlify',
     instagram: 'https://www.instagram.com/montlify.tech',
