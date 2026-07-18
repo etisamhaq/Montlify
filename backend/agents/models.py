@@ -1021,6 +1021,9 @@ class Agent(models.Model):
     # List of tool names the planner may call. Empty = all tools the user's
     # tier can access.
     allowed_tools = models.JSONField(default=list, blank=True)
+    # Example prompts shown on the chat empty-state so each agent suggests
+    # things it's actually good at. Empty = a neutral default set.
+    suggested_prompts = models.JSONField(default=list, blank=True)
     temperature = models.FloatField(default=0.7)
     icon = models.CharField(max_length=16, blank=True, default='🤖')
     is_public = models.BooleanField(default=False)

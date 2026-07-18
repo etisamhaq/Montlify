@@ -130,6 +130,12 @@ _STARTER_AGENTS = [
             'be concise, and use the writing tools when they produce better results '
             'than answering directly.'
         ),
+        'suggested_prompts': [
+            'Rewrite this to sound more professional: …',
+            'Draft a short, friendly follow-up email',
+            'Improve the clarity and flow of this paragraph: …',
+            'Give me 5 catchy title ideas for an article about …',
+        ],
     },
     {
         'name': 'Study Buddy',
@@ -139,6 +145,12 @@ _STARTER_AGENTS = [
             'examples, generate flashcards and quizzes when asked, and check understanding '
             'with a short question. Use the education tools when helpful.'
         ),
+        'suggested_prompts': [
+            'Explain photosynthesis in simple terms',
+            'Make 10 flashcards about the French Revolution',
+            'Quiz me on the basics of Python',
+            'Summarize this chapter into key points: …',
+        ],
     },
     {
         'name': 'SEO & Marketing Strategist',
@@ -148,6 +160,12 @@ _STARTER_AGENTS = [
             'content, meta descriptions, social posts, and calendars. Be specific and '
             'actionable, and use the SEO/marketing tools when they improve the result.'
         ),
+        'suggested_prompts': [
+            'Write a meta description for a page about running shoes',
+            'Give me 10 blog post ideas about personal finance',
+            'Draft 3 LinkedIn posts to launch a new product',
+            'Extract the top keywords from this text: …',
+        ],
     },
     {
         'name': 'Research Analyst',
@@ -157,27 +175,31 @@ _STARTER_AGENTS = [
             'with the research tools, and return clear, well-structured summaries. Never '
             'fabricate sources — cite which tool produced each fact.'
         ),
+        'suggested_prompts': [
+            'Research the impact of remote work on productivity',
+            'Give me a sourced summary of recent electric-vehicle trends',
+            'What are the main pros and cons of nuclear energy?',
+            'Summarize the key facts about the Roman Empire',
+        ],
     },
 ]
 
 
 def _sync_starter_agents() -> None:
-    """Idempotently seed the public starter agents on first list call."""
+    """Idempotently upsert the public starter agents so they always reflect the
+    code (name, description, persona, suggested prompts). Runs on list calls;
+    only 4 rows, and the list endpoint is lightly hit + client-cached."""
     try:
-        # Starter agents are shown by name only (no emoji icon); clear any
-        # icon left over from a previous seed.
-        Agent.objects.filter(is_public=True).exclude(icon='').update(icon='')
-        if Agent.objects.filter(is_public=True).exists():
-            return
         for spec in _STARTER_AGENTS:
-            Agent.objects.get_or_create(
+            Agent.objects.update_or_create(
                 name=spec['name'],
                 is_public=True,
                 user=None,
                 defaults={
-                    'icon': '',
+                    'icon': '',  # starters are shown by name only
                     'description': spec['description'],
                     'system_prompt': spec['system_prompt'],
+                    'suggested_prompts': spec['suggested_prompts'],
                     'allowed_tools': [],  # all tools the user's tier allows
                 },
             )

@@ -277,7 +277,11 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat, agent }) => {
 
       <div ref={containerRef} className="flex-1 overflow-y-auto px-6 py-6 space-y-4 min-h-0">
         {chat.messages.length === 0 && !chat.streamingText && (
-          <EmptyState onPick={(s) => chat.sendMessage(s)} agentName={agentName} />
+          <EmptyState
+            onPick={(s) => setDraft(s.replace(/\s*:?\s*…\s*$/, ''))}
+            agentName={agentName}
+            prompts={agent?.suggested_prompts}
+          />
         )}
         {chat.messages.map((m) => (
           <Bubble key={m.id} message={m} />
@@ -469,13 +473,19 @@ const ToolBlock: React.FC<{ tool: ToolInvocation }> = ({ tool }) => {
   );
 };
 
-const EmptyState: React.FC<{ onPick: (s: string) => void; agentName?: string }> = ({ onPick, agentName }) => {
-  const samples = [
-    'Write a 600-word blog post about morning routines',
-    'Summarise this paragraph and turn it into a tweet thread',
-    'Generate flashcards from a topic I am studying',
-    'Draft a 5-step LinkedIn launch campaign',
-  ];
+const DEFAULT_SAMPLES = [
+  'Explain a topic in simple terms',
+  'Help me write a short, friendly message',
+  'Summarize this text: …',
+  'Give me a few ideas about …',
+];
+
+const EmptyState: React.FC<{ onPick: (s: string) => void; agentName?: string; prompts?: string[] }> = ({
+  onPick,
+  agentName,
+  prompts,
+}) => {
+  const samples = prompts && prompts.length > 0 ? prompts : DEFAULT_SAMPLES;
   return (
     <div className="max-w-2xl mx-auto text-center py-12">
       <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-primary-100 dark:bg-primary-900 mb-4">

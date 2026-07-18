@@ -30,7 +30,7 @@ class AgentSerializer(serializers.ModelSerializer):
         model = Agent
         fields = [
             'id', 'name', 'description', 'system_prompt', 'allowed_tools',
-            'temperature', 'icon', 'is_public', 'is_owner',
+            'suggested_prompts', 'temperature', 'icon', 'is_public', 'is_owner',
             'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'is_public', 'is_owner', 'created_at', 'updated_at']
@@ -51,6 +51,13 @@ class AgentSerializer(serializers.ModelSerializer):
         if not isinstance(value, list):
             raise serializers.ValidationError('allowed_tools must be a list of tool names')
         return [str(v) for v in value]
+
+    def validate_suggested_prompts(self, value):
+        if value in (None, ''):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('suggested_prompts must be a list of strings')
+        return [str(v) for v in value][:6]
 
     def validate_temperature(self, value):
         if value is None:

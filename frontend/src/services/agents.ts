@@ -51,6 +51,7 @@ export interface Agent {
   description: string;
   system_prompt: string;
   allowed_tools: string[];
+  suggested_prompts: string[];
   temperature: number;
   icon: string;
   is_public: boolean;
