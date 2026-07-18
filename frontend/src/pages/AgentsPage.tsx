@@ -198,7 +198,7 @@ const AgentCard: React.FC<{
     <div className="card flex flex-col h-full hover:shadow-md transition-shadow">
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="text-3xl leading-none">{agent.icon || '🤖'}</span>
+          {agent.icon ? <span className="text-3xl leading-none">{agent.icon}</span> : null}
           <div className="min-w-0">
             <h3 className="font-semibold text-gray-900 dark:text-white truncate">{agent.name}</h3>
             <span className="text-xs text-gray-500 dark:text-gray-400">{toolLabel}</span>

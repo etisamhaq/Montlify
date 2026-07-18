@@ -123,7 +123,6 @@ def _quota_exceeded_response(user):
 _STARTER_AGENTS = [
     {
         'name': 'Writing Assistant',
-        'icon': '✍️',
         'description': 'Drafts, rewrites, and polishes any kind of writing.',
         'system_prompt': (
             'You are a sharp, versatile writing assistant. Help the user draft, '
@@ -134,7 +133,6 @@ _STARTER_AGENTS = [
     },
     {
         'name': 'Study Buddy',
-        'icon': '🎓',
         'description': 'Explains topics, makes flashcards, quizzes, and study plans.',
         'system_prompt': (
             'You are a patient study coach for students. Explain concepts simply with '
@@ -144,7 +142,6 @@ _STARTER_AGENTS = [
     },
     {
         'name': 'SEO & Marketing Strategist',
-        'icon': '📈',
         'description': 'Content ideas, SEO copy, social posts, and calendars.',
         'system_prompt': (
             'You are a growth-focused SEO and marketing strategist. Produce keyword-aware '
@@ -154,7 +151,6 @@ _STARTER_AGENTS = [
     },
     {
         'name': 'Research Analyst',
-        'icon': '🔎',
         'description': 'Digs into topics and returns clear, sourced summaries.',
         'system_prompt': (
             'You are a rigorous research analyst. Break questions down, gather information '
@@ -168,6 +164,9 @@ _STARTER_AGENTS = [
 def _sync_starter_agents() -> None:
     """Idempotently seed the public starter agents on first list call."""
     try:
+        # Starter agents are shown by name only (no emoji icon); clear any
+        # icon left over from a previous seed.
+        Agent.objects.filter(is_public=True).exclude(icon='').update(icon='')
         if Agent.objects.filter(is_public=True).exists():
             return
         for spec in _STARTER_AGENTS:
@@ -176,7 +175,7 @@ def _sync_starter_agents() -> None:
                 is_public=True,
                 user=None,
                 defaults={
-                    'icon': spec['icon'],
+                    'icon': '',
                     'description': spec['description'],
                     'system_prompt': spec['system_prompt'],
                     'allowed_tools': [],  # all tools the user's tier allows
