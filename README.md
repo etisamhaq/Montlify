@@ -1,6 +1,8 @@
 # Montlify - AI Writing & Productivity Platform
 
-Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, education, research, SEO, and productivity — all for just $5/month. Built with Django REST Framework, React 18, and powered by Groq AI (Mixtral 8x7B).
+Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, education, research, SEO, and productivity — all for just $5/month. Built with Django REST Framework, React 18, and powered by Groq (Llama 3.3 70B).
+
+**New: AI Agents.** Build your own AI agent — give it a persona and pick which tools it can use — then chat while it calls the right tools (via an in-process MCP server) to get work done, with a live visual flow of every step. Automated *agentic workflows* are coming next.
 
 ## 🚀 Features
 
@@ -37,21 +39,19 @@ Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, 
 | **Code Generator** | Code/tests/usage tabs, complexity badges |
 | **Meta Description Generator** | SEO score, SERP preview, selectable descriptions |
 
-### SEO & Marketing (4 tools)
+### SEO & Marketing (3 tools)
 | Tool | Description |
 |------|-------------|
 | **LinkedIn Post Optimizer** | Hook/hashtag/CTA sections, 2-column layout |
 | **Content Calendar** | 30-day strategy with hooks, captions, posting times |
-| **Content Repurposer** | Transform content across multiple platforms |
 | **Keyword Extractor** | Extract and group keywords by relevance |
 
-### Media & Visual (4 tools)
+### Media & Visual (1 tool)
 | Tool | Description |
 |------|-------------|
 | **VisiSense AI** | Screen/image analysis with Q&A, translation, OCR |
-| **Video Downloader** | Download videos with format/quality selection |
-| **Video Chat AI** | Upload video and chat about its content via transcription |
-| **Image Comparison** | Side-by-side image comparison and analysis |
+
+> **Note:** The **Video Downloader**, **Video Chat AI**, **Image Comparison**, and **Content Repurposer** tools are temporarily **disabled** on the hosted free tier because they pull in heavy dependencies (opencv, moviepy, yt-dlp, etc.) that don't fit a 512 MB instance. The code remains in the repo — re-enable them (restore the deps in `requirements.txt` and the routes in `tools/urls.py`) on a larger instance.
 
 ### External Tools (2 tools)
 | Tool | Description |
@@ -59,8 +59,21 @@ Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, 
 | **PrepZa** | Data Platform |
 | **LogiForge** | DSA & discrete math logic builder |
 
+### 🤖 AI Agents
+
+Montlify's flagship feature. Instead of operating tools one by one, you build an **agent** and delegate to it.
+
+- **Create named agents** — a persona (`system_prompt`) + a chosen toolset + temperature. Public "starter" agents are seeded; users create their own (free: 20 agents, Pro: 100).
+- **Tool-calling loop** — the agent (Groq `llama-3.3-70b-versatile`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
+- **In-process MCP server** — the ~20 AI tools are exposed via a [FastMCP](https://gofastmcp.com) server (`agents/mcp_server.py`) and executed through the in-memory MCP client (`agents/services/mcp_bridge.py`) — a real MCP round-trip, no separate process.
+- **Live visual flow** — the chat streams `stage` / `tool_call` / `tool_result` events over SSE; the UI shows exactly what the agent is doing (`AgentFlow.tsx`).
+- **Per-user quotas** — combined daily chat + workflow runs (free: 50/day, Pro: 500/day) + hourly throttles.
+- **Dual-mode widget** — the floating chatbot offers a simple **Montlify Assistant** (help + tool finder via `/api/chatbot/`) and the tool-calling **Montlify Agent**.
+
+Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating widget. See [docs/AGENTS.md](docs/AGENTS.md).
+
 ### Platform Features
-- **Montlify Agent** — Function-calling agent with SSE streaming, multi-provider LLM (Groq/OpenAI/Anthropic/Ollama), tool registry, and YAML workflows. See [docs/AGENTS.md](docs/AGENTS.md).
+- **Multi-provider LLM** — Groq (primary) with optional OpenAI / Anthropic / Ollama fallbacks; automatic fallback chain + cost estimation.
 - **JWT Authentication** — Register, login, email verification, forgot/reset password
 - **Polar Payments** — Pro subscription at $5/month with Polar integration
 - **Gamification** — Reward coins, referral program, usage tracking
@@ -76,9 +89,10 @@ Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, 
 ### Backend
 - Python 3.11 / Django 5.2
 - Django REST Framework
-- PostgreSQL / SQLite (dev)
-- Redis + Celery (async tasks)
-- Groq AI API (Mixtral 8x7B-32768)
+- PostgreSQL (Supabase in prod) / SQLite (dev)
+- Redis + Celery (async tasks; `CELERY_TASK_ALWAYS_EAGER` on free tier)
+- Groq API — `llama-3.3-70b-versatile` (primary LLM)
+- FastMCP — in-process MCP server for agent tools
 - Polar Payment Integration
 - BeautifulSoup4 & Newspaper3k (web scraping)
 - NetworkX (knowledge graphs)
@@ -208,23 +222,26 @@ cd backend && python manage.py clear_cache
 ai-writing-platform/
 ├── backend/
 │   ├── accounts/          # User auth, profiles, referrals
-│   ├── agents/            # Montlify Agent: function-calling planner, tools, workflows
+│   ├── agents/            # AI Agents: named agents, function-calling loop, MCP tools
 │   │   ├── apps.py        # AppConfig (lazy-loads tool_bindings on ready)
-│   │   ├── models.py      # Conversation, Message, AgentRun, AgentRunStep,
+│   │   ├── models.py      # Agent, Conversation, Message, AgentRun, AgentRunStep,
 │   │   │                  #   Workflow, WorkflowRun, OutputRating
 │   │   ├── registry.py    # Thread-safe ToolRegistry + AgentTool dataclass
+│   │   ├── tool_bindings.py # Registers AIService tools as agent tools (@register_tool)
+│   │   ├── mcp_server.py  # In-process FastMCP server built from the tool registry
 │   │   ├── llm.py         # Groq / OpenAI / Anthropic / Ollama provider abstraction
 │   │   │                  #   with router, fallback chain, cost estimation
-│   │   ├── tool_bindings.py # Registers existing AIService tools as AgentTools
+│   │   ├── chat_views.py  # Agent CRUD, SSE chat, quotas, starter-agent seeding
 │   │   ├── services/
-│   │   │   ├── runner.py        # AgentRunner: function-calling loop + SSE events
-│   │   │   ├── workflow_runner.py # YAML workflow executor with template rendering
+│   │   │   ├── runner.py        # AgentRunner: function-calling loop + stage/SSE events
+│   │   │   ├── mcp_bridge.py    # Sync↔async bridge to the FastMCP client
+│   │   │   ├── workflow_runner.py # YAML workflow executor (coming soon in UI)
 │   │   │   ├── streaming.py     # SSE framing + heartbeat + safe error wrapping
 │   │   │   └── moderation.py    # Heuristic + prompt-injection guards
 │   │   ├── workflows/     # YAML pipelines (blog_from_research, social_amplification, ...)
 │   │   ├── views.py       # DRF viewsets + SSE endpoints + tool catalogue
 │   │   ├── tasks.py       # Celery: cleanup_stale_conversations, run_workflow_async
-│   │   └── tests/         # 33 pytest tests with FakeRouter
+│   │   └── tests/         # pytest suite with FakeRouter + MCP isolation
 │   ├── api/               # API configuration & tests
 │   ├── core/              # Django settings, middleware, celery
 │   ├── monitoring/        # Health checks
@@ -241,8 +258,10 @@ ai-writing-platform/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── tools/     # 30 tool components + ToolOutput + ToolInput
-│   │   │   ├── ChatBot.tsx # Floating agent widget — streams via SSE
+│   │   │   ├── tools/     # Tool components + ToolOutput + ToolInput
+│   │   │   ├── agents/    # AgentFlow.tsx — live visual timeline of agent stages
+│   │   │   ├── ChatBot.tsx # Dual-mode floating widget (Assistant + Agent), SSE
+│   │   │   ├── AssistantPane.tsx # Simple chatbot mode (/api/chatbot/)
 │   │   │   └── ...
 │   │   ├── hooks/
 │   │   │   └── useAgentChat.ts # Reducer hook driving the streaming UX
@@ -269,10 +288,18 @@ ai-writing-platform/
 
 ## 🚀 Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for detailed production deployment instructions.
+The hosted app runs on a free-tier stack:
+
+- **Backend** → [Render](https://render.com) (native Python web service). Auto-deploys on push to `main`; runs `migrate` + `init_db` on start.
+- **Frontend** → [Vercel](https://vercel.com) (Create React App). A root `vercel.json` builds the `frontend/` subdir and restricts builds to `main`.
+- **Database** → [Supabase](https://supabase.com) Postgres (via `DATABASE_URL`, session pooler).
+- **Cache/broker** → Render Key Value (Redis).
+
+Both platforms deploy **only on pushes to `main`**. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for details.
+
+Self-host with Docker:
 
 ```bash
-# Quick deploy with Docker
 docker-compose up -d
 docker-compose exec backend python manage.py migrate
 docker-compose exec backend python manage.py createsuperuser
@@ -281,15 +308,15 @@ docker-compose exec backend python init_db.py
 
 ## 🤝 Contributing
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Contributions are welcome! Please read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full workflow, coding standards, and how to add a new tool or agent tool. By participating you agree to our **[Code of Conduct](CODE_OF_CONDUCT.md)**.
 
-### Code Style
-- **Backend**: PEP 8, Black formatter
-- **Frontend**: ESLint + Prettier, TypeScript strict mode
+Quick version:
+1. Fork & branch from `main` (`git checkout -b feature/your-feature`)
+2. Make your change + add/adjust tests
+3. Run the test suites (backend `pytest`, frontend `react-scripts test` + `build`)
+4. Open a Pull Request against `main` with a clear description
+
+To report a security issue, see **[SECURITY.md](SECURITY.md)** — please do **not** open a public issue.
 
 ## 📄 License
 
