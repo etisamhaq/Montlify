@@ -95,14 +95,23 @@ from django.conf import settings as _settings  # noqa: E402
 def _daily_run_limit(user) -> int:
     if _is_pro(user):
         return int(getattr(_settings, 'AGENTS_PRO_TIER_DAILY_LIMIT', 500))
-    return int(getattr(_settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 25))
+    return int(getattr(_settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 50))
 
 
 def _daily_run_count(user) -> int:
+    """Combined chat + workflow runs the user started today (server day)."""
     from django.utils import timezone
 
     start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    return AgentRun.objects.filter(user=user, started_at__gte=start).count()
+    chat_runs = AgentRun.objects.filter(user=user, started_at__gte=start).count()
+    workflow_runs = WorkflowRun.objects.filter(user=user, started_at__gte=start).count()
+    return chat_runs + workflow_runs
+
+
+def _agent_create_limit(user) -> int:
+    if _is_pro(user):
+        return int(getattr(_settings, 'AGENTS_MAX_AGENTS_PRO', 100))
+    return int(getattr(_settings, 'AGENTS_MAX_AGENTS_FREE', 20))
 
 
 def _quota_exceeded_response(user):
@@ -225,6 +234,16 @@ class AgentListCreateView(generics.ListCreateAPIView):
         ).order_by('-updated_at')
 
     def perform_create(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+
+        limit = _agent_create_limit(self.request.user)
+        used = Agent.objects.filter(user=self.request.user).count()
+        if used >= limit:
+            tier = 'Pro' if _is_pro(self.request.user) else 'free'
+            raise PermissionDenied(
+                f'You have reached the limit of {limit} agents on the {tier} tier.'
+                + ('' if _is_pro(self.request.user) else ' Upgrade to Pro to create more.')
+            )
         serializer.save(user=self.request.user, is_public=False)
 
 
@@ -252,6 +271,27 @@ class AgentDetailView(generics.RetrieveUpdateDestroyAPIView):
     def perform_destroy(self, instance):
         self._assert_owner(instance)
         instance.delete()
+
+
+class AgentUsageView(APIView):
+    """Per-user agent usage: daily runs and agents created vs their limits."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        u = request.user
+        run_limit = _daily_run_limit(u)
+        run_used = _daily_run_count(u)
+        agent_limit = _agent_create_limit(u)
+        agent_used = Agent.objects.filter(user=u).count()
+        return Response({
+            'daily_run_limit': run_limit,
+            'daily_run_used': run_used,
+            'daily_run_remaining': max(0, run_limit - run_used),
+            'agents_used': agent_used,
+            'agents_limit': agent_limit,
+            'is_pro': _is_pro(u),
+        })
 
 
 # ─── Conversations ────────────────────────────────────────────────────────
@@ -581,6 +621,11 @@ def stream_workflow(request, slug):
             {'detail': 'inputs must be an object'},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    # Workflow runs count against the same daily run quota as chat.
+    quota_response = _quota_exceeded_response(request.user)
+    if quota_response is not None:
+        return quota_response
 
     workflow = get_object_or_404(Workflow, slug=slug, is_active=True)
     if workflow.is_premium and not _is_pro(request.user):

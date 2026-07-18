@@ -556,6 +556,20 @@ const RailTab: React.FC<{
 );
 
 const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat }) => {
+  const queryClient = useQueryClient();
+  const usageQ = useQuery({
+    queryKey: ['agent-usage'],
+    queryFn: () => agentsService.getUsage(),
+    staleTime: 10_000,
+  });
+
+  // Refresh the run counter each time a turn settles.
+  useEffect(() => {
+    if (chat.status === 'idle' && chat.lastRunId) {
+      queryClient.invalidateQueries({ queryKey: ['agent-usage'] });
+    }
+  }, [chat.status, chat.lastRunId, queryClient]);
+
   const tokens = useMemo(() => {
     const p = chat.messages.reduce((sum, m) => sum + (m.prompt_tokens || 0), 0);
     const c = chat.messages.reduce((sum, m) => sum + (m.completion_tokens || 0), 0);
@@ -567,8 +581,39 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
     [chat.messages]
   );
 
+  const usage = usageQ.data;
+  const usedPct = usage ? Math.min(100, Math.round((usage.daily_run_used / usage.daily_run_limit) * 100)) : 0;
+
   return (
     <div className="space-y-3 text-sm">
+      {usage && (
+        <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Daily runs
+            </span>
+            <span
+              className={`text-xs font-medium ${
+                usage.daily_run_remaining === 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+              }`}
+            >
+              {usage.daily_run_used} / {usage.daily_run_limit}
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+            <div
+              className={`h-full rounded-full ${usedPct >= 100 ? 'bg-red-500' : 'bg-primary-500'}`}
+              style={{ width: `${usedPct}%` }}
+            />
+          </div>
+          <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+            {usage.daily_run_remaining > 0
+              ? `${usage.daily_run_remaining} left today${usage.is_pro ? '' : ' · resets at midnight UTC'}`
+              : 'Daily limit reached — resets at midnight UTC.'}
+          </p>
+        </div>
+      )}
+
       <AgentFlow steps={chat.flowSteps} availableTools={chat.availableTools} />
       <KV label="Status" value={chat.status} />
       <KV label="Conversation" value={chat.conversationId?.slice(0, 12) ?? '—'} />

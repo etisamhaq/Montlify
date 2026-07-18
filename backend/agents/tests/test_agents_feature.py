@@ -87,6 +87,33 @@ def test_temperature_validation(api):
 
 
 @pytest.mark.django_db
+def test_agent_creation_cap(api, settings):
+    settings.AGENTS_MAX_AGENTS_FREE = 2
+    for i in range(2):
+        r = api.post('/api/agents/chat/agents/', {'name': f'Agent {i}'}, format='json')
+        assert r.status_code == 201, r.content
+    r = api.post('/api/agents/chat/agents/', {'name': 'Too many'}, format='json')
+    assert r.status_code == 403
+    assert 'limit of 2 agents' in r.json().get('detail', '')
+
+
+@pytest.mark.django_db
+def test_usage_endpoint(api, user, settings):
+    settings.AGENTS_FREE_TIER_DAILY_LIMIT = 50
+    settings.AGENTS_MAX_AGENTS_FREE = 20
+    conv = Conversation.objects.create(user=user)
+    AgentRun.objects.create(user=user, conversation=conv, status='completed')
+    r = api.get('/api/agents/chat/usage/')
+    assert r.status_code == 200
+    d = r.json()
+    assert d['daily_run_limit'] == 50
+    assert d['daily_run_used'] == 1
+    assert d['daily_run_remaining'] == 49
+    assert d['agents_limit'] == 20
+    assert d['is_pro'] is False
+
+
+@pytest.mark.django_db
 def test_daily_quota_blocks_stream(api, user, settings):
     settings.AGENTS_FREE_TIER_DAILY_LIMIT = 2
     for _ in range(2):

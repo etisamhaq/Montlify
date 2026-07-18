@@ -14,6 +14,7 @@ app_name = 'agents-chat'
 urlpatterns = [
     # Agents (user-defined persona + toolset)
     path('agents/', v.AgentListCreateView.as_view(), name='agent-list'),
+    path('usage/', v.AgentUsageView.as_view(), name='agent-usage'),
     path('agents/<uuid:pk>/', v.AgentDetailView.as_view(), name='agent-detail'),
 
     # Conversations

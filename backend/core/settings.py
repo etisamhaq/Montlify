@@ -358,8 +358,11 @@ AGENTS_FALLBACK_PROVIDERS = [
     if p.strip()
 ]
 AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
-AGENTS_FREE_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_FREE_TIER_DAILY_LIMIT', '20'))
+AGENTS_FREE_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_FREE_TIER_DAILY_LIMIT', '50'))
 AGENTS_PRO_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_PRO_TIER_DAILY_LIMIT', '500'))
+# Max number of agents a user can create (public starter agents don't count).
+AGENTS_MAX_AGENTS_FREE = int(os.getenv('AGENTS_MAX_AGENTS_FREE', '20'))
+AGENTS_MAX_AGENTS_PRO = int(os.getenv('AGENTS_MAX_AGENTS_PRO', '100'))
 
 # Optional fallback provider keys
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')

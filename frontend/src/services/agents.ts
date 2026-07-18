@@ -65,8 +65,18 @@ export interface AgentWriteInput {
   description?: string;
   system_prompt?: string;
   allowed_tools?: string[];
+  suggested_prompts?: string[];
   temperature?: number;
   icon?: string;
+}
+
+export interface AgentUsage {
+  daily_run_limit: number;
+  daily_run_used: number;
+  daily_run_remaining: number;
+  agents_used: number;
+  agents_limit: number;
+  is_pro: boolean;
 }
 
 export interface AgentConversation {
@@ -201,6 +211,9 @@ export const agentsService = {
     apiClient.patch<Agent>(`${CHAT_BASE}/agents/${id}/`, input),
 
   deleteAgent: (id: string) => apiClient.delete<void>(`${CHAT_BASE}/agents/${id}/`),
+
+  /* Per-user usage / limits */
+  getUsage: () => apiClient.get<AgentUsage>(`${CHAT_BASE}/usage/`),
 
   /* Conversations */
   listConversations: (archived = false) =>

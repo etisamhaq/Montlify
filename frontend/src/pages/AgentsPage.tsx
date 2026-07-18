@@ -63,11 +63,18 @@ const AgentsPage: React.FC = () => {
     staleTime: 60_000,
   });
 
+  const usageQ = useQuery({
+    queryKey: ['agent-usage'],
+    queryFn: () => agentsService.getUsage(),
+    staleTime: 10_000,
+  });
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => agentsService.deleteAgent(id),
     onSuccess: () => {
       toast.success('Agent deleted');
       queryClient.invalidateQueries({ queryKey: ['agents'] });
+      queryClient.invalidateQueries({ queryKey: ['agent-usage'] });
     },
     onError: (e: any) =>
       toast.error(e?.response?.data?.detail || 'Could not delete agent'),
@@ -113,10 +120,17 @@ const AgentsPage: React.FC = () => {
             Build a specialist assistant with its own persona and tools, then chat with it.
           </p>
         </div>
-        <button onClick={openCreate} className="btn btn-primary inline-flex items-center gap-2 self-start">
-          <PlusIcon className="h-5 w-5" />
-          New Agent
-        </button>
+        <div className="flex flex-col items-start sm:items-end gap-1">
+          <button onClick={openCreate} className="btn btn-primary inline-flex items-center gap-2">
+            <PlusIcon className="h-5 w-5" />
+            New Agent
+          </button>
+          {usageQ.data && (
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {usageQ.data.agents_used} / {usageQ.data.agents_limit} agents used
+            </span>
+          )}
+        </div>
       </div>
 
       {agentsQ.isLoading ? (
@@ -173,6 +187,7 @@ const AgentsPage: React.FC = () => {
           onClose={closeModal}
           onSaved={() => {
             queryClient.invalidateQueries({ queryKey: ['agents'] });
+            queryClient.invalidateQueries({ queryKey: ['agent-usage'] });
             closeModal();
           }}
         />
