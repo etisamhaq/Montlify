@@ -36,12 +36,8 @@ import remarkGfm from 'remark-gfm';
 import { toast } from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
-import { agentsService, Agent, AgentConversation, AgentMessage } from '../services/agents';
+import { agentsService, AgentConversation, AgentMessage } from '../services/agents';
 import AssistantPane from './AssistantPane';
-
-function unwrapAgents(r: { results: Agent[]; count: number } | Agent[]): Agent[] {
-  return Array.isArray(r) ? r : r?.results || [];
-}
 
 const QUICK_SUGGESTIONS = [
   'Write a 600-word blog post about morning routines',
@@ -63,25 +59,12 @@ const ChatBot: React.FC = () => {
   //   'assistant' → the simple help chatbot (default)
   //   'agent'     → the tool-calling Montlify Agent (optionally a specific agent)
   const [mode, setMode] = useState<'assistant' | 'agent'>('assistant');
-  const [agentId, setAgentId] = useState<string | undefined>(undefined);
   const [assistantKey, setAssistantKey] = useState(0); // bump to reset assistant chat
 
   const queryClient = useQueryClient();
 
-  const agentsQ = useQuery({
-    queryKey: ['agents'],
-    queryFn: async () => unwrapAgents(await agentsService.listAgents()),
-    staleTime: 30_000,
-    enabled: isAuthenticated,
-  });
-  const activeAgent = useMemo(
-    () => (agentId ? (agentsQ.data || []).find((a) => a.id === agentId) : undefined),
-    [agentsQ.data, agentId]
-  );
-
   const chat = useAgentChat({
     conversationId: activeConversationId,
-    agentId,
     onConversationCreated: (id) => {
       setActiveConversationId(id);
       // The list has a new conversation — refresh sidebar.
@@ -130,13 +113,7 @@ const ChatBot: React.FC = () => {
           >
             <ChatHeader
               mode={mode}
-              agents={agentsQ.data || []}
-              activeAgentId={agentId}
-              title={
-                mode === 'assistant'
-                  ? 'Montlify Assistant'
-                  : activeAgent?.name || 'Montlify Agent'
-              }
+              title={mode === 'assistant' ? 'Montlify Assistant' : 'Montlify Agent'}
               subtitle={
                 mode === 'assistant'
                   ? 'Help & tool finder'
@@ -147,9 +124,8 @@ const ChatBot: React.FC = () => {
                 setMode('assistant');
                 setView('chat');
               }}
-              onSelectAgent={(id) => {
+              onSelectAgent={() => {
                 setMode('agent');
-                setAgentId(id);
                 chat.startNewChat();
                 setActiveConversationId(undefined);
                 setView('chat');
@@ -240,13 +216,11 @@ const ChatBot: React.FC = () => {
 
 interface ChatHeaderProps {
   mode: 'assistant' | 'agent';
-  agents: Agent[];
-  activeAgentId?: string;
   title: string;
   subtitle: string;
   view: 'chat' | 'history';
   onSelectAssistant: () => void;
-  onSelectAgent: (id?: string) => void;
+  onSelectAgent: () => void;
   onToggleHistory: () => void;
   onClose: () => void;
   onNewChat: () => void;
@@ -254,8 +228,6 @@ interface ChatHeaderProps {
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({
   mode,
-  agents,
-  activeAgentId,
   title,
   subtitle,
   view,
@@ -266,8 +238,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   onNewChat,
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
-  const myAgents = agents.filter((a) => a.is_owner);
-  const starters = agents.filter((a) => a.is_public && !a.is_owner);
 
   return (
     <div className="bg-gradient-to-r from-primary-600 to-primary-700 px-4 py-3 flex items-center justify-between flex-shrink-0 relative">
@@ -330,40 +300,12 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
               icon={<CpuChipIcon className="w-4 h-4" />}
               label="Montlify Agent"
               hint="Runs tools for you"
-              active={mode === 'agent' && !activeAgentId}
+              active={mode === 'agent'}
               onClick={() => {
-                onSelectAgent(undefined);
+                onSelectAgent();
                 setPickerOpen(false);
               }}
             />
-            {myAgents.length > 0 && <PickerDivider label="Your agents" />}
-            {myAgents.map((a) => (
-              <PickerItem
-                key={a.id}
-                icon={a.icon ? <span className="text-base leading-none">{a.icon}</span> : <CpuChipIcon className="w-4 h-4" />}
-                label={a.name}
-                hint={a.description}
-                active={activeAgentId === a.id}
-                onClick={() => {
-                  onSelectAgent(a.id);
-                  setPickerOpen(false);
-                }}
-              />
-            ))}
-            {starters.length > 0 && <PickerDivider label="Starter agents" />}
-            {starters.map((a) => (
-              <PickerItem
-                key={a.id}
-                icon={<CpuChipIcon className="w-4 h-4" />}
-                label={a.name}
-                hint={a.description}
-                active={activeAgentId === a.id}
-                onClick={() => {
-                  onSelectAgent(a.id);
-                  setPickerOpen(false);
-                }}
-              />
-            ))}
           </div>
         </>
       )}
@@ -392,10 +334,6 @@ const PickerItem: React.FC<{
     </span>
     {active && <CheckCircleIcon className="w-4 h-4 text-primary-600 flex-shrink-0 mt-0.5" />}
   </button>
-);
-
-const PickerDivider: React.FC<{ label: string }> = ({ label }) => (
-  <div className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{label}</div>
 );
 
 interface HeaderButtonProps {
