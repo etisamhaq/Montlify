@@ -175,7 +175,7 @@ export function toolListJsonLd(
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: 'Montlify AI Writing & Research Tools',
-    description: 'Browse 38+ AI-powered tools for writing, research, education, and productivity.',
+    description: 'Browse 30+ AI-powered tools for writing, research, education, and productivity.',
     numberOfItems: tools.length,
     itemListElement: tools.map((tool, index) => ({
       '@type': 'ListItem',

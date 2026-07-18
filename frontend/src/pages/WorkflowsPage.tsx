@@ -35,7 +35,7 @@ const personas = [
     borderColor: 'border-orange-200 dark:border-orange-800',
     steps: [
       { tool: 'Blog Post Generator', action: 'Draft a long-form blog' },
-      { tool: 'Content Repurposer', action: 'Turn blog into 5 social posts' },
+      { tool: 'Social Media Generator', action: 'Turn blog into 5 social posts' },
       { tool: 'SEO Meta Description', action: 'Generate meta tags' },
       { tool: 'Keyword Extractor', action: 'Find top keywords' },
       { tool: 'Email Composer', action: 'Create launch email' },
@@ -45,13 +45,13 @@ const personas = [
     id: 'developer',
     icon: CodeBracketIcon,
     title: 'For Developers',
-    tagline: 'Docs from a video tutorial',
+    tagline: 'Polished docs in minutes',
     color: 'from-blue-500 to-cyan-500',
     colorLight: 'bg-blue-50 dark:bg-blue-900/20',
     textColor: 'text-blue-600 dark:text-blue-400',
     borderColor: 'border-blue-200 dark:border-blue-800',
     steps: [
-      { tool: 'Video Chat AI', action: 'Upload tutorial video' },
+      { tool: 'Code Generator', action: 'Generate example code' },
       { tool: 'Summarizer', action: 'Extract key concepts' },
       { tool: 'Outline Generator', action: 'Structure documentation' },
       { tool: 'Writing Improver', action: 'Polish technical docs' },
@@ -82,11 +82,11 @@ const pipelines = [
     id: 'repurpose',
     icon: MicrophoneIcon,
     title: 'Content Repurposing Pipeline',
-    subtitle: '1 Podcast → 5 Platforms',
+    subtitle: '1 Article → 5 Platforms',
     color: 'bg-purple-600',
     gradient: 'from-purple-500 to-pink-500',
-    input: '1 Podcast Episode',
-    mainTool: 'Content Repurposer',
+    input: '1 Long-form Article',
+    mainTool: 'Social Media Generator',
     outputs: [
       { platform: 'LinkedIn', tool: 'Writing Improver' },
       { platform: 'Twitter/X', tool: 'Text Simplifier' },
@@ -133,11 +133,11 @@ const pipelines = [
     id: 'education',
     icon: VideoCameraIcon,
     title: 'Education Pipeline',
-    subtitle: 'Video → Complete Study Materials',
+    subtitle: 'Any Topic → Complete Study Materials',
     color: 'bg-amber-600',
     gradient: 'from-amber-500 to-orange-500',
-    input: '1-Hour Lecture Video',
-    mainTool: 'Video Chat AI',
+    input: 'Any Topic or Notes',
+    mainTool: 'Course Outline Creator',
     steps: ['Summarizer', 'Flashcard Creator', 'Quiz Generator'],
     result: 'Complete Study Materials',
   },
@@ -241,16 +241,16 @@ const WorkflowsPage: React.FC = () => {
               </span>
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-              Discover how professionals use Montlify's AI tools in powerful workflows.
-              From content repurposing to academic research — see real pipelines, real
-              case studies, and the time you'll save.
+              Discover how professionals chain Montlify's AI tools into powerful workflows —
+              from content repurposing to academic research. Today you can run these steps with
+              the tools or an AI agent; <span className="font-semibold text-primary-600 dark:text-primary-400">fully-automated agentic workflows are coming soon.</span>
             </p>
             <div className="mt-10 flex items-center justify-center gap-x-6">
               <Link
                 to={ctaLink}
                 className="rounded-md bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-primary-500 transition-colors"
               >
-                {isAuthenticated ? 'Go to Dashboard' : 'Start Building Workflows'}
+                {isAuthenticated ? 'Go to Dashboard' : 'Get Started Free'}
               </Link>
               <a
                 href="#pipelines"

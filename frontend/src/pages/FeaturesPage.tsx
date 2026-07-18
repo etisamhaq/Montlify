@@ -23,23 +23,23 @@ import {
 } from '@heroicons/react/24/outline';
 
 const FeaturesPage: React.FC = () => {
-  usePageTitle('Features', 'Explore the Montlify platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Plus 100+ tools and an Agent Builder coming soon.');
+  usePageTitle('Features', 'Explore the Montlify platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Plus 100+ tools and an Agent Builder coming soon.');
   const { isAuthenticated } = useAuthStore();
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
   const mainFeatures = [
     {
-      name: '38+ AI Tools in One Platform',
+      name: '30+ AI Tools in One Platform',
       description: 'A complete suite for writing, content, research, learning, SEO, and media — all under a single login.',
       icon: SparklesIcon,
     },
     {
       name: 'AI Agents',
-      description: 'Delegate multi-step work to AI agents that research, draft, and automate entire tasks for you.',
+      description: 'Build your own AI agents — a persona plus the tools you pick — and chat while they call the right tools to get work done. Available now.',
       icon: CpuChipIcon,
     },
     {
-      name: 'Automation & Workflows',
-      description: 'Turn repetitive busywork into hands-free workflows and reclaim hours every single week.',
+      name: 'Agentic Workflows — coming soon',
+      description: 'Chain your agents and tools into automated, multi-step pipelines that run end to end. On the way.',
       icon: BoltIcon,
     },
     {
@@ -100,23 +100,22 @@ const FeaturesPage: React.FC = () => {
       ]
     },
     {
-      title: 'Media & Visual Tools',
+      title: 'Utility & Visual Tools',
       icon: VideoCameraIcon,
       tools: [
         'VisiSense AI Screen Analyzer',
-        'Video Downloader',
-        'Video Chat AI',
-        'Image Comparison Tool'
+        'Document Analyzer',
+        'Resume Builder',
+        'Code Generator'
       ]
     },
     {
-      title: 'AI Agents & Automation — Coming Soon',
+      title: 'Agentic Workflows & More — Coming Soon',
       icon: CpuChipIcon,
       tools: [
-        'AI Agents (multi-step tasks)',
-        'Agent Builder — no-code',
-        'Publish & share your agents',
-        'Custom automated workflows',
+        'Agentic workflows (multi-step pipelines)',
+        'Scheduled & triggered automation',
+        'Agent marketplace — publish & share',
         'Team workspaces',
         '100+ tools & integrations'
       ]
@@ -181,7 +180,7 @@ const FeaturesPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Features"
-        description="Explore the Montlify platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. With 100+ tools and an Agent Builder coming soon."
+        description="Explore the Montlify platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. With 100+ tools and an Agent Builder coming soon."
         canonical="/features"
         keywords="all-in-one AI platform, AI agents, AI agent builder, AI automation, Montlify features, AI tool capabilities, AI workflows"
       />
@@ -198,7 +197,7 @@ const FeaturesPage: React.FC = () => {
               Everything You Need, in One AI Platform
             </h1>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              38+ AI tools, AI agents, and automation — built to power your writing, content,
+              30+ AI tools, AI agents, and automation — built to power your writing, content,
               research, learning, and business from a single workspace. And we're just getting started.
             </p>
           </motion.div>
@@ -247,7 +246,7 @@ const FeaturesPage: React.FC = () => {
             className="mx-auto max-w-2xl text-center mb-16"
           >
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              38+ Specialized Tools, One Platform
+              30+ Specialized Tools, One Platform
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               Organized by use case — with AI agents and 100+ more tools on the way

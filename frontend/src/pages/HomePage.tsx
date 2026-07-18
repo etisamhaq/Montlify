@@ -41,7 +41,7 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 };
 
 const HomePage: React.FC = () => {
-  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 38+ AI tools, AI agents, and automation for writing, research, learning, and business. From $5/month.');
+  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 30+ AI tools, AI agents, and automation for writing, research, learning, and business. From $5/month.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
@@ -127,12 +127,12 @@ const HomePage: React.FC = () => {
   const features = [
     {
       name: 'One Platform, Every AI Tool',
-      description: '38+ specialized AI tools for writing, research, learning, marketing, and media — replace a stack of subscriptions with a single workspace.',
+      description: '30+ specialized AI tools for writing, research, learning, marketing, and media — replace a stack of subscriptions with a single workspace.',
       icon: Squares2X2Icon,
     },
     {
-      name: 'AI Agents That Do the Work',
-      description: 'Put AI to work on multi-step tasks. Automate research, content, and repetitive workflows so you can focus on what actually matters.',
+      name: 'Build & Chat with AI Agents',
+      description: 'Create your own AI agents — give each a persona and pick its tools — then chat while the agent calls the right tools to get work done. Available now.',
       icon: CpuChipIcon,
     },
     {
@@ -148,7 +148,7 @@ const HomePage: React.FC = () => {
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '38+', icon: BeakerIcon },
+    { label: 'AI Tools Available', value: '30+', icon: BeakerIcon },
     { label: 'Tools & Agents Coming', value: '100+', icon: RocketLaunchIcon },
     { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
   ];
@@ -156,19 +156,19 @@ const HomePage: React.FC = () => {
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform that brings 38+ AI tools, AI agents, and automation together in a single workspace — covering writing, content creation, research, learning, and business. Instead of paying for a dozen separate apps, you get everything in one place.'
+      answer: 'Montlify is an all-in-one AI platform that brings 30+ AI tools, AI agents, and automation together in a single workspace — covering writing, content creation, research, learning, and business. Instead of paying for a dozen separate apps, you get everything in one place.'
     },
     {
       question: 'How is Montlify different from other AI tools?',
-      answer: 'Most AI products do one thing. Montlify is a platform: 38+ specialized tools, AI agents that handle multi-step work, and a growing ecosystem — with 100+ tools, AI agents, and an Agent Builder on the way. One subscription replaces your entire AI stack.'
+      answer: 'Most AI products do one thing. Montlify is a platform: 30+ specialized tools plus AI agents you build yourself that call those tools to handle multi-step work — with 100+ tools and agentic workflows on the way. One subscription replaces your entire AI stack.'
     },
     {
-      question: 'What are AI Agents and the Agent Builder?',
-      answer: 'AI Agents put AI to work on complete tasks — researching, drafting, and automating workflows end to end. The upcoming Agent Builder will let you create, customize, publish, and share your own AI agents — no code required.'
+      question: 'What are AI Agents and can I build my own?',
+      answer: 'Yes — AI Agents are available now. Create your own agent by giving it a persona and choosing which tools it can use, then chat with it: it calls the right tools for your request (or just answers) and streams the result. Automated agentic workflows are coming soon.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Start free, no credit card required. Pro is just $5/month for access to all 38+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
+      answer: 'Start free, no credit card required. Pro is just $5/month for access to all 30+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
@@ -187,7 +187,7 @@ const HomePage: React.FC = () => {
   return (
     <div className="relative">
       <SEOHead
-        description="Montlify is the all-in-one AI platform — 38+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month."
+        description="Montlify is the all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month."
         canonical="/"
         keywords="all-in-one AI platform, AI agents, AI tools, AI agent builder, AI automation, AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, research assistant, productivity tools"
         jsonLd={{
@@ -197,7 +197,7 @@ const HomePage: React.FC = () => {
           url: 'https://montlify.com',
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
-          description: 'The all-in-one AI platform — 38+ AI tools, AI agents, and automation for writing, content creation, research, learning, and business.',
+          description: 'The all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content creation, research, learning, and business.',
           offers: {
             '@type': 'AggregateOffer',
             lowPrice: '0',
@@ -232,7 +232,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                The all-in-one AI platform · 38+ tools, agents &amp; automation
+                The all-in-one AI platform · 30+ tools, agents &amp; automation
               </span>
             </motion.div>
 
@@ -246,7 +246,7 @@ const HomePage: React.FC = () => {
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
-              Montlify unifies 38+ AI tools, AI agents, and automation into a single workspace —
+              Montlify unifies 30+ AI tools, AI agents, and automation into a single workspace —
               so you can write, research, learn, create, and run your business without juggling a
               dozen apps. One login. One subscription. From just $5/month.
             </p>
@@ -302,7 +302,7 @@ const HomePage: React.FC = () => {
           <div className="text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">One Workspace, Every Use Case</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              38+ AI Tools, Organized for How You Work
+              30+ AI Tools, Organized for How You Work
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               From content and SEO to education, media, and productivity — find the right AI for any task in seconds.
@@ -642,7 +642,7 @@ const HomePage: React.FC = () => {
               <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">COMING SOON</span>
             </motion.div>
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              AI Agents, Agent Builder &amp; 100+ Tools
+              Agentic Workflows, 100+ Tools &amp; More
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               We're building Montlify into the most complete AI platform available — moving from a
@@ -652,10 +652,10 @@ const HomePage: React.FC = () => {
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'AI Agents', description: 'Autonomous agents that complete multi-step tasks end to end', icon: CpuChipIcon },
-              { name: 'Agent Builder', description: 'Create, customize, publish & share your own AI agents — no code', icon: WrenchScrewdriverIcon },
+              { name: 'Agentic Workflows', description: 'Chain your agents and tools into automated, multi-step pipelines', icon: CpuChipIcon },
+              { name: 'Scheduled Automation', description: 'Run agents and workflows on a schedule or trigger — hands-free', icon: BoltIcon },
+              { name: 'Agent Marketplace', description: 'Discover and share community-built agents', icon: WrenchScrewdriverIcon },
               { name: '100+ AI Tools', description: 'A rapidly expanding library across every category', icon: Squares2X2Icon },
-              { name: 'Smart Automation', description: 'Chain tools and agents into hands-free workflows', icon: BoltIcon },
               { name: 'Team Workspaces', description: 'Collaborate and manage AI across your whole team', icon: UserGroupIcon },
               { name: 'Voice & Audio AI', description: 'Transcribe, summarize, and generate from audio', icon: MicrophoneIcon },
               { name: 'Presentation Builder', description: 'Turn ideas into polished slides with AI', icon: PresentationChartBarIcon },

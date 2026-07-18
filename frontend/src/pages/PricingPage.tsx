@@ -38,13 +38,13 @@ const plans = [
     priceId: BRAND.polar.proPriceId,
     features: [
       '2,000 uses per month',
-      'All 38+ AI tools included',
+      'All 30+ AI tools included',
       'Essay Writer, Quiz Generator, Research Assistant',
-      'VisiSense AI, Video Chat, Image Comparison',
+      'VisiSense AI, Blog Post Generator, Ad Copy Generator',
       'Content Calendar, Course Outline Creator',
-      'Priority processing speed',
-      'Priority email support',
-      'Early access to AI agents, Agent Builder & 100+ upcoming tools',
+      'Build & chat with AI agents (premium tools included)',
+      'Priority processing speed & support',
+      'Early access to agentic workflows & 100+ upcoming tools',
     ],
     cta: 'Upgrade to Pro',
     popular: true,
@@ -52,7 +52,7 @@ const plans = [
 ];
 
 const PricingPage: React.FC = () => {
-  usePageTitle('Pricing', 'Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 38+ AI tools — plus early access to AI agents.');
+  usePageTitle('Pricing', 'Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents.');
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -91,7 +91,7 @@ const PricingPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Pricing"
-        description="Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 38+ AI tools — plus early access to AI agents."
+        description="Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents."
         canonical="/pricing"
         keywords="Montlify pricing, AI tools pricing, cheap AI tools, AI writing subscription, $5 AI tools"
       />
@@ -107,7 +107,7 @@ const PricingPage: React.FC = () => {
             Simple, <span className="heading-gradient">Transparent</span> Pricing
           </h1>
           <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-            One subscription for the entire platform — 38+ AI tools today, with AI agents and 100+ more on the way. Upgrade or cancel anytime.
+            One subscription for the entire platform — 30+ AI tools today, with AI agents and 100+ more on the way. Upgrade or cancel anytime.
           </p>
         </motion.div>
 

@@ -19,6 +19,7 @@ import {
   ChatBubbleLeftRightIcon,
   SparklesIcon,
   XMarkIcon,
+  RocketLaunchIcon,
 } from '@heroicons/react/24/outline';
 
 import {
@@ -177,6 +178,25 @@ const AgentsPage: React.FC = () => {
               </div>
             </section>
           )}
+
+          {/* Coming soon: agentic workflows */}
+          <section>
+            <div className="rounded-2xl border border-dashed border-primary-300 dark:border-primary-800 bg-primary-50/40 dark:bg-primary-900/10 p-6 sm:p-8">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:justify-between">
+                <div className="min-w-0">
+                  <span className="inline-block rounded-full bg-primary-100 dark:bg-primary-900/40 px-2.5 py-0.5 text-xs font-semibold text-primary-700 dark:text-primary-300 mb-2">
+                    Coming soon
+                  </span>
+                  <h2 className="text-xl font-bold text-gray-900 dark:text-white">Agentic Workflows</h2>
+                  <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 max-w-2xl">
+                    Chain your agents and tools into automated, multi-step pipelines — research → outline →
+                    write → publish — that run end to end on a schedule or a single click. We're building it now.
+                  </p>
+                </div>
+                <RocketLaunchIcon className="hidden sm:block h-12 w-12 text-primary-400 flex-shrink-0" />
+              </div>
+            </div>
+          </section>
         </div>
       )}
 

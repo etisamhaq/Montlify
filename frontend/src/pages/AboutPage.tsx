@@ -43,7 +43,7 @@ const AboutPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="About Montlify"
-        description="Learn about Montlify — the all-in-one AI platform with 38+ AI tools, AI agents, and automation for writing, research, learning, and business. Our mission, team, and values."
+        description="Learn about Montlify — the all-in-one AI platform with 30+ AI tools, AI agents, and automation for writing, research, learning, and business. Our mission, team, and values."
         canonical="/about"
       />
       {/* Hero Section */}
@@ -61,7 +61,7 @@ const AboutPage: React.FC = () => {
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
               We're on a mission to make powerful AI accessible to everyone — not as a dozen
               disconnected apps, but as one unified platform. From students to professionals,
-              creators to businesses, Montlify brings 38+ AI tools, AI agents, and automation
+              creators to businesses, Montlify brings 30+ AI tools, AI agents, and automation
               together so anyone can get more done in minutes, not hours.
             </p>
           </motion.div>
@@ -83,8 +83,8 @@ const AboutPage: React.FC = () => {
           <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
             Great ideas shouldn't be blocked by clunky tools or expensive subscriptions. Montlify
             removes the friction by uniting the AI you need — for writing, research, learning,
-            automation, and business — into a single, affordable workspace. And with AI agents and
-            an Agent Builder on the way, it's only getting more powerful.
+            automation, and business — into a single, affordable workspace. You can even build your
+            own AI agents today, with agentic workflows on the way — so it only keeps getting more powerful.
           </p>
         </div>
       </motion.div>
