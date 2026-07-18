@@ -329,7 +329,7 @@ POLAR_PRO_MONTHLY_PRODUCT_ID = os.getenv('POLAR_PRO_MONTHLY_PRODUCT_ID', '')
 
 # Groq API Configuration with multiple keys support
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
-GROQ_MODEL = os.getenv('GROQ_MODEL', 'mixtral-8x7b-32768')
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile')
 
 # Additional API keys for load balancing
 for i in range(1, 11):  # Support up to 10 additional keys

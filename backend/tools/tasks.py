@@ -146,7 +146,7 @@ def _process_paraphrase(client_pool, params: Dict[str, Any]) -> str:
     
     def execute(client):
         return client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": text}
@@ -164,7 +164,7 @@ def _process_grammar_check(client_pool, params: Dict[str, Any]) -> Dict:
     
     def execute(client):
         response = client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {
                     "role": "system", 
@@ -215,7 +215,7 @@ def _process_essay_generator(client_pool, params: Dict[str, Any]) -> str:
     
     def execute(client):
         return client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {"role": "system", "content": "You are an expert essay writer."},
                 {"role": "user", "content": prompt}
@@ -242,7 +242,7 @@ def _process_summarizer(client_pool, params: Dict[str, Any]) -> str:
     
     def execute(client):
         return client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {
                     "role": "system", 
@@ -264,7 +264,7 @@ def _process_translator(client_pool, params: Dict[str, Any]) -> str:
     
     def execute(client):
         return client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {
                     "role": "system", 
@@ -286,7 +286,7 @@ def _process_generic_ai(client_pool, tool_name: str, params: Dict[str, Any]) -> 
     
     def execute(client):
         return client.chat.completions.create(
-            model="mixtral-8x7b-32768",
+            model=settings.GROQ_MODEL,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt}
