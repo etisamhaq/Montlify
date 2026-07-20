@@ -1,0 +1,44 @@
+name: Keep Render backend awake
+
+# Render free-tier web services spin down after ~15 min of inactivity, which
+# makes the next request cold-start (1+ min). This pings the lightweight,
+# DB-free /healthz endpoint on a schedule so the service stays warm.
+#
+# COST NOTE: scheduled runs consume GitHub Actions minutes. On a PRIVATE repo
+# the free allowance is 2,000 min/month; every-10-min pings exceed that. Once
+# this repo is public, Actions minutes are free. To spend fewer minutes while
+# private, widen the interval (e.g. "*/14 * * * *") or restrict to active hours
+# (e.g. "*/10 6-23 * * *"). GitHub also delays scheduled runs under load, so
+# keep the interval comfortably under 15 min.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # every 10 minutes (UTC)
+  workflow_dispatch: {}       # allow manual "Run workflow" from the Actions tab
+
+# Never let two pings overlap.
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /healthz
+        env:
+          HEALTH_URL: https://montlify-backend-tnsi.onrender.com/healthz/
+        run: |
+          echo "Pinging $HEALTH_URL"
+          # Retry to absorb a cold start (service may take ~60s to wake).
+          # --fail makes curl exit non-zero on HTTP >= 400.
+          curl --fail --show-error --silent \
+               --location \
+               --max-time 90 \
+               --retry 5 --retry-all-errors --retry-delay 15 \
+               -o /dev/null -w "HTTP %{http_code} in %{time_total}s\n" \
+               "$HEALTH_URL"
