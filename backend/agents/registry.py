@@ -21,9 +21,44 @@ from multiple gunicorn workers without races.
 
 from __future__ import annotations
 
+import copy
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
+
+# Numeric/boolean JSON-Schema types that Groq's Llama models routinely emit as
+# quoted strings (e.g. ``"5"`` instead of ``5``). Groq validates a tool call's
+# arguments against the schema we send *during generation* and rejects the whole
+# call on a type mismatch ("expected integer, but got string"), which surfaces to
+# the user as a generic failure. We widen these types to also accept ``string`` so
+# the call passes validation; the value is coerced back to its real type before
+# the handler runs (see ``runner._coerce_tool_args``).
+_WIDEN_TYPES = {'integer', 'number', 'boolean'}
+
+
+def _relax_schema_types(node: Any) -> Any:
+    """Recursively widen scalar ``type`` declarations to also accept ``string``.
+
+    Walks ``properties``/``items`` and the ``anyOf``/``oneOf``/``allOf``
+    combinators so nested parameters are covered too. Returns a new structure;
+    the caller's schema is never mutated.
+    """
+    if isinstance(node, list):
+        return [_relax_schema_types(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    out: Dict[str, Any] = {}
+    for key, value in node.items():
+        if key == 'type' and isinstance(value, str) and value in _WIDEN_TYPES:
+            out[key] = [value, 'string']
+        elif key in ('properties', 'items', 'anyOf', 'oneOf', 'allOf', 'prefixItems'):
+            out[key] = _relax_schema_types(value)
+        elif isinstance(value, (dict, list)):
+            out[key] = _relax_schema_types(value)
+        else:
+            out[key] = value
+    return out
 
 
 @dataclass(frozen=True)
@@ -53,13 +88,18 @@ class AgentTool:
     requires_auth: bool = True
 
     def to_openai_function(self) -> Dict[str, Any]:
-        """Render the tool in the OpenAI/Groq function-calling schema."""
+        """Render the tool in the OpenAI/Groq function-calling schema.
+
+        Numeric/boolean parameter types are widened to also accept ``string``
+        so Groq doesn't reject the model's string-encoded numbers at generation
+        time; the values are coerced back before the handler runs.
+        """
         return {
             'type': 'function',
             'function': {
                 'name': self.name,
                 'description': self.description,
-                'parameters': self.parameters,
+                'parameters': _relax_schema_types(copy.deepcopy(self.parameters)),
             },
         }
 

@@ -110,6 +110,39 @@ def _model_message_to_dict(*, content: str, tool_calls: List[ToolCall]) -> Dict[
     return out
 
 
+def _coerce_tool_args(tool: AgentTool, args: Dict[str, Any]) -> Dict[str, Any]:
+    """Coerce string-encoded numbers/booleans to their declared JSON-Schema type.
+
+    Groq's Llama models often emit integer/number/boolean arguments as strings
+    (``"5"``, ``"true"``). We widen the schema so Groq accepts them (see
+    ``registry._relax_schema_types``); here we convert them back so the tool
+    handler receives the real Python type instead of a string.
+    """
+    props = (tool.parameters or {}).get('properties') or {}
+    out: Dict[str, Any] = {}
+    for key, value in (args or {}).items():
+        spec = props.get(key) or {}
+        types = spec.get('type')
+        wanted = types if isinstance(types, list) else [types]
+        if isinstance(value, str):
+            try:
+                if 'integer' in wanted:
+                    out[key] = int(value.strip())
+                    continue
+                if 'number' in wanted:
+                    out[key] = float(value.strip())
+                    continue
+                if 'boolean' in wanted:
+                    low = value.strip().lower()
+                    if low in ('true', 'false'):
+                        out[key] = low == 'true'
+                        continue
+            except (ValueError, AttributeError):
+                pass  # leave the original string; let the handler/MCP decide
+        out[key] = value
+    return out
+
+
 def _execute_tool(tool: AgentTool, args: Dict[str, Any], ctx: ToolContext) -> Any:
     """Execute a tool through the in-process FastMCP server.
 
@@ -119,8 +152,9 @@ def _execute_tool(tool: AgentTool, args: Dict[str, Any], ctx: ToolContext) -> An
     """
     from .mcp_bridge import call_tool
 
+    coerced = _coerce_tool_args(tool, dict(args or {}))
     try:
-        return call_tool(tool.name, dict(args or {}), timeout=tool.timeout_s)
+        return call_tool(tool.name, coerced, timeout=tool.timeout_s)
     except FuturesTimeoutError as exc:
         raise TimeoutError(f'Tool {tool.name} exceeded {tool.timeout_s}s timeout') from exc
 
