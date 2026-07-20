@@ -6,6 +6,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from .sitemap import SitemapIndexView, PagesSitemapView, ToolsSitemapView
+from .health import healthz
 
 _api_routes = [
     path('auth/', include('accounts.urls')),
@@ -21,6 +22,10 @@ _api_routes = [
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    # Lightweight, DB-free liveness / keep-alive probe.
+    path('healthz/', healthz, name='healthz'),
+    path('api/healthz/', healthz, name='api-healthz'),
 
     # Versioned API (preferred). New clients MUST use /api/v1/; the unversioned
     # /api/ prefix is kept for backward compatibility and will be deprecated in
