@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
@@ -10,7 +10,6 @@ import {
   ArrowUpIcon,
   GiftIcon,
   Cog6ToothIcon,
-  CameraIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -102,9 +101,6 @@ interface ProfileFormData {
 
 const ProfileTab: React.FC = () => {
   const { user } = useAuthStore();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
   const { register, handleSubmit } = useForm<ProfileFormData>({
     defaultValues: {
@@ -116,22 +112,11 @@ const ProfileTab: React.FC = () => {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async (data: any) => {
-      if (avatarFile) {
-        const formData = new FormData();
-        formData.append('avatar', avatarFile);
-        Object.entries(data).forEach(([key, value]) => {
-          if (value !== undefined && value !== null) formData.append(key, value as string);
-        });
-        return authService.updateProfileWithAvatar(formData);
-      }
-      return authService.updateProfile(data);
-    },
+    mutationFn: async (data: any) => authService.updateProfile(data),
     onSuccess: (updatedUser) => {
       // Merge (not replace) so a partial response can never strip fields the
       // rest of the app relies on (id, email, is_pro, usage_*, ...).
       useAuthStore.setState((s) => ({ user: { ...(s.user as any), ...(updatedUser as any) } }));
-      setAvatarFile(null);
       toast.success('Profile updated successfully');
     },
     onError: () => {
@@ -139,22 +124,9 @@ const ProfileTab: React.FC = () => {
     },
   });
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error('Avatar must be under 2MB');
-      return;
-    }
-    setAvatarFile(file);
-    setAvatarPreview(URL.createObjectURL(file));
-  };
-
   const onSubmit = (data: any) => {
     updateMutation.mutate(data);
   };
-
-  const displayAvatar = avatarPreview || user?.avatar;
 
   return (
     <div className="card">
@@ -163,46 +135,6 @@ const ProfileTab: React.FC = () => {
       </h2>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        {/* Avatar Upload */}
-        <div className="flex items-center gap-6">
-          <div className="relative group">
-            {displayAvatar ? (
-              <img
-                src={displayAvatar}
-                alt="Avatar"
-                className="h-20 w-20 rounded-full object-cover ring-2 ring-gray-200 dark:ring-gray-700"
-              />
-            ) : (
-              <UserCircleIcon className="h-20 w-20 text-gray-300 dark:text-gray-600" />
-            )}
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity"
-            >
-              <CameraIcon className="h-6 w-6 text-white" />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleAvatarChange}
-            />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-gray-900 dark:text-white">Profile Photo</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400">JPG, PNG under 2MB</p>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="mt-1 text-xs text-primary-600 hover:text-primary-500 font-medium"
-            >
-              Change photo
-            </button>
-          </div>
-        </div>
-
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
