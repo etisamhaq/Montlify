@@ -8,6 +8,7 @@ export const BRAND = {
   social: {
     linkedin: 'https://linkedin.com/company/montlify',
     instagram: 'https://www.instagram.com/montlify.tech',
+    productHunt: 'https://www.producthunt.com/products/montlify?utm_source=other&utm_medium=social',
   },
   polar: {
     proProductId: process.env.REACT_APP_POLAR_PRO_PRODUCT_ID || '',

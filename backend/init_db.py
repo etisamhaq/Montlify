@@ -518,10 +518,25 @@ def create_superuser():
         print(f"Superuser {email} already exists")
 
 
+def seed_community_categories():
+    """Seed default community categories (required for creating posts).
+
+    Without categories the New Post form has nothing to select, so its
+    Publish button stays disabled. Reuses the seed_community management
+    command as the single source of truth.
+    """
+    from django.core.management import call_command
+    try:
+        call_command('seed_community')
+    except Exception as e:  # don't let this block the rest of init
+        print(f"Skipping community category seed: {e}")
+
+
 if __name__ == '__main__':
     print("Initializing database...")
     create_tools()
     create_templates()
     create_marketplace_tools()
+    seed_community_categories()
     create_superuser()
     print("Database initialization complete!")
