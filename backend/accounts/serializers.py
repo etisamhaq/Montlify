@@ -173,7 +173,11 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         )
 
     def validate_username(self, value):
+        # Treat blank as "no username" -> NULL, so blank usernames don't
+        # collide on the unique constraint (Postgres allows many NULLs).
+        if not value:
+            return None
         user = self.context['request'].user
-        if value and User.objects.exclude(pk=user.pk).filter(username=value).exists():
+        if User.objects.exclude(pk=user.pk).filter(username=value).exists():
             raise serializers.ValidationError("This username is already taken")
         return value

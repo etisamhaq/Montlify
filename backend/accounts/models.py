@@ -177,6 +177,11 @@ class User(AbstractBaseUser, PermissionsMixin):
     def save(self, *args, **kwargs):
         if not self.referral_code:
             self.referral_code = User.generate_referral_code()
+        # username is unique but optional. Store NULL (not '') when blank so
+        # multiple users without a username don't collide on the unique
+        # constraint — Postgres allows many NULLs but only one ''.
+        if not self.username:
+            self.username = None
         super().save(*args, **kwargs)
 
     @property
