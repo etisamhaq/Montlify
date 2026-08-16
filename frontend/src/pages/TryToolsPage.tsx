@@ -458,7 +458,7 @@ const TryToolsPage: React.FC = () => {
                 to="/pricing"
                 className="btn btn-outline px-6 py-2.5"
               >
-                View Pro Plan — $5/mo
+                View Pro Plan — $12/mo
               </Link>
             </div>
           </div>

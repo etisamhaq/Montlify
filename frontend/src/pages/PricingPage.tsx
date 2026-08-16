@@ -52,7 +52,7 @@ const plans = [
 ];
 
 const PricingPage: React.FC = () => {
-  usePageTitle('Pricing', 'Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents.');
+  usePageTitle('Pricing', 'Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $12/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents.');
   const { user, isAuthenticated } = useAuthStore();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -91,9 +91,9 @@ const PricingPage: React.FC = () => {
     <div className="bg-white dark:bg-gray-900">
       <SEOHead
         title="Pricing"
-        description="Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $5/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents."
+        description="Simple, transparent pricing for the Montlify AI platform. Start free with 50 uses/month, or go Pro at $12/month for 2,000 uses across all 30+ AI tools — plus early access to AI agents."
         canonical="/pricing"
-        keywords="Montlify pricing, AI tools pricing, cheap AI tools, AI writing subscription, $5 AI tools"
+        keywords="Montlify pricing, AI tools pricing, cheap AI tools, AI writing subscription, $12 AI tools"
       />
       <div className="mx-auto max-w-7xl px-6 lg:px-8 py-16 sm:py-24">
         <motion.div

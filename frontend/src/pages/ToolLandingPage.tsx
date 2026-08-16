@@ -325,7 +325,7 @@ const ToolLandingPage: React.FC = () => {
                 </h3>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   {tool.is_premium
-                    ? 'Available with Pro subscription — just $5/month for 2,000 uses.'
+                    ? 'Available with Pro subscription — just $12/month for 2,000 uses.'
                     : '50 free uses every month. No credit card required to start.'}
                 </p>
               </motion.div>

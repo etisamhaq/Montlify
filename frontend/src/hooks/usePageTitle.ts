@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 const BASE_TITLE = 'Montlify';
-const DEFAULT_DESCRIPTION = 'Montlify — the all-in-one AI platform. 38+ AI tools, AI agents, and automation for writing, research, learning, and business. From $5/month.';
+const DEFAULT_DESCRIPTION = 'Montlify — the all-in-one AI platform. 38+ AI tools, AI agents, and automation for writing, research, learning, and business. From $12/month.';
 
 /**
  * Sets the document <title> and optional meta description when a page mounts.

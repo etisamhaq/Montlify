@@ -83,7 +83,7 @@ const ForPersonaPage: React.FC = () => {
     <div className="relative">
       <SEOHead
         title={`AI Tools for ${persona.label}`}
-        description={`${persona.description} Discover ${personaTools.length}+ curated AI tools — free to try, just $5/month for unlimited access.`}
+        description={`${persona.description} Discover ${personaTools.length}+ curated AI tools — free to try, just $12/month for unlimited access.`}
         canonical={`/for/${persona.id}`}
         keywords={`AI tools for ${persona.label.toLowerCase()}, ${persona.toolSlugs.slice(0, 5).join(', ')}, Montlify`}
         jsonLd={[
@@ -325,7 +325,7 @@ const ForPersonaPage: React.FC = () => {
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {[
               { icon: BoltIcon, title: 'Instant Results', desc: 'Get AI-powered output in seconds, not minutes' },
-              { icon: CurrencyDollarIcon, title: 'Just $5/month', desc: `All ${personaTools.length}+ recommended tools plus every other tool on the platform` },
+              { icon: CurrencyDollarIcon, title: 'Just $12/month', desc: `All ${personaTools.length}+ recommended tools plus every other tool on the platform` },
               { icon: ShieldCheckIcon, title: 'Privacy First', desc: 'Your data is never stored or used for training' },
               { icon: SparklesIcon, title: 'Always Improving', desc: 'New tools and updates added every week' },
             ].map((feature, i) => (

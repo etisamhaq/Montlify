@@ -71,7 +71,7 @@ Since launching Montlify, we've seen incredible results from our users:
 We believe powerful AI tools should be accessible to everyone. That's why we offer:
 
 - **Free Tier**: 50 tool uses per month
-- **Pro Plan**: 2,000 uses per month for just $5/month
+- **Pro Plan**: 2,000 uses per month for just $12/month
 - **Team Plans**: Custom pricing for businesses
 
 ## Conclusion
@@ -286,7 +286,7 @@ Let's do the math on individual tool subscriptions:
 | Video Tools | $10-20/month |
 | **Total** | **$81-209/month** |
 
-**Montlify Pro: Just $5/month for ALL of these and more.**
+**Montlify Pro: Just $12/month for ALL of these and more.**
 
 That's up to **97% savings** compared to individual subscriptions!
 
@@ -370,7 +370,7 @@ We're constantly:
 - Basic features
 - Perfect for trying out
 
-### Pro Plan - $5/month
+### Pro Plan - $12/month
 - **2,000** tool uses per month
 - Priority processing
 - Advanced features
@@ -433,11 +433,11 @@ According to recent studies, **78% of content creators** now use at least one AI
 
 ### 1. Montlify — Best All-in-One Value
 
-**Price**: $5/month (Pro) | Free tier available
+**Price**: $12/month (Pro) | Free tier available
 **Tools**: 38+ AI tools in one platform
 **Best for**: Students, bloggers, marketers, and small businesses
 
-Montlify stands out as the most comprehensive and affordable AI platform in 2025. Unlike competitors that charge $20–50/month for a single tool, Montlify bundles 38+ tools — including writing, education, SEO, media, and productivity tools — into one $5/month subscription.
+Montlify stands out as the most comprehensive and affordable AI platform in 2025. Unlike competitors that charge $20–50/month for a single tool, Montlify bundles 38+ tools — including writing, education, SEO, media, and productivity tools — into one $12/month subscription.
 
 **Key features**:
 - AI Paraphraser, Grammar Checker, Essay Writer, Summarizer
@@ -487,7 +487,7 @@ Here's how the top AI tools compare on price and features:
 
 | Platform | Monthly Cost | Number of Tools | Free Tier | Best For |
 |----------|-------------|-----------------|-----------|----------|
-| **Montlify** | **$5** | **38+** | **✅ 50 uses** | **Everyone** |
+| **Montlify** | **$12** | **38+** | **✅ 50 uses** | **Everyone** |
 | Jasper AI | $49–125 | 8–10 | ❌ | Enterprise |
 | Copy.ai | $36 | 5–7 | ✅ Limited | Copywriters |
 | Grammarly | $12–15 | 1 (grammar) | ✅ Basic | Proofreading |
@@ -503,7 +503,7 @@ When choosing an AI writing tool in 2025, consider these factors:
 Do you only need grammar checking? Or do you also need essay writing, paraphrasing, SEO optimization, video research, and content planning? An all-in-one platform saves you from juggling multiple subscriptions.
 
 ### 2. Pricing & Value
-Calculate the cost per tool. A $49/month platform with 5 tools costs $9.80 per tool. Montlify's $5/month with 38+ tools costs just $0.13 per tool — a massive difference.
+Calculate the cost per tool. A $49/month platform with 5 tools costs $9.80 per tool. Montlify's $12/month with 38+ tools costs just $0.32 per tool — a massive difference.
 
 ### 3. AI Quality
 Look for platforms powered by leading AI models. Montlify uses Groq's Llama 3.3 70B and Whisper API — the same technology behind the world's most advanced AI systems.
@@ -554,7 +554,7 @@ Your content should stay yours. Look for platforms with clear privacy policies t
 
 ## Conclusion: The Best AI Writing Tool in 2025
 
-For most users, **Montlify is the clear winner** in 2025. With 38+ tools, a $5/month Pro plan, and a generous free tier, it offers unmatched value for students, bloggers, marketers, and businesses alike.
+For most users, **Montlify is the clear winner** in 2025. With 38+ tools, a $12/month Pro plan, and a generous free tier, it offers unmatched value for students, bloggers, marketers, and businesses alike.
 
 Stop paying $50+ for a single tool. [Try Montlify free today](/register) and experience the future of content creation.
 
@@ -760,7 +760,7 @@ Combining AI writing tools with solid SEO fundamentals is the most efficient way
 6. **Promote and distribute** using Content Repurposer
 7. **Monitor and update** regularly
 
-The best part? You can do all of this with Montlify's 38+ tools for just $5/month.
+The best part? You can do all of this with Montlify's 38+ tools for just $12/month.
 
 [Start creating SEO-optimized content with Montlify →](/register)
 

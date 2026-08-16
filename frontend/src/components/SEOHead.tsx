@@ -16,7 +16,7 @@ interface SEOHeadProps {
 
 const BASE_TITLE = BRAND.name;
 const DEFAULT_DESCRIPTION =
-  'Montlify — the all-in-one AI platform. AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month.';
+  'Montlify — the all-in-one AI platform. AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $12/month.';
 const SITE_URL = BRAND.siteUrl;
 const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 

@@ -7,7 +7,7 @@ const AuthLayout: React.FC = () => {
   const highlights = [
     '38+ AI tools, agents & automation in one platform',
     'No credit card required to start',
-    'Cancel anytime — Pro from just $5/month',
+    'Cancel anytime — Pro from just $12/month',
   ];
 
   return (
@@ -77,7 +77,7 @@ const AuthLayout: React.FC = () => {
                   <div className="text-sm text-white/70">Languages</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold">$5</div>
+                  <div className="text-3xl font-bold">$12</div>
                   <div className="text-sm text-white/70">Per month</div>
                 </div>
               </div>

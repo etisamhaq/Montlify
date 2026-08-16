@@ -179,7 +179,7 @@ const ToolPage: React.FC = () => {
             This tool is available exclusively for Pro subscribers. Upgrade now to unlock all premium tools and unlimited usage.
           </p>
           <Link to="/pricing" className="btn btn-primary text-lg px-8 py-3">
-            Upgrade to Pro — $5/month
+            Upgrade to Pro — $12/month
           </Link>
         </div>
       </div>
@@ -206,7 +206,7 @@ const ToolPage: React.FC = () => {
             Upgrade to Pro for 2,000 monthly uses and access to all premium tools.
           </p>
           <Link to="/pricing" className="btn btn-primary text-lg px-8 py-3">
-            Upgrade to Pro — $5/month
+            Upgrade to Pro — $12/month
           </Link>
         </div>
       </div>

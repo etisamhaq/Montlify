@@ -56,7 +56,7 @@ const TermsPage: React.FC = () => {
           subtitle: 'Subscription Plans:',
           items: [
             'Free Plan: Limited to 50 uses per month',
-            'Pro Plan: $5/month for unlimited access',
+            'Pro Plan: $12/month for unlimited access',
             'Payments are processed securely through our payment partners',
             'Subscriptions auto-renew unless cancelled',
             'Refunds are available within 7 days of payment'

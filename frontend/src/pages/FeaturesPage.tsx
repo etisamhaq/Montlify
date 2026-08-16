@@ -44,7 +44,7 @@ const FeaturesPage: React.FC = () => {
     },
     {
       name: 'Private, Secure & Affordable',
-      description: 'Encrypted by default and never used to train models — with the full platform from just $5/month.',
+      description: 'Encrypted by default and never used to train models — with the full platform from just $12/month.',
       icon: ShieldCheckIcon,
     },
   ];

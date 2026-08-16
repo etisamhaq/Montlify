@@ -261,7 +261,7 @@ const SubscriptionTab: React.FC = () => {
             {subscription && user?.is_pro && (
               <div className="text-sm text-gray-600 dark:text-gray-400">
                 <p>Next billing date: {new Date(subscription.current_period_end).toLocaleDateString()}</p>
-                <p>Amount: $5/month</p>
+                <p>Amount: $12/month</p>
               </div>
             )}
           </div>

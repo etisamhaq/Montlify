@@ -41,7 +41,7 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 };
 
 const HomePage: React.FC = () => {
-  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 30+ AI tools, AI agents, and automation for writing, research, learning, and business. From $5/month.');
+  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 30+ AI tools, AI agents, and automation for writing, research, learning, and business. From $12/month.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const ctaLink = isAuthenticated ? '/dashboard' : '/register';
@@ -168,7 +168,7 @@ const HomePage: React.FC = () => {
     },
     {
       question: 'How much does it cost?',
-      answer: 'Start free, no credit card required. Pro is just $5/month for access to all 30+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
+      answer: 'Start free, no credit card required. Pro is just $12/month for access to all 30+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
     },
     {
       question: 'Do I need technical knowledge?',
@@ -187,7 +187,7 @@ const HomePage: React.FC = () => {
   return (
     <div className="relative">
       <SEOHead
-        description="Montlify is the all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $5/month."
+        description="Montlify is the all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $12/month."
         canonical="/"
         keywords="all-in-one AI platform, AI agents, AI tools, AI agent builder, AI automation, AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, research assistant, productivity tools"
         jsonLd={{
@@ -248,7 +248,7 @@ const HomePage: React.FC = () => {
             <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
               Montlify unifies 30+ AI tools, AI agents, and automation into a single workspace —
               so you can write, research, learn, create, and run your business without juggling a
-              dozen apps. One login. One subscription. From just $5/month.
+              dozen apps. One login. One subscription. From just $12/month.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -557,7 +557,7 @@ const HomePage: React.FC = () => {
                 role: 'University Student',
                 avatar: 'AM',
                 color: 'from-purple-500 to-pink-500',
-                quote: "As a student, I can't afford expensive tools. Montlify gives me everything — essay help, citations, flashcards, and summaries — all for just $5. My grades have improved noticeably since I started using it.",
+                quote: "As a student, I can't afford expensive tools. Montlify gives me everything — essay help, citations, flashcards, and summaries — all for just $12. My grades have improved noticeably since I started using it.",
                 rating: 5,
               },
               {
