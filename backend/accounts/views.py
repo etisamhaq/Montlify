@@ -217,6 +217,20 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
             return UserUpdateSerializer
         return UserSerializer
 
+    def update(self, request, *args, **kwargs):
+        # Validate/save with UserUpdateSerializer, but ALWAYS respond with the
+        # full UserSerializer so the client keeps every field (id, email,
+        # is_pro, usage_*, referral_*, ...) and gets the absolute avatar URL.
+        # Returning the slim update serializer would strip fields the SPA
+        # replaces its user object with, breaking pages that read them.
+        partial = kwargs.pop('partial', False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        full = UserSerializer(self.get_object(), context=self.get_serializer_context())
+        return Response(full.data)
+
 
 class UsageInfoView(APIView):
     """Get detailed usage information for the authenticated user"""

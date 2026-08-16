@@ -199,10 +199,11 @@ export const useAuthStore = create<AuthStore>((set) => ({
     set({ isLoading: true });
     try {
       const updatedUser = await authService.updateProfile(data);
-      set({
-        user: updatedUser,
+      // Merge so a partial response can't strip existing user fields.
+      set((s) => ({
+        user: { ...(s.user as any), ...(updatedUser as any) },
         isLoading: false,
-      });
+      }));
       toast.success('Profile updated successfully');
     } catch (error: any) {
       set({ isLoading: false });

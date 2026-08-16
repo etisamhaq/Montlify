@@ -128,7 +128,9 @@ const ProfileTab: React.FC = () => {
       return authService.updateProfile(data);
     },
     onSuccess: (updatedUser) => {
-      useAuthStore.setState({ user: updatedUser as any });
+      // Merge (not replace) so a partial response can never strip fields the
+      // rest of the app relies on (id, email, is_pro, usage_*, ...).
+      useAuthStore.setState((s) => ({ user: { ...(s.user as any), ...(updatedUser as any) } }));
       setAvatarFile(null);
       toast.success('Profile updated successfully');
     },
