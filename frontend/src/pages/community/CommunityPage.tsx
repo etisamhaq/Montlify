@@ -174,7 +174,7 @@ const CommunityPage: React.FC = () => {
             </button>
             {activeCategory ? (
               <div className="flex items-center gap-2">
-                <span className="text-2xl">{activeCategory.icon}</span>
+                {activeCategory.icon && <span className="text-2xl">{activeCategory.icon}</span>}
                 <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                   {activeCategory.name}
                 </h2>

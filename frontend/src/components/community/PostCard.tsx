@@ -88,7 +88,7 @@ const PostCard: React.FC<PostCardProps> = ({ post, onLike, onBookmark, isAuthent
                 color: post.category.color,
               }}
             >
-              {post.category.icon} {post.category.name}
+              {post.category.icon && <>{post.category.icon} </>}{post.category.name}
             </Link>
           </div>
 

@@ -296,7 +296,7 @@ const PostDetailPage: React.FC = () => {
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium hover:opacity-80"
               style={{ backgroundColor: `${post.category.color}20`, color: post.category.color }}
             >
-              {post.category.icon} {post.category.name}
+              {post.category.icon && <>{post.category.icon} </>}{post.category.name}
             </Link>
           </div>
 

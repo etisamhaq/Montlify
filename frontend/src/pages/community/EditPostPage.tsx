@@ -118,7 +118,7 @@ const EditPostPage: React.FC = () => {
                         : 'border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300'
                     }`}
                   >
-                    <span>{cat.icon}</span>
+                    {cat.icon && <span>{cat.icon}</span>}
                     {cat.name}
                   </button>
                 ))}

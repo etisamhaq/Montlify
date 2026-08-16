@@ -223,7 +223,7 @@ const NewPostPage: React.FC = () => {
                         : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 text-gray-700 dark:text-gray-300'
                     }`}
                   >
-                    <span>{cat.icon}</span>
+                    {cat.icon && <span>{cat.icon}</span>}
                     {cat.name}
                   </button>
                 ))}
