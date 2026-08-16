@@ -177,7 +177,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# NOTE: storage backends are configured via the STORAGES dict lower down.
+# DEFAULT_FILE_STORAGE / STATICFILES_STORAGE were removed in Django 5.1.
 
 # Media files
 MEDIA_URL = '/media/'
@@ -577,15 +578,63 @@ LOGGING = {
     },
 }
 
-# Optional S3 for uploaded media (community attachments, etc.)
+# ── File storage (Django 5.x STORAGES API) ──────────────────────────────────
+# Static files are always served by WhiteNoise. Media (user uploads: avatars,
+# community attachments) go to S3-compatible object storage when configured,
+# else local disk for development.
+#
+# IMPORTANT: on ephemeral hosts (e.g. Render free tier) the local media dir is
+# wiped on every deploy/restart, so object storage is REQUIRED in production or
+# user uploads will disappear.
+#
+# The S3 backend speaks the plain S3 API, so it works with AWS S3, Cloudflare
+# R2, Supabase Storage and Backblaze B2 — only the env vars differ:
+#   AWS_STORAGE_BUCKET_NAME   bucket name (presence of this enables S3)
+#   AWS_ACCESS_KEY_ID         access key / key id
+#   AWS_SECRET_ACCESS_KEY     secret key
+#   AWS_S3_REGION_NAME        region ('auto' for R2; real region for AWS/Supabase)
+#   AWS_S3_ENDPOINT_URL       custom endpoint for non-AWS providers (R2/Supabase/B2)
+#   AWS_S3_CUSTOM_DOMAIN      public CDN/bucket host used to build file URLs
+#   AWS_S3_ADDRESSING_STYLE   'path' or 'virtual' (Supabase needs 'path')
+#   AWS_DEFAULT_ACL           'public-read' for AWS; leave unset for R2/Supabase
+#   AWS_QUERYSTRING_AUTH      'True' to sign URLs (private buckets)
+# Don't hard-fail collectstatic/serving if a referenced asset is missing from
+# the manifest (keeps deploys resilient).
+WHITENOISE_MANIFEST_STRICT = False
+
+STORAGES = {
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
+
 AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME', '')
 if AWS_STORAGE_BUCKET_NAME:
-    AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID', '')
-    AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY', '')
-    AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME', 'us-east-1')
-    AWS_S3_OBJECT_PARAMETERS = {'CacheControl': 'max-age=86400'}
-    AWS_DEFAULT_ACL = os.getenv('AWS_DEFAULT_ACL', 'public-read')
-    DEFAULT_FILE_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+    _s3_options = {
+        'bucket_name': AWS_STORAGE_BUCKET_NAME,
+        'access_key': os.getenv('AWS_ACCESS_KEY_ID', ''),
+        'secret_key': os.getenv('AWS_SECRET_ACCESS_KEY', ''),
+        'region_name': os.getenv('AWS_S3_REGION_NAME', 'auto'),
+        'object_parameters': {'CacheControl': 'max-age=86400'},
+        'file_overwrite': False,  # never clobber a different user's upload
+        'querystring_auth': os.getenv('AWS_QUERYSTRING_AUTH', 'False') == 'True',
+    }
+    if os.getenv('AWS_S3_ENDPOINT_URL'):
+        _s3_options['endpoint_url'] = os.getenv('AWS_S3_ENDPOINT_URL')
+    if os.getenv('AWS_S3_CUSTOM_DOMAIN'):
+        _s3_options['custom_domain'] = os.getenv('AWS_S3_CUSTOM_DOMAIN')
+    if os.getenv('AWS_S3_ADDRESSING_STYLE'):
+        _s3_options['addressing_style'] = os.getenv('AWS_S3_ADDRESSING_STYLE')
+    if os.getenv('AWS_DEFAULT_ACL'):
+        _s3_options['default_acl'] = os.getenv('AWS_DEFAULT_ACL')
+    STORAGES['default'] = {
+        'BACKEND': 'storages.backends.s3boto3.S3Boto3Storage',
+        'OPTIONS': _s3_options,
+    }
+else:
+    STORAGES['default'] = {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    }
 
 # Create logs directory if it doesn't exist
 os.makedirs(BASE_DIR / 'logs', exist_ok=True)
