@@ -2,7 +2,7 @@ from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, ScopedRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView
 from django.contrib.auth import get_user_model
@@ -48,6 +48,10 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserCreateSerializer
     permission_classes = [permissions.AllowAny]
+    # Dedicated bucket — isolated from the global anon throttle so background
+    # requests can't cause a false 429 on sign-up.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'register'
 
     def perform_create(self, serializer):
         user = serializer.save()
@@ -154,6 +158,12 @@ class RegisterView(generics.CreateAPIView):
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = LoginSerializer
+    # Dedicated bucket — isolated from the global anon throttle so invisible
+    # background requests (React Query retries, token refreshes, cold-start
+    # page reloads) can't drain the budget and cause a false "too many
+    # requests" on sign-in.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         serializer = self.serializer_class(data=request.data)
@@ -434,6 +444,9 @@ class GoogleAuthView(APIView):
     with Google, and either logs in an existing user or creates a new one.
     """
     permission_classes = [permissions.AllowAny]
+    # Share the 'login' bucket — same isolation rationale as LoginView.
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         credential = request.data.get('credential')

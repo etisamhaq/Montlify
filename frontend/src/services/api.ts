@@ -11,6 +11,11 @@ class ApiClient {
   constructor() {
     this.client = axios.create({
       baseURL: API_URL,
+      // The backend runs on a free tier that sleeps after ~15 min idle; the
+      // first request has to wake it. Without a timeout axios would hang for
+      // the entire cold start (minutes) with no feedback. 75s is long enough
+      // for a normal cold boot, and cold-start errors are handled below.
+      timeout: 75000,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -44,7 +49,38 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       async (error: AxiosError) => {
-        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+        const originalRequest = error.config as AxiosRequestConfig & {
+          _retry?: boolean;
+          _coldRetry?: number;
+        };
+
+        // ── Cold-start handling ──────────────────────────────────────────
+        // A timeout or network error with NO response usually means the
+        // free-tier backend is waking up. Auto-retry idempotent GETs a couple
+        // of times (the retry lands once the server is warm); for writes
+        // (login, register, etc.) surface a clear "waking up" message instead
+        // of a silent failure so the user can simply try again.
+        const noResponse = !error.response;
+        const isTimeout = error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '');
+        const isNetwork = error.code === 'ERR_NETWORK';
+        if (originalRequest && noResponse && (isTimeout || isNetwork)) {
+          const method = (originalRequest.method || 'get').toLowerCase();
+          if (method === 'get') {
+            originalRequest._coldRetry = (originalRequest._coldRetry || 0) + 1;
+            if (originalRequest._coldRetry <= 2) {
+              if (originalRequest._coldRetry === 1) {
+                toast('Waking up the server, one moment…', { id: 'cold-start', icon: '⏳' });
+              }
+              await new Promise((r) => setTimeout(r, 2000 * originalRequest._coldRetry!));
+              return this.client(originalRequest);
+            }
+          }
+          toast.error(
+            'The server is waking up (free hosting) — this can take up to a minute. Please try again.',
+            { id: 'cold-start' }
+          );
+          return Promise.reject(error);
+        }
 
         if (error.response?.status === 401 && !originalRequest._retry) {
           originalRequest._retry = true;

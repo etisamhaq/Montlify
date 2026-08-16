@@ -237,10 +237,17 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle'
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '200/hour',  # Increased from 100
+        'anon': '1000/hour',  # Raised so background/anon browsing during cold
+                              # starts doesn't starve the shared anon bucket.
         'user': '2000/hour',  # Increased from 1000
         'public_tools': '5/day',  # Anonymous tool usage limit
         'community_upload': '120/hour',
+        # Auth endpoints get their OWN buckets (via ScopedRateThrottle on the
+        # views) so login/register are isolated from the global anon bucket —
+        # otherwise invisible background requests could trip a false 429 on
+        # sign-in. Still tight enough to bound brute-force / mass-signup abuse.
+        'login': '30/min',
+        'register': '15/min',
         # Agentic surface — generous for Pro, tight for free.
         'agent_chat': '120/hour',
         'agent_workflow': '40/hour',

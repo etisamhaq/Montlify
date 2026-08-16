@@ -49,6 +49,10 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {  # noqa: F405
     'anon': '10000/hour',
     'user': '10000/hour',
     'community_upload': '10000/hour',
+    # LoginView / RegisterView / GoogleAuthView attach ScopedRateThrottle with
+    # these scopes; the rate must be defined even with an empty default list.
+    'login': '10000/hour',
+    'register': '10000/hour',
     # The agents chat endpoints attach UserRateThrottle subclasses explicitly,
     # so the rates must also be defined even when the default throttle list
     # is empty.
