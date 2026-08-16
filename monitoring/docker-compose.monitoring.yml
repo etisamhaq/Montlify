@@ -1,0 +1,23 @@
+# Runs Grafana Alloy, which scrapes the backend /metrics and remote_writes to
+# Grafana Cloud. Start with:
+#   cd monitoring && cp .env.example .env   # then fill in .env
+#   docker compose -f docker-compose.monitoring.yml up -d
+#
+# Alloy only collects while it is running. For 24/7 monitoring, run this on an
+# always-on host (a small VM / always-free cloud box); for now, running it on
+# your machine is enough to build and validate the dashboard.
+
+services:
+  alloy:
+    image: grafana/alloy:latest
+    container_name: montlify-alloy
+    restart: unless-stopped
+    env_file: .env
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+    ports:
+      - "12345:12345" # Alloy debug UI at http://localhost:12345 (local only)

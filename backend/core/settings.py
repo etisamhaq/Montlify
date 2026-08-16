@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django_filters',
     'channels',
     'storages',
+    'django_prometheus',
 
     # Local apps
     'accounts',
@@ -55,6 +56,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Must be the FIRST middleware so it times the full request.
+    'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -72,7 +75,13 @@ MIDDLEWARE = [
     # Custom middleware for scaling
     'tools.middleware.RequestOptimizationMiddleware',
     'tools.middleware.HealthCheckMiddleware',
+    # Must be the LAST middleware so it captures the final response/status.
+    'django_prometheus.middleware.PrometheusAfterMiddleware',
 ]
+
+# Metrics endpoint auth: Alloy scrapes /metrics with this bearer token. When
+# unset in production the endpoint is denied (never exposed publicly by accident).
+METRICS_TOKEN = os.getenv('METRICS_TOKEN', '')
 
 ROOT_URLCONF = 'core.urls'
 

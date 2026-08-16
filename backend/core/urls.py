@@ -7,6 +7,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from .sitemap import SitemapIndexView, PagesSitemapView, ToolsSitemapView
 from .health import healthz
+from .metrics import protected_metrics
 
 _api_routes = [
     path('auth/', include('accounts.urls')),
@@ -26,6 +27,9 @@ urlpatterns = [
     # Lightweight, DB-free liveness / keep-alive probe.
     path('healthz/', healthz, name='healthz'),
     path('api/healthz/', healthz, name='api-healthz'),
+
+    # Prometheus metrics (token-protected) — scraped by Grafana Alloy.
+    path('metrics', protected_metrics, name='prometheus-metrics'),
 
     # Versioned API (preferred). New clients MUST use /api/v1/; the unversioned
     # /api/ prefix is kept for backward compatibility and will be deprecated in

@@ -1,0 +1,29 @@
+// Grafana Alloy — scrapes the Montlify backend /metrics endpoint and
+// remote_writes the samples to Grafana Cloud (free tier).
+//
+// All secrets/URLs come from environment variables (see monitoring/.env.example)
+// so nothing sensitive lives in the repo.
+
+prometheus.scrape "montlify_backend" {
+  targets = [
+    {
+      __address__ = sys.env("METRICS_TARGET"), // host:port, e.g. montlify-backend-tnsi.onrender.com
+      job         = "montlify-backend",
+    },
+  ]
+  scheme          = "https"
+  metrics_path    = "/metrics"
+  scrape_interval = "60s"
+  bearer_token    = sys.env("METRICS_TOKEN") // must match Render's METRICS_TOKEN
+  forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+}
+
+prometheus.remote_write "grafana_cloud" {
+  endpoint {
+    url = sys.env("GRAFANA_CLOUD_PROM_URL") // .../api/prom/push
+    basic_auth {
+      username = sys.env("GRAFANA_CLOUD_PROM_USER") // numeric instance id
+      password = sys.env("GRAFANA_CLOUD_API_KEY")   // glc_... token
+    }
+  }
+}
