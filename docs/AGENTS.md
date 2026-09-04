@@ -358,7 +358,7 @@ Indexes are placed on `(user, last_message_at)` for sidebar listing and on
 ```python
 AGENTS_DEFAULT_PROVIDER       = env('AGENTS_DEFAULT_PROVIDER', default='groq')
 AGENTS_PLANNER_MODEL          = env('AGENTS_PLANNER_MODEL',
-                                    default='llama-3.3-70b-versatile')
+                                    default='openai/gpt-oss-120b')
 AGENTS_MAX_STEPS              = int(env('AGENTS_MAX_STEPS', default='6'))
 AGENTS_TOOL_TIMEOUT           = int(env('AGENTS_TOOL_TIMEOUT', default='45'))
 AGENTS_FALLBACK_PROVIDERS     = env('AGENTS_FALLBACK_PROVIDERS',

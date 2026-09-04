@@ -346,7 +346,7 @@ POLAR_PRO_MONTHLY_PRODUCT_ID = os.getenv('POLAR_PRO_MONTHLY_PRODUCT_ID', '')
 
 # Groq API Configuration with multiple keys support
 GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
-GROQ_MODEL = os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile')
+GROQ_MODEL = os.getenv('GROQ_MODEL', 'openai/gpt-oss-120b')
 
 # Additional API keys for load balancing
 for i in range(1, 11):  # Support up to 10 additional keys
@@ -366,7 +366,7 @@ AI_TIMEOUT = int(os.getenv('AI_TIMEOUT', 30))  # 30 seconds default
 # AgentTool. Provider choice is layered: Groq is primary; OpenAI / Anthropic /
 # Ollama are fallback only when configured.
 AGENTS_DEFAULT_PROVIDER = os.getenv('AGENTS_DEFAULT_PROVIDER', 'groq')
-AGENTS_PLANNER_MODEL = os.getenv('AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
+AGENTS_PLANNER_MODEL = os.getenv('AGENTS_PLANNER_MODEL', 'openai/gpt-oss-120b')
 AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
 AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
 AGENTS_FALLBACK_PROVIDERS = [

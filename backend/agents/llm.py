@@ -39,6 +39,8 @@ class LLMError(Exception):
 # settings if you negotiate enterprise pricing.
 _COST_TABLE: Dict[str, Dict[str, Dict[str, Decimal]]] = {
     'groq': {
+        'openai/gpt-oss-120b':            {'input': Decimal('0.0004'), 'output': Decimal('0.0008')},
+        'gpt-oss-120b':                  {'input': Decimal('0.0004'), 'output': Decimal('0.0008')},
         'llama-3.3-70b-versatile':       {'input': Decimal('0.00059'), 'output': Decimal('0.00079')},
         'llama-3.1-70b-versatile':       {'input': Decimal('0.00059'), 'output': Decimal('0.00079')},
         'llama-3.1-8b-instant':          {'input': Decimal('0.00005'), 'output': Decimal('0.00008')},
@@ -192,7 +194,7 @@ class GroqProvider(BaseLLMProvider):
         from .pool import get_groq_pool
 
         self._pool = get_groq_pool()
-        self.default_model = getattr(settings, 'AGENTS_PLANNER_MODEL', 'llama-3.3-70b-versatile')
+        self.default_model = getattr(settings, 'AGENTS_PLANNER_MODEL', 'openai/gpt-oss-120b')
 
     def is_configured(self) -> bool:
         return bool(getattr(settings, 'GROQ_API_KEY', None))

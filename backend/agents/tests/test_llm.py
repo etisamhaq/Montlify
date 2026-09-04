@@ -37,9 +37,9 @@ class _StubProvider:
 
 
 def test_estimate_cost_usd_uses_table():
-    cost = estimate_cost_usd('groq', 'llama-3.3-70b-versatile', 1000, 1000)
-    # Expect (0.00059 + 0.00079)
-    assert cost == Decimal('0.00059') + Decimal('0.00079')
+    cost = estimate_cost_usd('groq', 'openai/gpt-oss-120b', 1000, 1000)
+    # Expect (0.0004 + 0.0008)
+    assert cost == Decimal('0.0004') + Decimal('0.0008')
 
 
 def test_estimate_cost_usd_falls_back_to_default():

@@ -64,7 +64,7 @@ Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, 
 Montlify's flagship feature. Instead of operating tools one by one, you build an **agent** and delegate to it.
 
 - **Create named agents** — a persona (`system_prompt`) + a chosen toolset + temperature. Public "starter" agents are seeded; users create their own (free: 20 agents, Pro: 100).
-- **Tool-calling loop** — the agent (Groq `llama-3.3-70b-versatile`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
+- **Tool-calling loop** — the agent (Groq `openai/gpt-oss-120b`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
 - **In-process MCP server** — the ~20 AI tools are exposed via a [FastMCP](https://gofastmcp.com) server (`agents/mcp_server.py`) and executed through the in-memory MCP client (`agents/services/mcp_bridge.py`) — a real MCP round-trip, no separate process.
 - **Live visual flow** — the chat streams `stage` / `tool_call` / `tool_result` events over SSE; the UI shows exactly what the agent is doing (`AgentFlow.tsx`).
 - **Per-user quotas** — combined daily chat + workflow runs (free: 50/day, Pro: 500/day) + hourly throttles.
@@ -91,7 +91,7 @@ Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating
 - Django REST Framework
 - PostgreSQL (Supabase in prod) / SQLite (dev)
 - Redis + Celery (async tasks; `CELERY_TASK_ALWAYS_EAGER` on free tier)
-- Groq API — `llama-3.3-70b-versatile` (primary LLM)
+- Groq API — `openai/gpt-oss-120b` (primary LLM)
 - FastMCP — in-process MCP server for agent tools
 - Polar Payment Integration
 - BeautifulSoup4 & Newspaper3k (web scraping)

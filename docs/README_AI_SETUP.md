@@ -31,8 +31,8 @@ docker compose -f docker-compose.dev.yml up
 ```
 
 ## Available Models
-The platform supports various Groq models. The default is `llama-3.3-70b-versatile`. You can change it in your `.env` file:
-- `llama-3.3-70b-versatile` (Default - Best overall performance)
+The platform supports various Groq models. The default is `openai/gpt-oss-120b`. You can change it in your `.env` file:
+- `openai/gpt-oss-120b` (Default - best compatibility with Groq's current OpenAI-style router)
 - `mixtral-8x7b-32768` (Faster, good quality)
 - `llama3-8b-8192` (Fastest, lower quality)
 

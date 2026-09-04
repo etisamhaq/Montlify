@@ -44,7 +44,7 @@ npm install
 npm start
 ```
 
-You need a **Groq API key** (`GROQ_API_KEY`) and `GROQ_MODEL=llama-3.3-70b-versatile` for AI features to work. Redis is required for caching / the Groq client pool.
+You need a **Groq API key** (`GROQ_API_KEY`) and `GROQ_MODEL=openai/gpt-oss-120b` for AI features to work. Redis is required for caching / the Groq client pool.
 
 ## Branching & workflow
 
