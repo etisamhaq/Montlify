@@ -1,8 +1,10 @@
 # Montlify - AI Writing & Productivity Platform
 
-Montlify is a comprehensive AI-powered platform offering 30+ tools for writing, education, research, SEO, and productivity — all for just $5/month. Built with Django REST Framework, React 18, and powered by Groq (Llama 3.3 70B).
+Montlify is an AI-powered platform with 30+ tools for writing, education, research, SEO and productivity, plus **AI agents** that pick and use those tools for you. Free plan available; Pro is $12/month. Built with Django REST Framework and React, powered by Groq (`openai/gpt-oss-120b`).
 
-**New: AI Agents.** Build your own AI agent — give it a persona and pick which tools it can use — then chat while it calls the right tools (via an in-process MCP server) to get work done, with a live visual flow of every step. Automated *agentic workflows* are coming next.
+**AI Agents.** Build your own agent — give it a persona and pick which tools it can use — then chat while it calls the right tools (through an in-process MCP server), searches the live web with citations, and shows every step in a live visual flow.
+
+📚 **Documentation:** start with [docs/CONCEPTS.md](docs/CONCEPTS.md) — full index in [docs/README.md](docs/README.md).
 
 ## 🚀 Features
 
@@ -67,6 +69,8 @@ Montlify's flagship feature. Instead of operating tools one by one, you build an
 - **Tool-calling loop** — the agent (Groq `openai/gpt-oss-120b`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
 - **In-process MCP server** — the ~20 AI tools are exposed via a [FastMCP](https://gofastmcp.com) server (`agents/mcp_server.py`) and executed through the in-memory MCP client (`agents/services/mcp_bridge.py`) — a real MCP round-trip, no separate process.
 - **Live visual flow** — the chat streams `stage` / `tool_call` / `tool_result` events over SSE; the UI shows exactly what the agent is doing (`AgentFlow.tsx`).
+- **Live web search & research** — a `web_search` tool (Tavily / Brave / Serper, Wikipedia fallback) and a Pro `research_topic` tool that reads the top pages and returns a brief with numbered citations.
+- **Long conversations** — the model sees the recent messages plus a rolling summary of older ones, so long chats stay within context and rate limits.
 - **Per-user quotas** — combined daily chat + workflow runs (free: 50/day, Pro: 500/day) + hourly throttles.
 - **Dual-mode widget** — the floating chatbot offers a simple **Montlify Assistant** (help + tool finder via `/api/chatbot/`) and the tool-calling **Montlify Agent**.
 
@@ -74,8 +78,11 @@ Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating
 
 ### Platform Features
 - **Multi-provider LLM** — Groq (primary) with optional OpenAI / Anthropic / Ollama fallbacks; automatic fallback chain + cost estimation.
-- **JWT Authentication** — Register, login, email verification, forgot/reset password
-- **Polar Payments** — Pro subscription at $5/month with Polar integration
+- **Secure sessions** — short-lived access token in memory + httpOnly refresh cookie with rotation; instant "sign out everywhere"; email verification, password reset, Google sign-in
+- **Roles & permissions (RBAC)** — moderator / support / admin roles, permission-checked APIs, users & roles admin page
+- **Two-factor authentication** — authenticator apps + recovery codes; required for staff
+- **Audit log** — append-only record of privileged actions
+- **Polar Payments** — Pro subscription ($12/month) with webhook-driven plan changes
 - **Gamification** — Reward coins, referral program, usage tracking
 - **Export** — Download results as Markdown, PDF, or DOCX
 - **Dark Mode** — Full dark/light theme support
@@ -98,7 +105,7 @@ Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating
 - NetworkX (knowledge graphs)
 
 ### Frontend
-- React 18 + TypeScript
+- React 19 + TypeScript
 - Tailwind CSS + Framer Motion
 - React Query (TanStack Query)
 - Zustand (state management)
@@ -116,6 +123,31 @@ Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating
 - GitHub Actions CI/CD
 - Let's Encrypt SSL
 - Render / Railway / Vercel deployment configs
+
+## 🧠 Key Concepts
+
+A short map of how Montlify works. Each item is explained in [docs/CONCEPTS.md](docs/CONCEPTS.md).
+
+| Concept | In one line | Code |
+|---|---|---|
+| **Tool** | One AI feature; every tool endpoint shares the `BaseToolView` pipeline (quota → premium check → AI call → usage + rewards) | `tools/views.py` |
+| **AIService + key pool** | Prompt-per-tool layer on Groq with round-robin API keys, circuit breakers and caching | `tools/ai_service.py`, `tools/api_key_manager.py` |
+| **LLM router** | Provider-neutral chat/streaming/tool-calling with a fallback chain and cost estimates | `agents/llm.py` |
+| **Agent** | A saved persona + allowed tools + temperature | `agents/models.py` |
+| **Agent loop** | The model decides which tools to call, sees the results and repeats (max 6 steps) | `agents/services/runner.py` |
+| **MCP tools** | Agent tools registered once, served by an in-process FastMCP server | `agents/tool_bindings.py`, `agents/mcp_server.py` |
+| **History budget** | Recent messages + rolling summary of older turns | `agents/services/history.py` |
+| **Web search** | Tavily / Brave / Serper with Wikipedia fallback, cached | `research/web_search.py` |
+| **Workflows** | Fixed YAML pipelines of agent tools | `agents/workflows/` |
+| **SSE streaming** | Agent replies, tool calls and stages stream live to the browser | `agents/services/streaming.py` |
+| **Sessions** | 15-min access token in memory, httpOnly rotating refresh cookie, `token_version` revocation | `accounts/tokens.py` |
+| **Roles (RBAC)** | What staff may *do* — permissions grouped into roles | `accounts/rbac.py` |
+| **Entitlements** | What a customer *paid for* — Free vs Pro features and limits | `accounts/entitlements.py` |
+| **Ownership** | Users only ever query their own records | querysets filtered by `request.user` |
+| **2FA & audit log** | TOTP for users (required for staff); append-only log of privileged actions | `accounts/mfa.py`, `accounts/audit.py` |
+| **Quotas** | 50 / 2,000 tool uses per month; 50 / 500 agent runs per day | settings + entitlements |
+| **Payments** | Polar checkout; webhooks set the user's plan | `payments/` |
+| **Rewards** | Coins, streaks, achievements, referrals | `rewards/` |
 
 ## 📦 Quick Start
 
@@ -178,11 +210,15 @@ npm start
 | `AGENTS_MAX_STEPS` | Step budget per agent run (default `6`) |
 | `AGENTS_TOOL_TIMEOUT` | Per-tool timeout, seconds (default `45`) |
 | `AGENTS_ENABLE_MODERATION` | `true` to enable input moderation |
+| `TAVILY_API_KEY` | (Optional) Real web search for agents (or `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`) |
+| `RBAC_REQUIRE_MFA` | `true` (default): staff need a 2FA login for admin actions |
+| `MFA_ENCRYPTION_KEY` | Key for encrypting 2FA secrets — set once and keep it |
+| `ADMIN_URL` / `ADMIN_ALLOWED_IPS` | Django admin path and optional IP allow-list |
 | `POLAR_ACCESS_TOKEN` | Polar API token for payments |
 | `SENDGRID_API_KEY` | SendGrid API key for emails |
 | `SENTRY_DSN` | (Optional) Sentry error tracking DSN |
 
-See `.env.example` for the full list.
+See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every variable and `.env.example` for a template.
 
 ## Testing
 
@@ -207,9 +243,9 @@ cd frontend && npx react-scripts build
 ```
 
 ### Rate Limits
-- Login: 10 requests per 5 minutes
-- Register: 15 requests per hour
-- API endpoints: 100 requests per minute
+- Login: 30 requests/minute per IP · Register: 15/minute · 2FA codes: 10/minute (+ lockout after 5 wrong codes)
+- Public (signed-out) tool trials: 5/day
+- Authenticated API: 2,000 requests/hour per user (plus Redis-backed middleware limits)
 
 ```bash
 # Clear rate limits if needed
@@ -221,7 +257,8 @@ cd backend && python manage.py clear_cache
 ```
 ai-writing-platform/
 ├── backend/
-│   ├── accounts/          # User auth, profiles, referrals
+│   ├── accounts/          # Users, sessions (JWT + cookie), 2FA, roles (RBAC),
+│   │                      #   entitlements (plans), audit log, admin APIs
 │   ├── agents/            # AI Agents: named agents, function-calling loop, MCP tools
 │   │   ├── apps.py        # AppConfig (lazy-loads tool_bindings on ready)
 │   │   ├── models.py      # Agent, Conversation, Message, AgentRun, AgentRunStep,
@@ -246,7 +283,10 @@ ai-writing-platform/
 │   ├── core/              # Django settings, middleware, celery
 │   ├── monitoring/        # Health checks
 │   ├── payments/          # Polar payment integration
-│   ├── research/          # Research assistant module
+│   ├── research/          # Research assistant + web search layer (web_search.py)
+│   ├── community/         # Forum, media attachments, moderation
+│   ├── rewards/           # Coins, achievements, referrals
+│   ├── solutions/         # Done-for-you service requests
 │   ├── tools/             # All 30 AI tool views, models, serializers, admin
 │   │   ├── admin.py       # Full admin registration for all models
 │   │   ├── ai_service.py  # Groq AI integration with client pooling & caching
@@ -274,13 +314,10 @@ ai-writing-platform/
 │   │   ├── store/         # Zustand auth store
 │   │   └── App.tsx        # Lazy-loaded routes + Suspense
 │   └── package.json
-├── docs/
-│   ├── AGENTS.md          # Agentic AI architecture, env vars, tools, workflows, testing
-│   └── ...
+├── docs/                  # Full documentation — start at docs/README.md
 ├── nginx/                 # Nginx configs
 ├── scripts/               # Deployment & setup scripts
 ├── systemd/               # Systemd service files
-├── docs/                  # Additional documentation
 ├── docker-compose.yml
 ├── docker-compose.dev.yml
 └── render.yaml
@@ -294,8 +331,9 @@ The hosted app runs on a free-tier stack:
 - **Frontend** → [Vercel](https://vercel.com) (Create React App). A root `vercel.json` builds the `frontend/` subdir and restricts builds to `main`.
 - **Database** → [Supabase](https://supabase.com) Postgres (via `DATABASE_URL`, session pooler).
 - **Cache/broker** → Render Key Value (Redis).
+- **API proxy** → `vercel.json` rewrites `/api/*` to Render, so the login cookie is first-party in every browser.
 
-Both platforms deploy **only on pushes to `main`**. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for details.
+Both platforms deploy **only on pushes to `main`**. See [docs/HOSTING.md](docs/HOSTING.md) for the hosted setup and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for self-hosting.
 
 Self-host with Docker:
 
@@ -318,6 +356,20 @@ Quick version:
 
 To report a security issue, see **[SECURITY.md](SECURITY.md)** — please do **not** open a public issue.
 
+## 📚 Documentation
+
+| Topic | Doc |
+|---|---|
+| Key concepts | [docs/CONCEPTS.md](docs/CONCEPTS.md) |
+| Architecture & request flows | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Backend / Frontend guides | [docs/BACKEND.md](docs/BACKEND.md) · [docs/FRONTEND.md](docs/FRONTEND.md) |
+| API reference | [docs/API_REFERENCE.md](docs/API_REFERENCE.md) |
+| AI, agents & web search | [docs/AI_AND_LLM.md](docs/AI_AND_LLM.md) · [docs/AGENTS.md](docs/AGENTS.md) |
+| Auth, roles, 2FA | [docs/AUTH_AND_RBAC.md](docs/AUTH_AND_RBAC.md) |
+| Configuration | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
+| Development & testing | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| Hosting & troubleshooting | [docs/HOSTING.md](docs/HOSTING.md) · [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) |
+
 ## 📄 License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
@@ -335,8 +387,12 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 | 30 AI Tools | ✅ Fully implemented |
 | Research Assistant | ✅ Multi-source with knowledge graphs |
 | Payment Integration | ✅ Polar subscriptions |
-| User Auth | ✅ JWT, email verification, password reset |
-| Async Tasks | ✅ Celery + Redis |
+| User Auth | ✅ JWT + httpOnly refresh cookie, email verification, password reset, Google |
+| Roles & Permissions | ✅ Moderator / support / admin roles, audited admin APIs |
+| Two-factor Auth | ✅ TOTP + recovery codes, required for staff |
+| AI Agents | ✅ Tool-calling agents, MCP tools, web search with citations |
+| Teams / Organizations | ⏳ Not yet (single-user accounts) |
+| Async Tasks | ✅ Celery + Redis (inline/eager on the hosted free tier) |
 | Export (PDF/DOCX/MD) | ✅ All tools |
 | Django Admin | ✅ Full model registration |
 | Error Handling | ✅ ErrorBoundary + safe type checking |

@@ -1,0 +1,135 @@
+# Configuration (environment variables)
+
+All backend settings are read from the environment in `backend/core/settings.py`.
+Templates: `.env.example` (root, Docker) and `backend/.env.example`.
+Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-build-time).
+
+**Required in production:** `SECRET_KEY`, `DATABASE_URL`, `GROQ_API_KEY`,
+`ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` / `CSRF_TRUSTED_ORIGINS`, `REDIS_URL`.
+
+## Core
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | dev-only key | Django signing key. Required when `DJANGO_ENV=production` |
+| `DEBUG` | `False` | Never `True` in production |
+| `DJANGO_ENV` | `development` | `production` enables production checks |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | Comma-separated hostnames |
+| `SITE_URL`, `FRONTEND_URL` | `https://montlify.com`, `http://localhost:3000` | Links in emails, redirects |
+| `DJANGO_LOG_LEVEL` | `INFO` | Log level |
+| `SECURE_SSL_REDIRECT` | `False` | Redirect HTTP→HTTPS at Django level |
+
+## Database & cache
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | — | Postgres URL (used when set; e.g. Supabase session pooler) |
+| `DB_NAME` / `DB_USER` / `DB_PASSWORD` / `DB_HOST` / `DB_PORT` | local Postgres | Used when `DATABASE_URL` is empty |
+| `DB_SSL_REQUIRE` | `True` | Require SSL to Postgres |
+| `CONN_MAX_AGE` | `600` | Persistent DB connections (seconds) |
+| `REDIS_URL` | `redis://127.0.0.1:6379/0` | Cache, rate limits, Celery broker/results |
+| `CELERY_TASK_ALWAYS_EAGER` | `False` | `True` runs tasks inline (no worker) — hosted free tier |
+
+## CORS / CSRF
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,...` | Origins allowed to call the API with credentials |
+| `CORS_ALLOW_ALL_ORIGINS` | `False` | Don't enable in production |
+| `CSRF_TRUSTED_ORIGINS` | — | Extra trusted origins (e.g. the Vercel URL) |
+
+## Auth, roles, 2FA
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JWT_ACCESS_MINUTES` | `15` | Access-token lifetime (refresh: 7 days) |
+| `AUTH_REFRESH_COOKIE_SECURE` | `not DEBUG` | `Secure` flag on the refresh cookie |
+| `AUTH_REFRESH_COOKIE_SAMESITE` | `Lax` | SameSite of the refresh cookie |
+| `AUTH_ALLOW_BODY_REFRESH` | `True` | Accept a refresh token in the body (migration of pre-cookie sessions) |
+| `RBAC_REQUIRE_MFA` | `True` | Staff need a 2FA login for privileged actions and the Django admin |
+| `MFA_ENCRYPTION_KEY` | → `SECRET_KEY` | Encrypts 2FA secrets. Set once; changing it breaks enrolled devices |
+| `MFA_MAX_FAILURES` / `MFA_LOCKOUT_SECONDS` | `5` / `900` | 2FA brute-force lockout |
+| `MFA_LOGIN_TOKEN_MAX_AGE` | `300` | Seconds to enter the code after the password step |
+| `ADMIN_URL` | `admin/` | Django admin path |
+| `ADMIN_ALLOWED_IPS` | — | Comma-separated IPs/CIDRs allowed to reach the admin |
+| `GOOGLE_OAUTH_CLIENT_ID` / `_SECRET` | — | Google sign-in |
+
+## AI providers
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | — | **Required.** Primary LLM |
+| `GROQ_API_KEY_1` … `GROQ_API_KEY_10` | — | Extra keys for the load-balanced pool |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Model for tools (`AIService`) |
+| `AI_TIMEOUT` / `AI_MAX_RETRIES` / `AI_CACHE_TTL` | `30` / `3` / `86400` | AIService behaviour |
+| `USE_ASYNC_AI` | `True` | Allow async AI processing via Celery |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | — / `gpt-4o-mini` | Fallback provider; also enables OpenAI moderation |
+| `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | — / `claude-3-5-sonnet-latest` | Fallback provider |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | — / `llama3.1:8b` | Local fallback provider |
+
+## Agents
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `AGENTS_DEFAULT_PROVIDER` | `groq` | Planner provider |
+| `AGENTS_FALLBACK_PROVIDERS` | `groq` | Comma-separated fallback chain |
+| `AGENTS_PLANNER_MODEL` | `openai/gpt-oss-120b` | Planner model |
+| `AGENTS_MAX_STEPS` | `6` | Model calls per user turn |
+| `AGENTS_TOOL_TIMEOUT` | `60` | Default tool timeout (seconds) |
+| `AGENTS_ENABLE_MODERATION` | `True` | Input moderation |
+| `AGENTS_FREE_TIER_DAILY_LIMIT` / `AGENTS_PRO_TIER_DAILY_LIMIT` | `50` / `500` | Runs per day |
+| `AGENTS_MAX_AGENTS_FREE` / `AGENTS_MAX_AGENTS_PRO` | `20` / `100` | Custom agents per user |
+| `AGENTS_HISTORY_MAX_MESSAGES` | `20` | Messages sent to the model |
+| `AGENTS_HISTORY_SUMMARY_BATCH` | `10` | Summary refresh step |
+| `AGENTS_HISTORY_MAX_CHARS` | `24000` | History size cap |
+| `AGENTS_HISTORY_TOOL_RESULT_CHARS` | `1500` | Old tool output cap |
+| `AGENT_*` (e.g. `AGENT_ENCRYPTION_KEY`, `AGENT_MAX_STEPS_PER_RUN`, alerting, SLO) | — | Disabled enterprise control plane only |
+
+## Web search
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `WEB_SEARCH_PROVIDER` | `auto` | `auto`, `tavily`, `brave`, `serper`, `wikipedia` |
+| `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY` | — | Set at least one for real web search |
+| `WEB_SEARCH_TIMEOUT` | `10` | Seconds per search request |
+| `WEB_SEARCH_CACHE_TTL` | `3600` | Result cache (seconds) |
+
+## Payments
+
+| Variable | Purpose |
+|---|---|
+| `POLAR_ACCESS_TOKEN` | Polar API token |
+| `POLAR_WEBHOOK_SECRET` | Verifies Polar webhooks |
+| `POLAR_PRO_MONTHLY_PRODUCT_ID` | Pro product |
+| `POLAR_CUSTOMER_PORTAL_URL` | Billing portal link |
+
+## Email
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SENDGRID_API_KEY` | — | SMTP password for SendGrid |
+| `EMAIL_HOST` / `EMAIL_HOST_USER` | `smtp.sendgrid.net` / `apikey` | SMTP |
+| `DEFAULT_FROM_EMAIL` | `noreply@montlify.com` | Sender |
+
+## Media storage (S3-compatible)
+
+When `AWS_STORAGE_BUCKET_NAME` is set, uploads go to S3-compatible storage
+(AWS S3, Cloudflare R2, Supabase Storage, ...); otherwise local disk.
+Variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAME`,
+`AWS_S3_ENDPOINT_URL`, `AWS_S3_REGION_NAME`, `AWS_S3_CUSTOM_DOMAIN`,
+`AWS_S3_ADDRESSING_STYLE`, `AWS_DEFAULT_ACL`, `AWS_QUERYSTRING_AUTH`.
+
+## Community
+
+`COMMUNITY_MODERATION_NEW_POSTS` (`False`), `COMMUNITY_MAX_ATTACHMENTS_PER_POST` (6),
+`COMMUNITY_MAX_IMAGES_PER_POST` (4), `COMMUNITY_MAX_VIDEOS_PER_POST` (1),
+`COMMUNITY_MAX_IMAGE_BYTES` (10 MB), `COMMUNITY_MAX_VIDEO_BYTES` (100 MB),
+`COMMUNITY_THUMBNAIL_MAX` (640), `COMMUNITY_POST_LIST_CACHE_TTL` (45 s),
+`MARKETPLACE_SUBMISSIONS_ENABLED` (`True`).
+
+## Observability
+
+| Variable | Purpose |
+|---|---|
+| `METRICS_TOKEN` | Bearer token for `/metrics` (403 in production when unset) |
+| `SENTRY_DSN` / `SENTRY_TRACES_SAMPLE_RATE` | Error tracking (`0.05` default sampling) |
