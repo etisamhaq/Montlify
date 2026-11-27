@@ -1061,6 +1061,11 @@ class Conversation(models.Model):
     title = models.CharField(max_length=200, blank=True)
     system_prompt = models.TextField(blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    # Rolling summary of the messages that fell out of the LLM history window
+    # (see agents.services.history). ``summary_message_count`` is how many of
+    # the oldest messages the summary covers.
+    history_summary = models.TextField(blank=True, default='')
+    summary_message_count = models.PositiveIntegerField(default=0)
     last_message_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

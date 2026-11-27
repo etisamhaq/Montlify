@@ -487,11 +487,77 @@ def find_tool(query: str, limit: int = 5) -> Dict[str, Any]:
     return {'tools': out}
 
 
+# ─── Web search & research ────────────────────────────────────────────────
+
+
+@register_tool(
+    name='web_search',
+    description=(
+        'Search the live web and return the top results (title, url, snippet). Use for '
+        'current events, recent facts, statistics, or anything you are not sure about. '
+        'Cite the returned urls in your answer.'
+    ),
+    parameters={
+        'type': 'object',
+        'properties': {
+            'query': {'type': 'string', 'description': 'A focused search query.'},
+            'max_results': {'type': 'integer', 'minimum': 1, 'maximum': 10, 'default': 5},
+        },
+        'required': ['query'],
+    },
+    category='research',
+    timeout_s=30,
+)
+def web_search(query: str, max_results: int = 5) -> Dict[str, Any]:
+    from research.web_search import WebSearchError, search
+
+    try:
+        results = search(query, max_results=max_results)
+    except WebSearchError as exc:
+        return {'query': query, 'results': [], 'error': str(exc)}
+    return {
+        'query': query,
+        'provider': results[0].provider if results else None,
+        'results': [
+            {'title': r.title, 'url': r.url, 'snippet': r.snippet[:600]}
+            for r in results
+        ],
+    }
+
+
+# depth -> (search results to gather, pages to open for full text)
+_RESEARCH_DEPTH = {
+    'quick': (4, 0),
+    'standard': (6, 3),
+    'deep': (8, 5),
+}
+_SOURCE_CHARS = 2500  # per-source text fed to the synthesis prompt
+
+
+def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
+    """Best-effort: pull the first {...} JSON object out of an LLM reply."""
+    import json
+    import re
+
+    if not text:
+        return None
+    cleaned = re.sub(r'^```(?:json)?\s*|\s*```$', '', text.strip())
+    for candidate in (cleaned, cleaned[cleaned.find('{'):cleaned.rfind('}') + 1]):
+        try:
+            data = json.loads(candidate)
+            if isinstance(data, dict):
+                return data
+        except (ValueError, TypeError):
+            continue
+    return None
+
+
 @register_tool(
     name='research_topic',
     description=(
-        'Run a multi-source research task: fetches Wikipedia + web sources and returns '
-        'a structured research brief. Premium tool.'
+        'Research a topic on the live web: searches several sources, reads the top pages and '
+        'returns a cited brief (summary, key points, numbered sources). Use for in-depth or '
+        'fact-heavy questions; for a quick lookup prefer web_search. Premium tool.'
     ),
     parameters={
         'type': 'object',
@@ -505,27 +571,80 @@ def find_tool(query: str, limit: int = 5) -> Dict[str, Any]:
         },
         'required': ['topic'],
     },
-    category='utility',
+    category='research',
     is_premium=True,
-    timeout_s=180,
+    timeout_s=120,
 )
 def research_topic(topic: str, depth: str = 'standard') -> Dict[str, Any]:
-    """Best-effort wrapper. If the research service is unavailable we degrade
-    to a single LLM-only summary so the agent can still progress."""
+    """Search → read top pages → synthesize a brief that cites its sources.
+
+    Uses the research app's search layer and page extractor. It deliberately
+    does not run ``ResearchAIService.conduct_research`` (which needs a saved,
+    user-owned ResearchProject and runs a slow multi-pass pipeline) so it fits
+    inside a chat tool-call budget.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    from research.scraping_service import WebScrapingService
+    from research.web_search import WebSearchError, search
+
+    n_results, n_pages = _RESEARCH_DEPTH.get(depth, _RESEARCH_DEPTH['standard'])
+
     try:
-        from research.services import ResearchService
-        rs = ResearchService()
-        if hasattr(rs, 'quick_research'):
-            return rs.quick_research(topic=topic, depth=depth)
-    except Exception as exc:  # noqa: BLE001
-        logger.info('Research service unavailable, falling back to LLM-only: %s', exc)
-    ai = _ai()
-    msg = [
-        {'role': 'system', 'content': 'You are a research assistant. Produce a JSON brief with keys: summary, key_points (list), sources (list of {title,url}).'},
-        {'role': 'user', 'content': f'Research topic: {topic}. Depth: {depth}.'},
+        results = search(topic, max_results=n_results)
+    except WebSearchError as exc:
+        logger.warning('research_topic search failed: %s', exc)
+        results = []
+
+    if not results:
+        return {
+            'topic': topic,
+            'summary': '',
+            'key_points': [],
+            'sources': [],
+            'note': 'No web sources were found for this topic. Tell the user, and do not '
+                    'present an answer from memory as researched or cited.',
+        }
+
+    # Snippets are the baseline text; open the top pages for fuller content.
+    texts = {r.url: r.snippet for r in results}
+    if n_pages:
+        scraper = WebScrapingService()
+        targets = [r.url for r in results[:n_pages]]
+        with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+            for url, page in zip(targets, pool.map(scraper.extract_text, targets)):
+                body = (page or {}).get('content') or ''
+                if len(body) > len(texts[url]):
+                    texts[url] = body
+
+    sources = [
+        {'id': i, 'title': r.title, 'url': r.url}
+        for i, r in enumerate(results, start=1)
     ]
-    out = ai._generate_completion(msg, max_tokens=1500)
-    return {'summary': out, 'key_points': [], 'sources': []}
+    source_block = '\n\n'.join(
+        f'[{s["id"]}] {s["title"]} ({s["url"]})\n{texts[s["url"]][:_SOURCE_CHARS]}'
+        for s in sources
+    )
+    messages = [
+        {'role': 'system', 'content': (
+            'You are a research assistant. Using ONLY the numbered sources provided, write a '
+            'research brief. Cite sources inline as [n]. If the sources disagree or do not '
+            'cover something, say so. Reply with a JSON object only, with keys: '
+            '"summary" (2-4 paragraphs with [n] citations) and "key_points" (5-8 short '
+            'strings, each with at least one [n] citation).'
+        )},
+        {'role': 'user', 'content': f'Topic: {topic}\n\nSources:\n\n{source_block}'},
+    ]
+    raw = _ai()._generate_completion(messages, temperature=0.3, max_tokens=1800, use_cache=False)
+    parsed = _parse_json_object(raw) or {}
+    key_points = parsed.get('key_points')
+    return {
+        'topic': topic,
+        'summary': parsed.get('summary') or raw,
+        'key_points': key_points if isinstance(key_points, list) else [],
+        'sources': sources,
+        'search_provider': results[0].provider,
+    }
 
 
 def registered_tool_names() -> List[str]:

@@ -254,31 +254,28 @@ class WebScrapingService:
         return min(score, 1.0)  # Cap at 1.0
     
     def search_web(self, query: str, max_results: int = 10) -> List[str]:
-        """Search the web for URLs related to a query"""
-        # Note: In a real implementation, you would use a search API like:
-        # - Google Custom Search API
-        # - Bing Search API
-        # - DuckDuckGo API
-        # For now, we'll return a placeholder
-        
-        urls = []
-        
-        # Wikipedia search
+        """Search the web for URLs related to a query.
+
+        Uses the configured search provider (Tavily / Brave / Serper), falling
+        back to Wikipedia when none is configured — see ``research.web_search``.
+        """
+        from .web_search import WebSearchError, search
+
         try:
-            wiki_results = wikipedia.search(query, results=3)
-            for result in wiki_results:
-                try:
-                    page = wikipedia.page(result)
-                    urls.append(page.url)
-                except:
-                    pass
-        except:
-            pass
-        
-        # In production, add actual web search here
-        # urls.extend(self._search_google(query, max_results - len(urls)))
-        
-        return urls[:max_results]
+            return [r.url for r in search(query, max_results=max_results)]
+        except WebSearchError as e:
+            logger.error(f"Web search failed for {query!r}: {e}")
+            return []
+
+    def extract_text(self, url: str) -> Optional[Dict]:
+        """Fast single-page extraction (no rate-limit sleep, no NLP pass).
+
+        Used by the agent's ``research_topic`` tool, which has a tight time
+        budget; ``scrape_url`` remains the thorough path for research projects.
+        """
+        if not url.startswith(('http://', 'https://')):
+            return None
+        return self._scrape_with_beautifulsoup(url)
     
     def extract_citations(self, source_data: Dict) -> Dict[str, str]:
         """Extract citation information from source data"""

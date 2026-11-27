@@ -381,6 +381,25 @@ AGENTS_PRO_TIER_DAILY_LIMIT = int(os.getenv('AGENTS_PRO_TIER_DAILY_LIMIT', '500'
 AGENTS_MAX_AGENTS_FREE = int(os.getenv('AGENTS_MAX_AGENTS_FREE', '20'))
 AGENTS_MAX_AGENTS_PRO = int(os.getenv('AGENTS_MAX_AGENTS_PRO', '100'))
 
+# Conversation-history budget sent to the LLM on every turn. Older messages
+# beyond the window are folded into a rolling summary stored on the
+# conversation (refreshed in batches, so it costs one small LLM call every
+# AGENTS_HISTORY_SUMMARY_BATCH messages, not every turn).
+AGENTS_HISTORY_MAX_MESSAGES = int(os.getenv('AGENTS_HISTORY_MAX_MESSAGES', '20'))
+AGENTS_HISTORY_SUMMARY_BATCH = int(os.getenv('AGENTS_HISTORY_SUMMARY_BATCH', '10'))
+AGENTS_HISTORY_MAX_CHARS = int(os.getenv('AGENTS_HISTORY_MAX_CHARS', '24000'))
+AGENTS_HISTORY_TOOL_RESULT_CHARS = int(os.getenv('AGENTS_HISTORY_TOOL_RESULT_CHARS', '1500'))
+
+# Web search for the agent's web_search / research_topic tools and the research
+# app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
+# always-available fallback.
+WEB_SEARCH_PROVIDER = os.getenv('WEB_SEARCH_PROVIDER', 'auto')
+TAVILY_API_KEY = os.getenv('TAVILY_API_KEY', '')
+BRAVE_SEARCH_API_KEY = os.getenv('BRAVE_SEARCH_API_KEY', '')
+SERPER_API_KEY = os.getenv('SERPER_API_KEY', '')
+WEB_SEARCH_TIMEOUT = int(os.getenv('WEB_SEARCH_TIMEOUT', '10'))
+WEB_SEARCH_CACHE_TTL = int(os.getenv('WEB_SEARCH_CACHE_TTL', '3600'))
+
 # Optional fallback provider keys
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
