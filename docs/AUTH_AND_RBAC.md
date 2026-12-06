@@ -15,7 +15,7 @@
 |---|---|
 | `moderator` | `moderate_community` |
 | `support` | `manage_service_requests`, `view_user_content` (read-only, every view audited) |
-| `admin` | all of the above + `manage_users`, `manage_user_roles`, `view_audit_log`, `bypass_plan_limits`, `view_api_docs`, `manage_billing_config` |
+| `admin` | all of the above + `manage_users`, `manage_user_roles`, `view_audit_log`, `bypass_plan_limits`, `view_api_docs`, `manage_billing_config`, `view_usage_analytics` |
 | superuser | everything (create with `manage.py createsuperuser`) |
 
 Role definitions are code. `migrate` syncs them to the database (post_migrate),
@@ -84,6 +84,7 @@ TOTP (any authenticator app) with 10 single-use recovery codes. Settings → Sec
 | `POST /api/auth/admin/users/<id>/roles/` | `manage_user_roles` |
 | `POST /api/auth/admin/users/<id>/status/`, `/revoke-sessions/` | `manage_users` |
 | `GET /api/auth/admin/audit-log/` | `view_audit_log` |
+| `GET /api/auth/admin/usage/` | `view_usage_analytics` |
 
 ## Django admin hardening
 

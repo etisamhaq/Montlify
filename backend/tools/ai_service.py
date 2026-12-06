@@ -1,4 +1,6 @@
 from groq import Groq
+
+from . import usage_meter
 from django.conf import settings
 import logging
 from typing import Dict, List, Optional, Tuple
@@ -58,6 +60,7 @@ class AIService:
                     temperature=temperature,
                     max_tokens=max_tokens,
                 )
+                usage_meter.record_completion('groq', self.model, completion)
                 return completion.choices[0].message.content
 
             result = self.client_pool.execute_with_retry(execute)
@@ -79,6 +82,7 @@ class AIService:
                         temperature=temperature,
                         max_tokens=max_tokens,
                     )
+                    usage_meter.record_completion('groq', self.model, completion)
                     return completion.choices[0].message.content
                 except Exception as fallback_error:
                     logger.error(f"Fallback client also failed: {fallback_error}")

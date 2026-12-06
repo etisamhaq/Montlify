@@ -26,6 +26,7 @@ urlpatterns = [
     path('admin/users/<uuid:pk>/status/', admin_views.AdminUserStatusView.as_view(), name='admin_user_status'),
     path('admin/users/<uuid:pk>/revoke-sessions/', admin_views.AdminUserRevokeSessionsView.as_view(), name='admin_user_revoke_sessions'),
     path('admin/audit-log/', admin_views.AuditLogListView.as_view(), name='admin_audit_log'),
+    path('admin/usage/', admin_views.UsageAnalyticsView.as_view(), name='admin_usage'),
 
     # User profile
     path('profile/', views.UserProfileView.as_view(), name='profile'),

@@ -43,6 +43,76 @@ export interface Paginated<T> {
   results: T[];
 }
 
+export interface UsageSummary {
+  total_users: number;
+  new_users: number;
+  active_users: number;
+  tool_runs: number;
+  tool_errors: number;
+  agent_runs: number;
+  agent_failures: number;
+  tokens: number;
+  tool_cost_usd: number;
+  agent_cost_usd: number;
+  total_cost_usd: number;
+  estimated_cost_usd: number;
+  unmetered_tool_runs: number;
+}
+
+export interface UsageDay {
+  date: string;
+  tool_runs: number;
+  agent_runs: number;
+  cost_usd: number;
+}
+
+export interface UsageByTool {
+  name: string;
+  slug: string;
+  runs: number;
+  users: number;
+  errors: number;
+  tokens: number;
+  cost_usd: number;
+  estimated: boolean;
+  avg_seconds: number;
+}
+
+export interface UsageByModel {
+  provider: string;
+  model: string;
+  runs: number;
+  failed: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: number;
+}
+
+export interface UsageByUser {
+  id: string;
+  email: string;
+  name: string;
+  plan: 'free' | 'pro';
+  tool_runs: number;
+  agent_runs: number;
+  tokens: number;
+  cost_usd: number;
+  estimated: boolean;
+  top_tool: string | null;
+  last_active: string | null;
+}
+
+export interface UsageReport {
+  days: number;
+  since: string;
+  generated_at: string;
+  summary: UsageSummary;
+  daily: UsageDay[];
+  tools: UsageByTool[];
+  agent_models: UsageByModel[];
+  users: UsageByUser[];
+}
+
 const qs = (params: Record<string, string | number | undefined>) => {
   const p = new URLSearchParams();
   Object.entries(params).forEach(([k, v]) => {
@@ -69,4 +139,6 @@ export const adminService = {
 
   auditLog: (params: { action?: string; actor?: string; target_id?: string; page?: number }) =>
     apiClient.get<Paginated<AuditEvent>>(`/auth/admin/audit-log/${qs(params)}`),
+
+  usage: (days: number) => apiClient.get<UsageReport>(`/auth/admin/usage/${qs({ days })}`),
 };

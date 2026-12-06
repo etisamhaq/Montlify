@@ -44,6 +44,7 @@ ROLE_PERMISSIONS: Dict[str, List[str]] = {
         'bypass_plan_limits',
         'view_api_docs',
         'manage_billing_config',
+        'view_usage_analytics',
     ],
 }
 

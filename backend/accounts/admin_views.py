@@ -194,3 +194,19 @@ class AuditLogListView(generics.ListAPIView):
         if params.get('target_id'):
             qs = qs.filter(target_id=params['target_id'])
         return qs
+
+
+class UsageAnalyticsView(APIView):
+    """GET /api/auth/admin/usage/?days=30 — who uses what, and what it costs."""
+    permission_classes = [permissions.IsAuthenticated, HasPerm('view_usage_analytics')]
+
+    def get(self, request):
+        from .usage_analytics import MAX_DAYS, build_usage_report
+
+        try:
+            days = int(request.query_params.get('days', 30))
+        except (TypeError, ValueError):
+            return Response({'detail': 'days must be a number.'}, status=400)
+        if not 1 <= days <= MAX_DAYS:
+            return Response({'detail': f'days must be between 1 and {MAX_DAYS}.'}, status=400)
+        return Response(build_usage_report(days))
