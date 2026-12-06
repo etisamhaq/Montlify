@@ -150,3 +150,28 @@ test('counts tokens and cost from tool-call steps that have no visible message',
   expect(answer.completion_tokens).toBe(30);
   expect(answer.cost_usd).toBe('0.0020');
 });
+
+test('labels a skipped repeat tool call in the agent flow', async () => {
+  const stream = makeReadableStream([
+    frame('conversation', { id: 'cid-s', title: 'Skip' }),
+    frame('run_start', { run_id: 'rs', conversation_id: 'cid-s', user_message_id: 'um-s' }),
+    frame('message_start', { step: 1 }),
+    frame('stage', { stage: 'tool', tool: 'web_search', label: 'Calling web_search' }),
+    frame('tool_call', { id: 'tc-s', name: 'web_search', arguments: { query: 'x' } }),
+    frame('tool_result', {
+      id: 'tc-s', name: 'web_search', result: { skipped: true, note: 'repeat' }, duration_ms: 0, error: false,
+    }),
+  ]);
+  (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, body: stream });
+
+  const { result } = renderHook(() => useAgentChat());
+  act(() => {
+    result.current.sendMessage('Hi');
+  });
+  await waitFor(() =>
+    expect(result.current.flowSteps.some((s) => s.label === 'Skipped (repeat)')).toBe(true)
+  );
+  const step = result.current.flowSteps.find((s) => s.label === 'Skipped (repeat)')!;
+  expect(step.status).toBe('complete');
+  expect(step.durationMs).toBeUndefined();
+});

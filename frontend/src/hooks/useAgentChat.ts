@@ -293,15 +293,18 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
             ? { ...t, result: data.result, duration_ms: data.duration_ms, error: data.error }
             : t
         ),
-        flowSteps: state.flowSteps.map((s) =>
-          s.stage === 'tool' && s.tool === data.name && s.status === 'active'
-            ? {
-                ...s,
-                status: data.error ? ('error' as const) : ('complete' as const),
-                durationMs: data.duration_ms,
-              }
-            : s
-        ),
+        flowSteps: state.flowSteps.map((s) => {
+          if (!(s.stage === 'tool' && s.tool === data.name && s.status === 'active')) return s;
+          // The runner skips near-duplicate calls; say so instead of "0.0s".
+          if (data.result && typeof data.result === 'object' && data.result.skipped) {
+            return { ...s, status: 'complete' as const, label: 'Skipped (repeat)', durationMs: undefined };
+          }
+          return {
+            ...s,
+            status: data.error ? ('error' as const) : ('complete' as const),
+            durationMs: data.duration_ms,
+          };
+        }),
       };
     }
     case 'done': {
