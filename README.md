@@ -271,7 +271,7 @@ npm start
 | `AGENTS_MAX_STEPS` | Step budget per agent run (default `6`) |
 | `AGENTS_TOOL_TIMEOUT` | Per-tool timeout, seconds (default `45`) |
 | `AGENTS_ENABLE_MODERATION` | `true` to enable input moderation |
-| `TAVILY_API_KEY` | (Optional) Real web search for agents (or `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`) |
+| `TAVILY_API_KEY` | (Recommended) Real web search for agents (or `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY`). Without one, agents search Wikipedia only |
 | `RBAC_REQUIRE_MFA` | `true` (default): staff need a 2FA login for admin actions |
 | `MFA_ENCRYPTION_KEY` | Key for encrypting 2FA secrets — set once and keep it |
 | `ADMIN_URL` / `ADMIN_ALLOWED_IPS` | Django admin path and optional IP allow-list |

@@ -91,7 +91,7 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | Variable | Default | Purpose |
 |---|---|---|
 | `WEB_SEARCH_PROVIDER` | `auto` | `auto`, `tavily`, `brave`, `serper`, `wikipedia` |
-| `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY` | — | Set at least one for real web search |
+| `TAVILY_API_KEY` / `BRAVE_SEARCH_API_KEY` / `SERPER_API_KEY` | — | Set at least one for real web search (Tavily recommended; free tier). Without any, search uses Wikipedia only and the backend logs a warning |
 | `WEB_SEARCH_TIMEOUT` | `10` | Seconds per search request |
 | `WEB_SEARCH_CACHE_TTL` | `3600` | Result cache (seconds) |
 

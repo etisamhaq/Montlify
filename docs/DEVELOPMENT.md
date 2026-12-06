@@ -9,6 +9,11 @@ cp .env.example .env            # set GROQ_API_KEY; everything else works as-is
 docker compose -f docker-compose.dev.yml up
 ```
 
+For agents that search the real web, also set `TAVILY_API_KEY` (free tier at
+[tavily.com](https://app.tavily.com)). Without it, web search falls back to
+Wikipedia only and agents answer much less well than on the hosted site; the
+backend logs a warning when that happens.
+
 The backend runs `migrate` and `init_db.py` on every start, so the database is
 ready when the backend turns healthy (about two minutes). For an admin account,
 set `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD` in `.env` before the

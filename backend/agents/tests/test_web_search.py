@@ -184,3 +184,24 @@ def test_tools_are_registered():
 
     assert registry.get('web_search').is_premium is False
     assert registry.get('research_topic').is_premium is True
+
+
+def test_wikipedia_only_logs_a_warning_once(monkeypatch, caplog):
+    monkeypatch.setattr(ws, '_warned_wikipedia_only', False)
+    monkeypatch.setattr(ws, '_search_wikipedia', lambda q, n: [])
+    monkeypatch.setitem(ws._PROVIDERS, 'wikipedia', (None, lambda q, n: []))
+    with caplog.at_level('WARNING', logger='research.web_search'):
+        ws.search('first query')
+        ws.search('second query')
+    warnings = [r for r in caplog.records if 'Wikipedia only' in r.getMessage()]
+    assert len(warnings) == 1
+    assert 'TAVILY_API_KEY' in warnings[0].getMessage()
+
+
+def test_no_warning_when_a_real_provider_is_set(settings, monkeypatch, caplog):
+    settings.TAVILY_API_KEY = 'k'
+    monkeypatch.setattr(ws, '_warned_wikipedia_only', False)
+    monkeypatch.setitem(ws._PROVIDERS, 'tavily', ('TAVILY_API_KEY', lambda q, n: []))
+    with caplog.at_level('WARNING', logger='research.web_search'):
+        ws.search('a query')
+    assert not [r for r in caplog.records if 'Wikipedia only' in r.getMessage()]

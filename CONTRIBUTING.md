@@ -53,6 +53,8 @@ npm start
 
 You need a **Groq API key** (`GROQ_API_KEY`) and `GROQ_MODEL=openai/gpt-oss-120b` for AI features to work. Redis is required for caching / the Groq client pool.
 
+If you work on agents, also set a **Tavily key** (`TAVILY_API_KEY`, free tier at [tavily.com](https://app.tavily.com)). Without it, agent web search falls back to Wikipedia only, so agents can't look up products, news or prices and their answers are much weaker than on the hosted site.
+
 ## Branching & workflow
 
 - The default and deploy branch is **`main`** — pushes to `main` auto-deploy to Render (backend) and Vercel (frontend). **Never push directly to `main`.**

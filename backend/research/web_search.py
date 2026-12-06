@@ -192,6 +192,22 @@ def _cache_key(query: str, max_results: int, chain: List[str]) -> str:
     return 'websearch:' + hashlib.sha256(raw.encode('utf-8')).hexdigest()
 
 
+_warned_wikipedia_only = False
+
+
+def _warn_if_wikipedia_only(chain: List[str]) -> None:
+    """Log once per process when no real search provider is configured."""
+    global _warned_wikipedia_only
+    if _warned_wikipedia_only or chain != ['wikipedia']:
+        return
+    _warned_wikipedia_only = True
+    logger.warning(
+        'Web search is using Wikipedia only because no search API key is set. '
+        'Agents will give much weaker answers. Set TAVILY_API_KEY (free tier at '
+        'https://app.tavily.com) or BRAVE_SEARCH_API_KEY / SERPER_API_KEY.'
+    )
+
+
 def search(query: str, max_results: int = 5) -> List[SearchResult]:
     """Search the web and return up to ``max_results`` de-duplicated results.
 
@@ -203,6 +219,7 @@ def search(query: str, max_results: int = 5) -> List[SearchResult]:
         return []
     max_results = max(1, min(int(max_results or 5), 10))
     chain = provider_chain()
+    _warn_if_wikipedia_only(chain)
 
     key = _cache_key(query, max_results, chain)
     try:
