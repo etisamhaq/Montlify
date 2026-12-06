@@ -7,7 +7,7 @@ How Montlify talks to language models, search providers and its own tools.
 | | `AIService` (`tools/ai_service.py`) | `LLMRouter` (`agents/llm.py`) |
 |---|---|---|
 | Used by | Tool endpoints, agent tool handlers, research, workflows | The agent loop (planner) and history summaries |
-| Providers | Groq only | Groq, OpenAI, Anthropic, Ollama (fallback chain) |
+| Providers | Groq only | Groq, then OpenRouter (free models), OpenAI, Anthropic, Ollama (fallback chain) |
 | Model setting | `GROQ_MODEL` | `AGENTS_PLANNER_MODEL` (+ `OPENAI_MODEL`, ...) |
 | Streaming | No | Yes (Groq native; others replay a full answer) |
 | Tool calling | No | Yes (OpenAI-style `tools` / `tool_calls`) |
@@ -34,11 +34,20 @@ Add keys to raise the effective daily token limit of the free Groq tier.
 
 ```
 AGENTS_DEFAULT_PROVIDER=groq
-AGENTS_FALLBACK_PROVIDERS=openai,anthropic,ollama
+AGENTS_FALLBACK_PROVIDERS=openrouter,openai,anthropic,ollama
+OPENROUTER_API_KEY=sk-or-...   # free models; see docs/CONFIGURATION.md
 ```
 
 `LLMRouter` builds the chain `[default, *fallbacks]`, drops providers without
-credentials, and tries them in order. Known limitations:
+credentials, and tries them in order. When another provider follows Groq in
+the chain, Groq fails fast on a rate limit (the SDK's own retry-and-wait is
+turned off for that call) so the router switches within seconds.
+
+OpenRouter is the recommended fallback: its default models are free and
+support tool calling, and `OPENROUTER_FALLBACK_MODELS` is sent as OpenRouter's
+`models` list, so OpenRouter moves on when a free model is busy. Free models
+are shared and rate-limited per account, so treat it as a backup, not the
+main provider. Known limitations:
 
 - A stream that has already sent tokens can't switch provider mid-answer.
 - The Anthropic adapter doesn't convert assistant `tool_calls` into

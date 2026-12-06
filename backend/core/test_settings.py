@@ -87,6 +87,11 @@ STORAGES = {**STORAGES, 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.s
 
 # Groq — force mock mode
 GROQ_API_KEY = ''
+# Never call real fallback providers from tests, even if backend/.env has keys.
+OPENROUTER_API_KEY = ''
+OPENAI_API_KEY = ''
+ANTHROPIC_API_KEY = ''
+OLLAMA_BASE_URL = ''
 
 # Avoid cross-test pollution from cached community feed (LocMem is process-global)
 COMMUNITY_POST_LIST_CACHE_TTL = 0

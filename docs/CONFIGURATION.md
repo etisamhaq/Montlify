@@ -65,6 +65,8 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Model for tools (`AIService`) |
 | `AI_TIMEOUT` / `AI_MAX_RETRIES` / `AI_CACHE_TTL` | `30` / `3` / `86400` | AIService behaviour |
 | `USE_ASYNC_AI` | `True` | Allow async AI processing via Celery |
+| `OPENROUTER_API_KEY` | — | Free fallback provider for agents when Groq is rate-limited or down (Groq then fails fast instead of waiting) |
+| `OPENROUTER_MODEL` / `OPENROUTER_FALLBACK_MODELS` | `nvidia/nemotron-3-ultra-550b-a55b:free` / `nvidia/nemotron-3.5-super-vl:free,openrouter/free` | Free models with tool calling; OpenRouter tries the backups in order |
 | `OPENAI_API_KEY` / `OPENAI_MODEL` | — / `gpt-4o-mini` | Fallback provider; also enables OpenAI moderation |
 | `ANTHROPIC_API_KEY` / `ANTHROPIC_MODEL` | — / `claude-3-5-sonnet-latest` | Fallback provider |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` | — / `llama3.1:8b` | Local fallback provider |
@@ -74,7 +76,7 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | Variable | Default | Purpose |
 |---|---|---|
 | `AGENTS_DEFAULT_PROVIDER` | `groq` | Planner provider |
-| `AGENTS_FALLBACK_PROVIDERS` | `groq` | Comma-separated fallback chain |
+| `AGENTS_FALLBACK_PROVIDERS` | `groq,openrouter` | Comma-separated fallback chain (`groq`, `openrouter`, `openai`, `anthropic`, `ollama`); providers without a key are skipped |
 | `AGENTS_PLANNER_MODEL` | `openai/gpt-oss-120b` | Planner model |
 | `AGENTS_MAX_STEPS` | `6` | Model calls per user turn |
 | `AGENTS_TOOL_TIMEOUT` | `60` | Default tool timeout (seconds) |

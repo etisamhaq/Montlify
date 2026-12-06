@@ -408,7 +408,8 @@ AGENTS_MAX_STEPS = int(os.getenv('AGENTS_MAX_STEPS', '6'))
 AGENTS_TOOL_TIMEOUT = int(os.getenv('AGENTS_TOOL_TIMEOUT', '60'))
 AGENTS_FALLBACK_PROVIDERS = [
     p.strip()
-    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq').split(',')
+    # Providers without a key are skipped, so listing openrouter is harmless.
+    for p in os.getenv('AGENTS_FALLBACK_PROVIDERS', 'groq,openrouter').split(',')
     if p.strip()
 ]
 AGENTS_ENABLE_MODERATION = os.getenv('AGENTS_ENABLE_MODERATION', 'True').lower() == 'true'
@@ -438,6 +439,18 @@ WEB_SEARCH_TIMEOUT = int(os.getenv('WEB_SEARCH_TIMEOUT', '10'))
 WEB_SEARCH_CACHE_TTL = int(os.getenv('WEB_SEARCH_CACHE_TTL', '3600'))
 
 # Optional fallback provider keys
+# OpenRouter: used when Groq fails or is rate-limited. The defaults are free
+# models that handle tool calling; OpenRouter tries the backups in order.
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', '')
+OPENROUTER_MODEL = os.getenv('OPENROUTER_MODEL', 'nvidia/nemotron-3-ultra-550b-a55b:free')
+OPENROUTER_FALLBACK_MODELS = [
+    m.strip()
+    for m in os.getenv(
+        'OPENROUTER_FALLBACK_MODELS', 'nvidia/nemotron-3.5-super-vl:free,openrouter/free',
+    ).split(',')
+    if m.strip()
+]
+OPENROUTER_TIMEOUT = int(os.getenv('OPENROUTER_TIMEOUT', '60'))
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '')
 OPENAI_MODEL = os.getenv('OPENAI_MODEL', 'gpt-4o-mini')
 ANTHROPIC_API_KEY = os.getenv('ANTHROPIC_API_KEY', '')

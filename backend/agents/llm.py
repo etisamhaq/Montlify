@@ -4,7 +4,7 @@ Multi-provider LLM abstraction.
 Goals
 -----
 - One interface for chat completions across providers (Groq today,
-  OpenAI / Anthropic / Ollama as fallbacks). Adding a provider is a
+  OpenRouter / OpenAI / Anthropic / Ollama as fallbacks). Adding a provider is a
   one-class change.
 - Tool calling parity. The runner uses the OpenAI-compatible
   ``messages + tools + tool_choice`` schema; each provider adapts to it.
@@ -58,6 +58,10 @@ _COST_TABLE: Dict[str, Dict[str, Dict[str, Decimal]]] = {
         '__default__':                   {'input': Decimal('0.003'),   'output': Decimal('0.015')},
     },
     'ollama': {
+        '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
+    },
+    # The default OpenRouter models are the free (":free") variants.
+    'openrouter': {
         '__default__':                   {'input': Decimal('0'),       'output': Decimal('0')},
     },
 }
@@ -139,6 +143,9 @@ class BaseLLMProvider:
 
     name: str = ''
     default_model: str = ''
+    # Set by the router when another configured provider follows this one, so
+    # the provider can fail fast (e.g. on a rate limit) instead of waiting.
+    has_fallback: bool = False
 
     def is_configured(self) -> bool:
         raise NotImplementedError
@@ -199,6 +206,14 @@ class GroqProvider(BaseLLMProvider):
     def is_configured(self) -> bool:
         return bool(getattr(settings, 'GROQ_API_KEY', None))
 
+    def _client_for_call(self, client):
+        # The Groq SDK retries rate-limited calls itself, sleeping for as long
+        # as Groq asks (often 10-30 s, several times). With a fallback provider
+        # configured it's faster to give up and let the router switch.
+        if self.has_fallback and hasattr(client, 'with_options'):
+            return client.with_options(max_retries=0)
+        return client
+
     def _kwargs(self, *, messages, tools, tool_choice, temperature, max_tokens, model=None, stream=False):
         kwargs: Dict[str, Any] = {
             'model': model or self.default_model,
@@ -217,7 +232,7 @@ class GroqProvider(BaseLLMProvider):
         params = self._kwargs(**kwargs)
 
         def _execute(client):
-            return client.chat.completions.create(**params)
+            return self._client_for_call(client).chat.completions.create(**params)
 
         completion = self._pool.execute(_execute)
         choice = completion.choices[0]
@@ -244,7 +259,7 @@ class GroqProvider(BaseLLMProvider):
         params = self._kwargs(stream=True, **kwargs)
 
         def _execute(client):
-            return client.chat.completions.create(**params)
+            return self._client_for_call(client).chat.completions.create(**params)
 
         stream = self._pool.execute(_execute)
 
@@ -344,7 +359,10 @@ class OpenAIProvider(BaseLLMProvider):
         if kwargs.get('tools'):
             payload['tools'] = list(kwargs['tools'])
             payload['tool_choice'] = kwargs.get('tool_choice', 'auto')
+        payload.update(self._extra_payload())
         completion = self._client.chat.completions.create(**payload)
+        if not getattr(completion, 'choices', None):
+            raise LLMError(f'{self.name} returned no choices')
         choice = completion.choices[0]
         msg = choice.message
         tool_calls: List[ToolCall] = []
@@ -362,8 +380,63 @@ class OpenAIProvider(BaseLLMProvider):
             prompt_tokens=getattr(usage, 'prompt_tokens', 0) or 0,
             completion_tokens=getattr(usage, 'completion_tokens', 0) or 0,
             provider=self.name,
-            model=model,
+            model=self._served_model(completion, model),
         )
+
+    def _extra_payload(self) -> Dict[str, Any]:
+        return {}
+
+    def _served_model(self, completion, requested: str) -> str:
+        return requested
+
+
+# ─── OpenRouter ──────────────────────────────────────────────────────────
+
+
+class OpenRouterProvider(OpenAIProvider):
+    """OpenRouter: one OpenAI-compatible API in front of many models.
+
+    The defaults are free (":free") models, which makes it a no-cost fallback
+    when Groq is rate-limited. ``OPENROUTER_FALLBACK_MODELS`` are passed as
+    OpenRouter's ``models`` list, so OpenRouter itself tries the next model
+    when one is busy (free models are shared and often rate-limited).
+    """
+
+    name = 'openrouter'
+    BASE_URL = 'https://openrouter.ai/api/v1'
+
+    def __init__(self) -> None:
+        self.default_model = getattr(settings, 'OPENROUTER_MODEL', '') or 'openrouter/free'
+        self._client = None
+        if self.is_configured():
+            try:
+                from openai import OpenAI
+                self._client = OpenAI(
+                    api_key=settings.OPENROUTER_API_KEY,
+                    base_url=self.BASE_URL,
+                    max_retries=1,
+                    timeout=getattr(settings, 'OPENROUTER_TIMEOUT', 60),
+                    default_headers={
+                        # Optional attribution headers OpenRouter shows in its dashboard.
+                        'HTTP-Referer': getattr(settings, 'FRONTEND_URL', '') or 'https://www.montlify.com',
+                        'X-Title': 'Montlify',
+                    },
+                )
+            except Exception as exc:  # pragma: no cover - SDK optional
+                logger.info('OpenAI SDK unavailable for OpenRouter: %s', exc)
+
+    def is_configured(self) -> bool:
+        return bool(getattr(settings, 'OPENROUTER_API_KEY', ''))
+
+    def _extra_payload(self) -> Dict[str, Any]:
+        backups = [m for m in getattr(settings, 'OPENROUTER_FALLBACK_MODELS', []) if m and m != self.default_model]
+        if not backups:
+            return {}
+        return {'extra_body': {'models': [self.default_model, *backups]}}
+
+    def _served_model(self, completion, requested: str) -> str:
+        # With a models list, OpenRouter reports which model actually answered.
+        return getattr(completion, 'model', None) or requested
 
 
 # ─── Anthropic ───────────────────────────────────────────────────────────
@@ -507,6 +580,7 @@ class OllamaProvider(BaseLLMProvider):
 _PROVIDER_CLASSES: Dict[str, type] = {
     'groq': GroqProvider,
     'openai': OpenAIProvider,
+    'openrouter': OpenRouterProvider,
     'anthropic': AnthropicProvider,
     'ollama': OllamaProvider,
 }
@@ -540,7 +614,10 @@ class LLMRouter:
         return self._cache[name]
 
     def configured_chain(self) -> List[BaseLLMProvider]:
-        return [self._provider(n) for n in self.chain if self._provider(n).is_configured()]
+        chain = [self._provider(n) for n in self.chain if self._provider(n).is_configured()]
+        for i, provider in enumerate(chain):
+            provider.has_fallback = i < len(chain) - 1
+        return chain
 
     def chat(self, **kwargs) -> LLMResponse:
         last_exc: Optional[Exception] = None
