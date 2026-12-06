@@ -56,6 +56,11 @@ interface ChatState {
   status: ChatStatus;
   error: string | null;
   lastRunId: string | null;
+  /**
+   * Tokens and cost of streamed steps that have no visible message (tool-call
+   * turns). Steps with text carry their usage on the message itself.
+   */
+  liveUsage: { prompt: number; completion: number; cost: number };
 }
 
 type Action =
@@ -78,6 +83,7 @@ const initialState: ChatState = {
   status: 'idle',
   error: null,
   lastRunId: null,
+  liveUsage: { prompt: 0, completion: 0, cost: 0 },
 };
 
 /**
@@ -216,23 +222,43 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
     case 'message_end': {
       // Flush the streaming buffer into a real assistant message
       // (only if we actually got text — pure tool-call turns yield no tokens).
-      const data = event.data as { message_id: string; has_tool_calls: boolean };
-      if (!state.streamingText && !data.has_tool_calls) return state;
-      const newMessages = state.streamingText
-        ? [
+      const data = event.data as {
+        message_id: string;
+        has_tool_calls: boolean;
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        cost_usd?: string;
+      };
+      const prompt = data.prompt_tokens || 0;
+      const completion = data.completion_tokens || 0;
+      const cost = parseFloat(data.cost_usd || '0') || 0;
+      if (state.streamingText) {
+        return {
+          ...state,
+          messages: [
             ...state.messages,
             {
               id: data.message_id || `tmp-${Date.now()}`,
               role: 'assistant' as const,
               content: state.streamingText,
               created_at: new Date().toISOString(),
+              prompt_tokens: prompt,
+              completion_tokens: completion,
+              cost_usd: data.cost_usd,
             },
-          ]
-        : state.messages;
+          ],
+          streamingText: '',
+          status: data.has_tool_calls ? 'thinking' : state.status,
+        };
+      }
+      // No text (a tool-call turn): keep its usage so the totals stay right.
       return {
         ...state,
-        messages: newMessages,
-        streamingText: '',
+        liveUsage: {
+          prompt: state.liveUsage.prompt + prompt,
+          completion: state.liveUsage.completion + completion,
+          cost: state.liveUsage.cost + cost,
+        },
         status: data.has_tool_calls ? 'thinking' : state.status,
       };
     }

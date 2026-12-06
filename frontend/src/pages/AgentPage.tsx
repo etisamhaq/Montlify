@@ -573,12 +573,14 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
   const tokens = useMemo(() => {
     const p = chat.messages.reduce((sum, m) => sum + (m.prompt_tokens || 0), 0);
     const c = chat.messages.reduce((sum, m) => sum + (m.completion_tokens || 0), 0);
-    return { prompt: p, completion: c };
-  }, [chat.messages]);
+    return { prompt: p + chat.liveUsage.prompt, completion: c + chat.liveUsage.completion };
+  }, [chat.messages, chat.liveUsage]);
 
   const cost = useMemo(
-    () => chat.messages.reduce((sum, m) => sum + parseFloat(m.cost_usd || '0'), 0),
-    [chat.messages]
+    () =>
+      chat.messages.reduce((sum, m) => sum + parseFloat(m.cost_usd || '0'), 0) +
+      chat.liveUsage.cost,
+    [chat.messages, chat.liveUsage]
   );
 
   const usage = usageQ.data;

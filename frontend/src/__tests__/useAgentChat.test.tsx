@@ -112,3 +112,41 @@ test('stream errors put the hook into error state', async () => {
   await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 2000 });
   expect(result.current.error).toMatch(/boom|HTTP 500/);
 });
+
+test('counts tokens and cost from tool-call steps that have no visible message', async () => {
+  const stream = makeReadableStream([
+    frame('conversation', { id: 'cid-u', title: 'Usage' }),
+    frame('run_start', { run_id: 'ru', conversation_id: 'cid-u', user_message_id: 'um-u' }),
+    frame('message_start', { step: 1 }),
+    frame('tool_call', { id: 'tc-u', name: 'web_search', arguments: { query: 'x' } }),
+    frame('message_end', {
+      message_id: 'am-u1', has_tool_calls: true,
+      prompt_tokens: 100, completion_tokens: 20, cost_usd: '0.0010',
+    }),
+    frame('tool_result', { id: 'tc-u', name: 'web_search', result: 'r', duration_ms: 5, error: false }),
+    frame('message_start', { step: 2 }),
+    frame('token', { delta: 'Answer' }),
+    frame('message_end', {
+      message_id: 'am-u2', has_tool_calls: false,
+      prompt_tokens: 150, completion_tokens: 30, cost_usd: '0.0020',
+    }),
+    frame('done', { status: 'completed', run_id: 'ru', final_output: 'Answer' }),
+  ]);
+  (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: true, body: stream });
+
+  const { result } = renderHook(() => useAgentChat());
+  act(() => {
+    result.current.sendMessage('Hi');
+  });
+  await waitFor(() => expect(result.current.status).toBe('idle'), { timeout: 2000 });
+
+  // The tool-call step has no message, so its usage is kept in liveUsage...
+  expect(result.current.liveUsage.prompt).toBe(100);
+  expect(result.current.liveUsage.completion).toBe(20);
+  expect(result.current.liveUsage.cost).toBeCloseTo(0.001);
+  // ...and the text step carries its usage on the assistant message.
+  const answer = result.current.messages[result.current.messages.length - 1];
+  expect(answer.prompt_tokens).toBe(150);
+  expect(answer.completion_tokens).toBe(30);
+  expect(answer.cost_usd).toBe('0.0020');
+});
