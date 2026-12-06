@@ -25,6 +25,10 @@ TOP_USERS = 50
 User = get_user_model()
 
 
+
+# Agent run statuses counted as failures on the dashboard.
+FAILED_RUN_STATUSES = ['failed', 'moderation_blocked', 'no_answer']
+
 def _legacy_cost(chars) -> Decimal:
     """Estimated cost of un-metered rows: chars -> tokens, split evenly in/out."""
     from agents.llm import estimate_cost_usd
@@ -76,7 +80,7 @@ def build_usage_report(days: int = 30) -> dict:
     tool_tokens, tool_cost, estimated_cost = _tool_costs(tool_totals)
     agent_totals = agent_qs.aggregate(
         runs=Count('id'),
-        failed=Count('id', filter=Q(status__in=['failed', 'moderation_blocked'])),
+        failed=Count('id', filter=Q(status__in=FAILED_RUN_STATUSES)),
         prompt_tokens=Sum('total_prompt_tokens'),
         completion_tokens=Sum('total_completion_tokens'),
         cost=Sum('total_cost_usd'),
@@ -147,7 +151,7 @@ def build_usage_report(days: int = 30) -> dict:
     models = []
     for row in agent_qs.values('provider', 'model').annotate(
             runs=Count('id'),
-            failed=Count('id', filter=Q(status__in=['failed', 'moderation_blocked'])),
+            failed=Count('id', filter=Q(status__in=FAILED_RUN_STATUSES)),
             prompt_tokens=Sum('total_prompt_tokens'),
             completion_tokens=Sum('total_completion_tokens'),
             cost=Sum('total_cost_usd')).order_by('-cost', '-runs'):

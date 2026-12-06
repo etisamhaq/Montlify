@@ -1178,6 +1178,8 @@ class AgentRun(models.Model):
         ('failed', 'failed'),
         ('moderation_blocked', 'moderation_blocked'),
         ('cancelled', 'cancelled'),
+        # Finished its steps without writing an answer.
+        ('no_answer', 'no_answer'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

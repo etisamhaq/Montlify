@@ -74,4 +74,6 @@ def test_frequent_group_runs(cron_on, monkeypatch):
     monkeypatch.setattr('tools.tasks.get_client_pool', lambda: pool)  # avoids Redis
     resp = post('frequent', 's3cret')
     assert resp.status_code == 200, resp.content
-    assert set(resp.json()['jobs']) == {'accounts.tasks.check_usage_limits', 'tools.monitor_api_keys'}
+    assert set(resp.json()['jobs']) == {
+        'accounts.tasks.check_usage_limits', 'tools.monitor_api_keys', 'agents.tasks.cleanup_stuck_runs',
+    }

@@ -82,12 +82,17 @@ class HeartbeatStream:
 def safe_event_stream(builder: Callable[[], Iterator[Dict[str, Any]]]) -> Iterator[str]:
     """Convert a generator of ``{type, data}`` dicts into SSE frames, with
     a final ``error`` frame if anything raises mid-stream."""
+    events = builder()
     try:
-        for event in builder():
+        for event in events:
             evt_type = event.get('type', 'message')
             yield format_sse(evt_type, event.get('data'))
     except GeneratorExit:
-        # Client disconnected mid-stream; nothing to do.
+        # Client disconnected mid-stream: close the inner generator now so it
+        # can record the interruption (the agent runner marks the run cancelled).
+        close = getattr(events, 'close', None)
+        if close:
+            close()
         return
     except Exception as exc:  # noqa: BLE001
         logger.exception('SSE stream failed: %s', exc)

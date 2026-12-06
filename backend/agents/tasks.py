@@ -43,3 +43,27 @@ def cleanup_stale_conversations(self, *, age_days: int | None = None):
 
     archived_count = qs.update(archived_at=timezone.now())
     return {'archived': archived_count, 'cutoff': cutoff.isoformat()}
+
+
+@shared_task(bind=True, name='agents.tasks.cleanup_stuck_runs')
+def cleanup_stuck_runs(self, *, older_than_minutes: int | None = None):
+    """Mark agent runs that never finished as failed.
+
+    A run normally ends as completed, failed, cancelled or no_answer. If the
+    server restarts mid-run (a deploy, or Render's free instance sleeping), no
+    code gets to record that and the run stays 'running' forever, which skews
+    the usage stats. Runs take seconds to a few minutes, so anything still
+    'running' after ``older_than_minutes`` (default 15) is treated as lost.
+    """
+    from agents.models import AgentRun
+
+    minutes = older_than_minutes if older_than_minutes is not None else getattr(
+        settings, 'AGENTS_STUCK_RUN_MINUTES', 15,
+    )
+    cutoff = timezone.now() - timedelta(minutes=minutes)
+    fixed = AgentRun.objects.filter(status='running', started_at__lt=cutoff).update(
+        status='failed',
+        error_message='Interrupted: the run never finished (server restart or lost connection)',
+        finished_at=timezone.now(),
+    )
+    return {'marked_failed': fixed, 'cutoff': cutoff.isoformat()}

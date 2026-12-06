@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from agents.llm import ToolCall
-from agents.models import Conversation, Message
+from agents.models import AgentRun, Conversation, Message
 from agents.registry import AgentTool, registry
 from agents.services.runner import AgentRunner
 
@@ -150,8 +150,10 @@ def test_max_steps_safeguard(user, fake_router):
         user=user, conversation=conv, user_message='hi', stream=True,
     ))
     assert events[-1]['type'] == 'done'
-    # Step budget exhausted but the run still completes deterministically.
-    assert events[-1]['data']['status'] == 'completed'
+    # Step budget exhausted without any text: the run finishes deterministically
+    # and is recorded as 'no_answer', not as a success.
+    assert events[-1]['data']['status'] == 'no_answer'
+    assert AgentRun.objects.get(id=events[-1]['data']['run_id']).status == 'no_answer'
 
 
 def test_moderation_blocks_request(monkeypatch, user, fake_router):
@@ -199,3 +201,96 @@ def test_last_step_forces_final_answer(user, fake_router):
     assert any(m['role'] == 'user' and m['content'].startswith('Result of loop_tool') for m in sent)
     assert events[-1]['data']['status'] == 'completed'
     assert events[-1]['data']['final_output'] == 'Here is what I found.'
+
+
+def test_repeated_tool_call_is_skipped(user, fake_router):
+    # The same search twice (only plural/punctuation differ) runs the tool once.
+    calls = []
+    registry.register(AgentTool(
+        name='search_tool', description='search',
+        parameters={'type': 'object', 'properties': {'query': {'type': 'string'}, 'max_results': {'type': 'integer'}}},
+        handler=lambda query, max_results=5: calls.append(query) or 'results',
+    ))
+    fake_router.script = [
+        FakeRouterScript(tool_calls=[ToolCall(id='a', name='search_tool', arguments={'query': 'best laptops under $1000'})],
+                         finish_reason='tool_calls'),
+        FakeRouterScript(tool_calls=[ToolCall(id='b', name='search_tool', arguments={'query': 'Best laptop under 1000', 'max_results': 10})],
+                         finish_reason='tool_calls'),
+        FakeRouterScript(tool_calls=[ToolCall(id='c', name='search_tool', arguments={'query': 'battery life of tablets'})],
+                         finish_reason='tool_calls'),
+        FakeRouterScript(content='done', finish_reason='stop'),
+    ]
+    conv = Conversation.objects.create(user=user, title='t')
+    events = _drain(AgentRunner(max_steps=6, router=fake_router).run(
+        user=user, conversation=conv, user_message='hi', stream=True,
+    ))
+    assert calls == ['best laptops under $1000', 'battery life of tablets']
+    results = [e['data'] for e in events if e['type'] == 'tool_result']
+    assert results[1]['result']['skipped'] is True
+    assert events[-1]['data']['status'] == 'completed'
+
+
+def test_message_end_reports_step_usage(user, fake_router):
+    fake_router.script = [FakeRouterScript(content='hello', finish_reason='stop',
+                                           prompt_tokens=12, completion_tokens=5)]
+    conv = Conversation.objects.create(user=user, title='t')
+    events = _drain(AgentRunner(router=fake_router).run(
+        user=user, conversation=conv, user_message='hi', stream=True,
+    ))
+    end = next(e['data'] for e in events if e['type'] == 'message_end')
+    assert end['prompt_tokens'] == 12 and end['completion_tokens'] == 5
+    assert 'cost_usd' in end
+
+
+def test_client_disconnect_marks_run_cancelled(user, fake_router):
+    fake_router.script = [FakeRouterScript(content='hello', finish_reason='stop')]
+    conv = Conversation.objects.create(user=user, title='t')
+    gen = AgentRunner(router=fake_router).run(user=user, conversation=conv, user_message='hi', stream=True)
+    run_id = None
+    for evt in gen:
+        if evt['type'] == 'run_start':
+            run_id = evt['data']['run_id']
+        if evt['type'] == 'message_start':
+            break
+    gen.close()  # what the server does when the client goes away
+    run = AgentRun.objects.get(id=run_id)
+    assert run.status == 'cancelled'
+    assert run.finished_at is not None
+
+
+def test_safe_event_stream_closes_inner_generator_on_disconnect():
+    from agents.services.streaming import safe_event_stream
+
+    closed = []
+
+    def inner():
+        try:
+            yield {'type': 'a', 'data': {}}
+            yield {'type': 'b', 'data': {}}
+        except GeneratorExit:
+            closed.append(True)
+            raise
+
+    outer = safe_event_stream(inner)
+    next(outer)
+    outer.close()
+    assert closed == [True]
+
+
+def test_cleanup_stuck_runs_marks_old_running_runs_failed(user):
+    from datetime import timedelta
+    from django.utils import timezone
+    from agents.tasks import cleanup_stuck_runs
+
+    conv = Conversation.objects.create(user=user, title='t')
+    old = AgentRun.objects.create(user=user, conversation=conv, user_input='x', status='running')
+    AgentRun.objects.filter(id=old.id).update(started_at=timezone.now() - timedelta(hours=2))
+    fresh = AgentRun.objects.create(user=user, conversation=conv, user_input='y', status='running')
+    done = AgentRun.objects.create(user=user, conversation=conv, user_input='z', status='completed')
+    AgentRun.objects.filter(id=done.id).update(started_at=timezone.now() - timedelta(hours=2))
+
+    assert cleanup_stuck_runs.run()['marked_failed'] == 1
+    old.refresh_from_db(); fresh.refresh_from_db(); done.refresh_from_db()
+    assert old.status == 'failed' and 'Interrupted' in old.error_message and old.finished_at
+    assert fresh.status == 'running'
+    assert done.status == 'completed'

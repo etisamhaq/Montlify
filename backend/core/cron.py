@@ -27,6 +27,7 @@ def _jobs():
         'frequent': [
             accounts_tasks.check_usage_limits,
             tools_tasks.monitor_api_keys,
+            agents_tasks.cleanup_stuck_runs,
         ],
         # Once a day
         'daily': [

@@ -40,6 +40,11 @@ app.conf.beat_schedule = {
         'task': 'agents.tasks.cleanup_stale_conversations',
         'schedule': crontab(minute=0, hour=3),
     },
+    # Mark runs left 'running' by a restart or lost connection as failed.
+    'agents-cleanup-stuck-runs': {
+        'task': 'agents.tasks.cleanup_stuck_runs',
+        'schedule': crontab(minute='*/30'),
+    },
 
     # ── Tools maintenance ─────────────────────────────────────────────────
     # Monitor Groq API keys (rate limit / circuit breaker state) every 5 minutes.

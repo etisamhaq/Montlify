@@ -29,11 +29,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from django.conf import settings
 from django.db import transaction
@@ -137,6 +138,54 @@ def _flatten_tool_history(messages: List[Dict[str, Any]], *, max_result_chars: i
     return out
 
 
+def _call_signature(name: str, arguments: Any) -> Tuple[str, frozenset]:
+    """A loose fingerprint of a tool call, used to spot near-duplicates.
+
+    Text arguments are lower-cased and split into words (punctuation and a
+    trailing plural "s" dropped), so "best laptops under $1000" and "best
+    laptop under 1000" look alike.
+    """
+    words: set = set()
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for k, v in value.items():
+                walk(v)
+        elif isinstance(value, (list, tuple)):
+            for v in value:
+                walk(v)
+        elif isinstance(value, str):
+            # Only text counts: options like max_results=5 vs 10 don't make
+            # a search different.
+            for w in re.findall(r'[a-z0-9]+', value.lower()):
+                words.add(w[:-1] if len(w) > 3 and w.endswith('s') else w)
+
+    walk(arguments or {})
+    return name, frozenset(words)
+
+
+def _is_repeat(sig: Tuple[str, frozenset], seen: List[Tuple[str, frozenset]],
+               threshold: float = 0.8) -> bool:
+    """True if ``sig`` is the same tool with (nearly) the same words as a past call."""
+    name, words = sig
+    for prev_name, prev_words in seen:
+        if prev_name != name:
+            continue
+        if words == prev_words:
+            return True
+        union = words | prev_words
+        if union and len(words & prev_words) / len(union) >= threshold:
+            return True
+    return False
+
+
+REPEAT_CALL_NOTE = (
+    "Skipped: you already called this tool with nearly the same input in this "
+    "run, and its result is above. Do not repeat it. Use what you have, try a "
+    "clearly different query or tool, or write your answer."
+)
+
+
 def _coerce_tool_args(tool: AgentTool, args: Dict[str, Any]) -> Dict[str, Any]:
     """Coerce string-encoded numbers/booleans to their declared JSON-Schema type.
 
@@ -201,6 +250,8 @@ def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> 
         tools = [t for t in tools if t.name in allowed]
     return tools
 
+
+NO_ANSWER_TEXT = '[Agent reached max steps without producing a final answer]'
 
 FINAL_STEP_PROMPT = (
     "You have used all of your tool steps. Do not call any more tools. "
@@ -302,6 +353,7 @@ class AgentRunner:
         total_cost = Decimal('0')
         steps_done = 0
         final_text = ''
+        seen_calls: List[Tuple[str, frozenset]] = []
         provider_name = ''
         model_name = ''
 
@@ -436,6 +488,9 @@ class AgentRunner:
                 yield {'type': 'message_end', 'data': {
                     'message_id': str(assistant_msg.id),
                     'has_tool_calls': bool(tool_calls),
+                    'prompt_tokens': step_tokens['prompt'],
+                    'completion_tokens': step_tokens['completion'],
+                    'cost_usd': str(step_cost),
                 }}
 
                 # Append model message to working history.
@@ -463,7 +518,13 @@ class AgentRunner:
                     }}
                     tool = tool_index.get(call.name)
                     t0 = time.monotonic()
-                    if tool is None:
+                    sig = _call_signature(call.name, call.arguments)
+                    if tool is not None and _is_repeat(sig, seen_calls):
+                        # Near-duplicate of an earlier call: don't spend time
+                        # and tokens running it again.
+                        result_payload = {'skipped': True, 'note': REPEAT_CALL_NOTE}
+                        is_error = False
+                    elif tool is None:
                         result_payload = {'error': f'Unknown tool: {call.name}'}
                         is_error = True
                     else:
@@ -473,6 +534,7 @@ class AgentRunner:
                                 conversation_id=str(conversation.id),
                                 run_id=str(run.id),
                             )
+                            seen_calls.append(sig)
                             tool_result = _execute_tool(tool, call.arguments, ctx)
                             result_payload = self._serialize_tool_result(tool_result)
                             is_error = False
@@ -511,17 +573,22 @@ class AgentRunner:
                     }}
             else:
                 # Step budget exhausted without final answer.
-                final_text = final_text or '[Agent reached max steps without producing a final answer]'
+                final_text = final_text or ''
 
+            # A run that ends without any text is not a success: record it as
+            # 'no_answer' so the usage dashboard counts it with the failures.
+            status = 'completed' if final_text.strip() else 'no_answer'
+            if status == 'no_answer':
+                final_text = NO_ANSWER_TEXT
             run.final_output = final_text
             run.provider = provider_name or settings.AGENTS_DEFAULT_PROVIDER
             run.model = model_name or settings.AGENTS_PLANNER_MODEL
             # mark_finished only saves status/error/finished_at, so persist the
             # output/provider/model explicitly first.
             run.save(update_fields=['final_output', 'provider', 'model'])
-            run.mark_finished('completed')
+            run.mark_finished(status)
             yield {'type': 'done', 'data': {
-                'status': 'completed',
+                'status': status,
                 'run_id': str(run.id),
                 'final_output': final_text,
                 'prompt_tokens': total_prompt,
@@ -529,6 +596,12 @@ class AgentRunner:
                 'cost_usd': str(total_cost),
                 'steps': steps_done,
             }}
+        except GeneratorExit:
+            # The client went away mid-run (closed the tab, pressed Stop, lost
+            # the connection). Record it so the run doesn't stay 'running'.
+            if run.status == 'running':
+                run.mark_finished('cancelled', error='Client disconnected before the run finished')
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception('Agent run %s failed: %s', run.id, exc)
             run.error_message = str(exc)
