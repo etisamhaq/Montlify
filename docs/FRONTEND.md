@@ -40,7 +40,7 @@ frontend/src/
   `/reset-password`, `/verify-email`.
 - Signed-in (`PrivateRoute`): `/dashboard`, `/tools`, `/tools/:slug`, `/history`,
   `/agents`, `/chat`, `/profile`, `/referrals`, `/marketplace`, community editing.
-- Staff (`RequirePermission`): `/admin/users`, `/admin/audit-log`,
+- Staff (`RequirePermission`): `/admin/users`, `/admin/audit-log`, `/admin/usage` (usage & costs),
   `/admin/service-requests`.
 
 ## Session handling

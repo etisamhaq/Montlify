@@ -32,6 +32,7 @@ from research.serializers import StartResearchSerializer
 from research.models import ResearchProject
 from research.tasks import conduct_research_task
 from .ai_service import AIService
+from . import usage_meter
 from .permissions import HasUsageQuota
 
 logger = logging.getLogger(__name__)
@@ -189,6 +190,11 @@ class BaseToolView(APIView):
     permission_classes = [permissions.IsAuthenticated]
     tool_slug = None
 
+    def initial(self, request, *args, **kwargs):
+        # Start a fresh LLM usage meter for this request (read in create_usage_record).
+        usage_meter.reset()
+        super().initial(request, *args, **kwargs)
+
     def get_tool(self):
         return get_object_or_404(Tool, slug=self.tool_slug, is_active=True)
 
@@ -250,6 +256,20 @@ class BaseToolView(APIView):
         if not user.is_authenticated:
             return None
 
+        meter = usage_meter.current()
+        if meter is not None:
+            # Real token counts from the LLM (0 when the result came from cache).
+            usage_fields = dict(
+                metered=True,
+                model=meter.model,
+                prompt_tokens=meter.prompt_tokens,
+                completion_tokens=meter.completion_tokens,
+                cost_usd=meter.cost_usd,
+                tokens_used=meter.total_tokens,
+            )
+        else:
+            usage_fields = dict(tokens_used=len(str(input_data)) + len(str(output_data or "")))
+
         usage = ToolUsage.objects.create(
             user=user,
             tool=tool,
@@ -257,7 +277,7 @@ class BaseToolView(APIView):
             output_data=output_data if not error_message else None,
             processing_time=processing_time,
             error_message=error_message,
-            tokens_used=len(str(input_data)) + len(str(output_data or ""))  # Simple estimation
+            **usage_fields,
         )
 
         # Only count successful requests toward usage limits

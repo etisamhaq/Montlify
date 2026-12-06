@@ -32,6 +32,7 @@ permission (and 2FA when `RBAC_REQUIRE_MFA` is on).
 | POST | `admin/users/<id>/status/` | `manage_users` | `{is_active}` (deactivation signs out) |
 | POST | `admin/users/<id>/revoke-sessions/` | `manage_users` | Sign a user out everywhere |
 | GET | `admin/audit-log/?action=&actor=&target_id=` | `view_audit_log` | Audit events |
+| GET | `admin/usage/?days=30` (1–365) | `view_usage_analytics` | Usage & cost report: summary, daily series, by tool, by agent model, top 50 users by cost |
 
 ## Tools — `/api/tools/`
 

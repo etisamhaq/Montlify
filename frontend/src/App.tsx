@@ -75,6 +75,7 @@ const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequ
 const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
 const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
+const UsageDashboardPage = lazy(() => import('./pages/admin/UsageDashboardPage'));
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
@@ -196,6 +197,7 @@ function App() {
                             <Route path="/admin/service-requests" element={<RequirePermission anyOf={['manage_service_requests']}><AdminServiceRequestsPage /></RequirePermission>} />
                             <Route path="/admin/users" element={<RequirePermission anyOf={['manage_users']}><AdminUsersPage /></RequirePermission>} />
                             <Route path="/admin/audit-log" element={<RequirePermission anyOf={['view_audit_log']}><AuditLogPage /></RequirePermission>} />
+                            <Route path="/admin/usage" element={<RequirePermission anyOf={['view_usage_analytics']}><UsageDashboardPage /></RequirePermission>} />
                           </Route>
                         </Route>
 

@@ -18,16 +18,17 @@ import { useAuthStore } from '../store/authStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { AppPermission } from '../types/auth';
 import { ShieldCheckIcon as AdminIcon } from '@heroicons/react/24/outline';
+import { useTheme } from '../contexts/ThemeContext';
+import CoinDisplay from './rewards/CoinDisplay';
 
 // Staff links, shown only to users holding a matching permission (UI hint;
 // the API enforces access).
 const ADMIN_LINKS: { to: string; label: string; anyOf: AppPermission[] }[] = [
   { to: '/admin/users', label: 'Users & roles', anyOf: ['manage_users'] },
   { to: '/admin/audit-log', label: 'Audit log', anyOf: ['view_audit_log'] },
+  { to: '/admin/usage', label: 'Usage & costs', anyOf: ['view_usage_analytics'] },
   { to: '/admin/service-requests', label: 'Service requests', anyOf: ['manage_service_requests'] },
 ];
-import { useTheme } from '../contexts/ThemeContext';
-import CoinDisplay from './rewards/CoinDisplay';
 
 const solutionItems = [
   {

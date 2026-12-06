@@ -37,7 +37,8 @@ export type AppPermission =
   | 'view_audit_log'
   | 'bypass_plan_limits'
   | 'view_api_docs'
-  | 'manage_billing_config';
+  | 'manage_billing_config'
+  | 'view_usage_analytics';
 
 export interface UsageInfo {
   monthly_usage: number;

@@ -19,6 +19,8 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import UploadedFile
 from tools.ytdlp_config import get_info_opts, get_caption_opts, get_audio_opts
 
+from . import usage_meter
+
 logger = logging.getLogger(__name__)
 
 
@@ -369,6 +371,7 @@ Provide 3-5 items per array. Be specific and concise.""",
             temperature=0.4,
             max_tokens=1500,
         )
+        usage_meter.record_completion('groq', self.model, resp)
 
         raw = resp.choices[0].message.content.strip()
         return self._parse_json_response(raw)
@@ -474,6 +477,7 @@ Provide 3-5 items per array. Be specific and concise.""",
             temperature=0.7,
             max_tokens=2000,
         )
+        usage_meter.record_completion('groq', self.model, resp)
 
         return resp.choices[0].message.content.strip()
 

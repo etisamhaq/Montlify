@@ -109,6 +109,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             ('bypass_plan_limits', 'Gets Pro plan features without a subscription'),
             ('view_api_docs', 'Can view the API documentation'),
             ('manage_billing_config', 'Can view payment provider configuration'),
+            ('view_usage_analytics', 'Can view the usage and cost dashboard'),
         ]
 
     def __str__(self):

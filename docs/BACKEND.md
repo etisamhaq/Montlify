@@ -57,6 +57,8 @@ so database table names differ from Django's `app_model` default.
 | `research/research_service.py`, `scraping_service.py` | Research projects and page extraction |
 | `accounts/rbac.py`, `permissions.py`, `entitlements.py` | Roles, permission classes, plans |
 | `accounts/tokens.py`, `authentication.py`, `mfa.py`, `audit.py` | Sessions, revocation, 2FA, audit log |
+| `accounts/usage_analytics.py` | Admin usage & cost report (tools + agent runs) |
+| `tools/usage_meter.py` | Records real Groq tokens/cost per tool request onto `ToolUsage` (`metered`, `model`, `prompt_tokens`, `completion_tokens`, `cost_usd`) |
 | `payments/polar_service.py`, `payments/views.py` | Polar API + webhook handling |
 | `rewards/services.py → RewardService` | Coins, signup bonus, referrals |
 
