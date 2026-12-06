@@ -51,6 +51,12 @@ const solutionItems = [
   },
 ];
 
+// For signed-in users these marketing pages move into a "More" menu so the
+// desktop bar fits (Referrals is already in the account menu). Guests and the
+// mobile menu still show every link.
+const MORE_WHEN_SIGNED_IN = new Set(['Home', 'Features', 'Solutions', 'Workflows', 'Marketplace', 'Pricing']);
+const HIDDEN_IN_BAR_WHEN_SIGNED_IN = new Set(['Referrals']);
+
 const Header: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -77,6 +83,20 @@ const Header: React.FC = () => {
     { name: 'Pricing', href: '/pricing', auth: false, guestOnly: false },
   ];
 
+  const visibleNav = navigation.filter(
+    (item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated)
+  );
+  const barNav = isAuthenticated
+    ? visibleNav.filter((item) => !MORE_WHEN_SIGNED_IN.has(item.name) && !HIDDEN_IN_BAR_WHEN_SIGNED_IN.has(item.name))
+    : visibleNav;
+  const moreNav = isAuthenticated
+    ? visibleNav.filter((item) => MORE_WHEN_SIGNED_IN.has(item.name) && !(item as any).hasDropdown)
+    : [];
+  const isActivePath = (href: string) =>
+    href === '/' ? location.pathname === '/' : location.pathname.startsWith(href);
+  const moreActive =
+    moreNav.some((item) => isActivePath(item.href)) || location.pathname.startsWith('/solutions');
+
   const handleLogout = async () => {
     await logout();
     navigate('/');
@@ -102,14 +122,9 @@ const Header: React.FC = () => {
                     Montlify
                   </span>
                 </Link>
-                <div className="hidden sm:ml-8 sm:flex sm:items-center sm:gap-1">
-                  {navigation
-                    .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
-                    .map((item) => {
-                      const isActive =
-                        item.href === '/'
-                          ? location.pathname === '/'
-                          : location.pathname.startsWith(item.href);
+                <div className="hidden xl:ml-8 xl:flex xl:items-center xl:gap-1">
+                  {barNav.map((item) => {
+                      const isActive = isActivePath(item.href);
 
                       if ((item as any).hasDropdown) {
                         return (
@@ -179,9 +194,64 @@ const Header: React.FC = () => {
                         </Link>
                       );
                     })}
+                  {isAuthenticated && moreNav.length > 0 && (
+                    <Menu as="div" className="relative">
+                      <Menu.Button
+                        className={`inline-flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                          moreActive
+                            ? 'text-primary-700 dark:text-primary-300'
+                            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white'
+                        }`}
+                      >
+                        More
+                        <ChevronDownIcon className="ml-1 h-4 w-4" aria-hidden="true" />
+                      </Menu.Button>
+                      <Transition
+                        as={Fragment}
+                        enter="transition ease-out duration-200"
+                        enterFrom="transform opacity-0 scale-95"
+                        enterTo="transform opacity-100 scale-100"
+                        leave="transition ease-in duration-75"
+                        leaveFrom="transform opacity-100 scale-100"
+                        leaveTo="transform opacity-0 scale-95"
+                      >
+                        <Menu.Items className="absolute right-0 z-20 mt-2 w-72 origin-top-right overflow-hidden rounded-2xl border border-gray-200 bg-white py-1.5 shadow-elevated focus:outline-none dark:border-gray-700 dark:bg-gray-800">
+                          {moreNav.map((item) => (
+                            <Menu.Item key={item.name}>
+                              {({ active }) => (
+                                <Link
+                                  to={item.href}
+                                  className={`${active ? 'bg-gray-100 dark:bg-gray-700' : ''} block px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200`}
+                                >
+                                  {item.name}
+                                </Link>
+                              )}
+                            </Menu.Item>
+                          ))}
+                          <div className="my-1 border-t border-gray-100 dark:border-gray-700" />
+                          <p className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Solutions
+                          </p>
+                          {solutionItems.map((si) => (
+                            <Menu.Item key={si.href}>
+                              {({ active }) => (
+                                <Link
+                                  to={si.href}
+                                  className={`${active ? 'bg-gray-100 dark:bg-gray-700' : ''} flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200`}
+                                >
+                                  <si.icon className="h-5 w-5 flex-shrink-0 text-primary-600 dark:text-primary-400" />
+                                  {si.name}
+                                </Link>
+                              )}
+                            </Menu.Item>
+                          ))}
+                        </Menu.Items>
+                      </Transition>
+                    </Menu>
+                  )}
                 </div>
               </div>
-              <div className="hidden sm:ml-6 sm:flex sm:items-center sm:gap-2">
+              <div className="hidden xl:ml-6 xl:flex xl:items-center xl:gap-2">
                 {/* Dark Mode Toggle */}
                 <button
                   onClick={toggleDarkMode}
@@ -312,7 +382,7 @@ const Header: React.FC = () => {
                   </div>
                 )}
               </div>
-              <div className="-mr-2 flex items-center gap-1 sm:hidden">
+              <div className="-mr-2 flex items-center gap-1 xl:hidden">
                 <button
                   onClick={toggleDarkMode}
                   className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
@@ -332,7 +402,7 @@ const Header: React.FC = () => {
             </div>
           </div>
 
-          <Disclosure.Panel className="border-t border-gray-200 bg-white sm:hidden dark:border-gray-800 dark:bg-gray-900">
+          <Disclosure.Panel className="border-t border-gray-200 bg-white xl:hidden dark:border-gray-800 dark:bg-gray-900">
             <div className="space-y-1 px-3 pb-3 pt-3">
               {navigation
                 .filter((item) => (!item.auth || isAuthenticated) && !(item.guestOnly && isAuthenticated))
