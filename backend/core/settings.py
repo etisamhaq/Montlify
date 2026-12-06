@@ -345,8 +345,11 @@ CHANNEL_LAYERS = {
     },
 }
 
-# Email Configuration
-if os.getenv('SENDGRID_API_KEY'):
+# Email Configuration (Resend preferred; SendGrid kept as a fallback option)
+RESEND_API_KEY = os.getenv('RESEND_API_KEY', '')
+if RESEND_API_KEY:
+    EMAIL_BACKEND = 'core.email_backends.ResendEmailBackend'
+elif os.getenv('SENDGRID_API_KEY'):
     EMAIL_BACKEND = 'sendgrid_backend.SendgridBackend'
     SENDGRID_API_KEY = os.getenv('SENDGRID_API_KEY', '')
     SENDGRID_SANDBOX_MODE_IN_DEBUG = False

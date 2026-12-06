@@ -41,8 +41,11 @@ SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 
-# Email backend for production
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+# Email backend for production (Resend over HTTP when RESEND_API_KEY is set)
+if RESEND_API_KEY:
+    EMAIL_BACKEND = 'core.email_backends.ResendEmailBackend'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.sendgrid.net')
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True

@@ -29,7 +29,7 @@ Backend (Render):
 - `GROQ_API_KEY` (+ `GROQ_API_KEY_1..`), `GROQ_MODEL`, `AGENTS_PLANNER_MODEL`
   — env values override code defaults
 - `TAVILY_API_KEY` (or Brave/Serper) for real web search
-- `POLAR_*`, `SENDGRID_API_KEY`, `GOOGLE_OAUTH_CLIENT_ID`
+- `POLAR_*`, `RESEND_API_KEY` (+ `DEFAULT_FROM_EMAIL` on a Resend-verified domain), `GOOGLE_OAUTH_CLIENT_ID`
 - `METRICS_TOKEN`, `SENTRY_DSN`
 - `CELERY_TASK_ALWAYS_EAGER=true` (no worker on the free tier)
 - `MFA_ENCRYPTION_KEY` (set once), `RBAC_REQUIRE_MFA`, optional `ADMIN_URL`, `ADMIN_ALLOWED_IPS`

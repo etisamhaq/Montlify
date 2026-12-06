@@ -107,8 +107,9 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SENDGRID_API_KEY` | — | SMTP password for SendGrid |
-| `EMAIL_HOST` / `EMAIL_HOST_USER` | `smtp.sendgrid.net` / `apikey` | SMTP |
+| `RESEND_API_KEY` | — | Sends email through the Resend HTTP API (preferred; works on Render free tier, which blocks SMTP). The `DEFAULT_FROM_EMAIL` domain must be verified in Resend |
+| `SENDGRID_API_KEY` | — | SendGrid API, used only when `RESEND_API_KEY` is empty. With neither set, emails print to the console |
+| `EMAIL_HOST` / `EMAIL_HOST_USER` | `smtp.sendgrid.net` / `apikey` | SMTP (only `settings_production.py`, when Resend is not configured) |
 | `DEFAULT_FROM_EMAIL` | `noreply@montlify.com` | Sender |
 
 ## Media storage (S3-compatible)
