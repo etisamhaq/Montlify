@@ -19,7 +19,7 @@ Montlify lets you build **AI agents that get work done**. Give an agent a role, 
 
 Use the hosted version at [montlify.com](https://www.montlify.com) (free plan; Pro is $12/month), or self-host it with Docker. Built with Django REST Framework and React; Groq (`openai/gpt-oss-120b`) by default, with optional OpenAI, Anthropic and Ollama fallbacks for agents.
 
-**Where it's going:** agents that work inside a company: answering from your documents, connecting to tools like Gmail, Slack and HubSpot, running on a schedule, and asking for approval before they act. See the [roadmap](#-roadmap); every item is an open issue you can help build.
+**Where it's going:** personal agents that know you: they answer from your own files, remember your preferences, connect to Gmail and Google Calendar, and run daily routines for you. See the [roadmap](#-roadmap); every item is an open issue you can help build.
 
 📚 **Documentation:** start with [docs/CONCEPTS.md](docs/CONCEPTS.md) — full index in [docs/README.md](docs/README.md).
 
@@ -42,19 +42,24 @@ Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating
 
 Planned work, each tracked as a GitHub issue. Comments and pull requests are welcome; for the larger items, please share your design in the issue first.
 
-**Agents for companies**
-- Company knowledge: agents answer from your documents and websites, with citations ([#25](https://github.com/etisamhaq/Montlify/issues/25))
-- Connectors: Gmail, Slack and HubSpot ([#26](https://github.com/etisamhaq/Montlify/issues/26))
-- Scheduled and background agent runs ([#27](https://github.com/etisamhaq/Montlify/issues/27))
-- Team workspaces with shared agents and knowledge ([#28](https://github.com/etisamhaq/Montlify/issues/28))
+**Personal agents**
+- My Files: agents answer from your notes, PDFs and URLs, with citations ([#25](https://github.com/etisamhaq/Montlify/issues/25))
+- Memory across conversations ([#23](https://github.com/etisamhaq/Montlify/issues/23))
+- Connect Gmail, Google Calendar and Google Drive ([#26](https://github.com/etisamhaq/Montlify/issues/26))
+- Daily and weekly routines delivered by email ([#27](https://github.com/etisamhaq/Montlify/issues/27))
 - Ask for approval before risky actions ([#24](https://github.com/etisamhaq/Montlify/issues/24))
+
+**New users and ready-made agents**
+- Onboarding: a useful result in the first minute ([#32](https://github.com/etisamhaq/Montlify/issues/32))
+- Starter agents: Job Search Coach ([#29](https://github.com/etisamhaq/Montlify/issues/29)), Travel Planner ([#30](https://github.com/etisamhaq/Montlify/issues/30)), Content Creator ([#31](https://github.com/etisamhaq/Montlify/issues/31))
 
 **Agent quality and control**
 - Clickable sources under answers ([#19](https://github.com/etisamhaq/Montlify/issues/19))
 - Provider fallback for tools ([#20](https://github.com/etisamhaq/Montlify/issues/20))
 - Monthly spend limits ([#21](https://github.com/etisamhaq/Montlify/issues/21))
 - Quality checks with test prompts ([#22](https://github.com/etisamhaq/Montlify/issues/22))
-- Memory across conversations ([#23](https://github.com/etisamhaq/Montlify/issues/23))
+
+Team features (shared workspaces, [#28](https://github.com/etisamhaq/Montlify/issues/28)) are parked for later.
 
 New to the codebase? Start with a [good first issue](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 

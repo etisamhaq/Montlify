@@ -18,12 +18,9 @@ import {
   ArrowRightIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
-  CurrencyDollarIcon,
   ArrowTopRightOnSquareIcon,
   CpuChipIcon,
   RocketLaunchIcon,
-  WrenchScrewdriverIcon,
-  UserGroupIcon,
   AdjustmentsHorizontalIcon,
   ChatBubbleLeftRightIcon,
   EyeIcon,
@@ -141,8 +138,8 @@ const HomePage: React.FC = () => {
       icon: EyeIcon,
     },
     {
-      name: 'Open Source & Self-Hostable',
-      description: 'MIT-licensed. Run Montlify on your own servers with Docker so your data stays with you, or use the hosted version and start in seconds.',
+      name: 'Open Source',
+      description: 'The code is public under the MIT license, so anyone can check how it works, suggest features, or help build them. Developers can also self-host it.',
       icon: CodeBracketIcon,
     },
     {
@@ -169,11 +166,11 @@ const HomePage: React.FC = () => {
     },
     {
       question: 'Can I build my own agents?',
-      answer: 'Yes. Start from a ready-made agent (Research Analyst, SEO & Marketing Strategist, Writing Assistant, Study Buddy) or create your own: give it a name, instructions, and the tools it may use. Coming next: agents that use your company documents, connect to tools like Gmail and HubSpot, run on a schedule, and ask for approval before acting.'
+      answer: 'Yes. Start from a ready-made agent (Research Analyst, SEO & Marketing Strategist, Writing Assistant, Study Buddy) or create your own: give it a name, instructions, and the tools it may use. Coming next: agents that use your own files, remember your preferences, connect to Gmail and Google Calendar, and run daily routines for you.'
     },
     {
-      question: 'Can my company self-host Montlify?',
-      answer: 'Yes. Montlify is open source under the MIT license. The repository includes a Docker setup that runs the full stack on your own server, so your data never has to leave your infrastructure.'
+      question: 'Is Montlify open source?',
+      answer: 'Yes, under the MIT license. Anyone can read the code, report issues, or contribute features on GitHub. Developers can also run their own copy with the included Docker setup.'
     },
     {
       question: 'How much does it cost?',
@@ -240,7 +237,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                Open-source agentic AI platform
+                Personal AI agents · open source
               </span>
             </motion.div>
 
@@ -253,9 +250,9 @@ const HomePage: React.FC = () => {
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
-              Give an agent a role and a goal. It plans the steps, searches the web with sources,
-              uses 30+ built-in tools, and shows you every step as it works. Use it here for free,
-              or self-host it on your own servers.
+              Tell an agent what you need: a researched answer, a cover letter, a study plan, a week
+              of social posts. It plans the steps, searches the web with sources, uses 30+ built-in
+              tools, and shows you every step as it works. Free to start.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -297,7 +294,7 @@ const HomePage: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <CheckIcon className="w-5 h-5 text-green-500" />
-                <span>Self-host with Docker</span>
+                <span>See every step it takes</span>
               </div>
             </div>
           </motion.div>
@@ -327,7 +324,7 @@ const HomePage: React.FC = () => {
               {
                 step: '2',
                 name: 'Give it a goal',
-                description: '"Research our top three competitors and write a one-page brief." The agent plans the steps, searches the web, and calls tools like research, summarize, and write.',
+                description: '"Compare the three best laptops for programming under $1,000 and give me a table." The agent plans the steps, searches the web, and calls tools like research, summarize, and write.',
                 icon: ChatBubbleLeftRightIcon,
               },
               {
@@ -365,36 +362,36 @@ const HomePage: React.FC = () => {
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Start with a ready-made agent</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Agents for real work, available today
+              Agents for everyday goals, available today
             </p>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Use them as they are, or create your own with the instructions and tools your team needs.
+              Use them as they are, or create your own with the instructions and tools you want.
             </p>
           </div>
           <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:max-w-none lg:grid-cols-4">
             {[
               {
                 name: 'Research Analyst',
-                job: 'Market and competitor research',
+                job: 'Research any topic',
                 description: 'Searches the web, reads the sources, and returns a clear summary with citations you can check.',
                 icon: MagnifyingGlassCircleIcon,
               },
               {
                 name: 'SEO & Marketing Strategist',
-                job: 'Content and campaigns',
-                description: 'Turns a topic into content ideas, SEO copy, social posts, and a publishing calendar.',
+                job: 'Content and social media',
+                description: 'Turns a topic into content ideas, posts for your channels, SEO copy, and a publishing calendar.',
                 icon: ChartBarIcon,
               },
               {
                 name: 'Writing Assistant',
-                job: 'Drafts, emails, and docs',
-                description: 'Drafts, rewrites, and polishes anything from a client email to a blog post, in the tone you need.',
+                job: 'Emails, essays, and posts',
+                description: 'Drafts, rewrites, and polishes anything from an email to an essay or a blog post, in the tone you need.',
                 icon: PencilSquareIcon,
               },
               {
                 name: 'Study Buddy',
-                job: 'Training and onboarding',
-                description: 'Explains topics and builds flashcards, quizzes, and study plans for students or new hires.',
+                job: 'Studying and learning',
+                description: 'Explains topics simply and builds flashcards, quizzes, and study plans so you learn faster.',
                 icon: AcademicCapIcon,
               },
             ].map((agent, index) => (
@@ -633,10 +630,10 @@ const HomePage: React.FC = () => {
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Why Montlify</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Agents you can see, trust, and own
+              Agents you can see and trust
             </p>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Built for people who need results they can check, and teams that need control over their data.
+              Built for people who want results they can check, not answers they have to take on faith.
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
@@ -775,7 +772,7 @@ const HomePage: React.FC = () => {
               <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">ROADMAP</span>
             </motion.div>
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Next: agents that work inside your company
+              Next: agents that know you and your apps
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
               The roadmap is public and open to contributors. Each item below is a GitHub issue
@@ -785,14 +782,14 @@ const HomePage: React.FC = () => {
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'Company Knowledge', description: 'Agents answer from your own documents and websites, with citations', icon: BookOpenIcon },
-              { name: 'Connectors', description: 'Agents read and draft in tools like Gmail, Slack, and HubSpot', icon: LinkIcon },
-              { name: 'Approve Before Acting', description: 'Agents pause and ask before they send, save, or spend anything', icon: HandRaisedIcon },
-              { name: 'Scheduled Runs', description: 'Run an agent every morning or every Monday, with results delivered to you', icon: CalendarDaysIcon },
-              { name: 'Team Workspaces', description: 'Share agents and knowledge across a team, with roles and permissions', icon: UserGroupIcon },
-              { name: 'Spend Limits', description: 'Set monthly AI budgets per user and per plan', icon: CurrencyDollarIcon },
-              { name: 'Memory', description: 'Agents remember your preferences across conversations', icon: SparklesIcon },
-              { name: 'Quality Checks', description: 'Automatic test prompts that catch worse answers before release', icon: WrenchScrewdriverIcon },
+              { name: 'Your Files', description: 'Upload notes, PDFs, or your CV, and agents answer from them with citations', icon: BookOpenIcon },
+              { name: 'Memory', description: 'Agents remember your goals, field, and writing style across chats', icon: SparklesIcon },
+              { name: 'Connect Your Apps', description: 'Agents read and draft in Gmail, Google Calendar, and Google Drive', icon: LinkIcon },
+              { name: 'Daily Routines', description: 'A morning news digest, a weekly study plan, or job alerts, delivered to you', icon: CalendarDaysIcon },
+              { name: 'Approve Before Acting', description: 'Agents pause and ask before they send or save anything', icon: HandRaisedIcon },
+              { name: 'Clickable Sources', description: 'Every web answer lists the pages it used, one click away', icon: GlobeAltIcon },
+              { name: 'More Ready-made Agents', description: 'Job Search Coach, Travel Planner, Content Creator, and more', icon: RocketLaunchIcon },
+              { name: 'Faster First Result', description: 'Pick a goal on sign-up and get a useful result in your first minute', icon: CheckIcon },
             ].map((tool, index) => (
               <motion.div
                 key={tool.name}
