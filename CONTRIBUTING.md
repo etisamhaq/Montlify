@@ -26,14 +26,21 @@ Thanks for your interest in improving Montlify! This guide covers how to set up 
 
 ## Development setup
 
-See the [README Quick Start](README.md#-quick-start). In short:
+The quickest way is Docker (see the [README Quick Start](README.md#-quick-start)):
+
+```bash
+cp .env.example .env             # set GROQ_API_KEY
+docker compose -f docker-compose.dev.yml up
+```
+
+Without Docker:
 
 ```bash
 # Backend
 cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp ../.env.example .env          # set GROQ_API_KEY, SECRET_KEY, GROQ_MODEL, etc.
+cp .env.example .env             # backend/.env.example; set GROQ_API_KEY
 python manage.py migrate
 python init_db.py                # seed tools
 python manage.py runserver

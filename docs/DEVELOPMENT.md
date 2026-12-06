@@ -5,12 +5,15 @@
 ### Docker (all services)
 
 ```bash
-cp .env.example .env            # set GROQ_API_KEY and SECRET_KEY at minimum
-docker-compose -f docker-compose.dev.yml up
-docker-compose -f docker-compose.dev.yml exec backend python manage.py migrate
-docker-compose -f docker-compose.dev.yml exec backend python init_db.py
-docker-compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser
+cp .env.example .env            # set GROQ_API_KEY; everything else works as-is
+docker compose -f docker-compose.dev.yml up
 ```
+
+The backend runs `migrate` and `init_db.py` on every start, so the database is
+ready when the backend turns healthy (about two minutes). For an admin account,
+set `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD` in `.env` before the
+first start, or run
+`docker compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser`.
 
 Frontend http://localhost:3000 · API http://localhost:8000/api · Admin http://localhost:8000/admin
 
@@ -37,8 +40,9 @@ refresh cookie works without the production proxy.
 ### Staff access locally
 
 `RBAC_REQUIRE_MFA` defaults to `True`: privileged actions need a 2FA login.
-Either enable 2FA for your user (Settings → Security) or set
-`RBAC_REQUIRE_MFA=False` in `backend/.env` for local work.
+The Docker `.env.example` already sets it to `false`. Without Docker, either
+enable 2FA for your user (Settings → Security) or set `RBAC_REQUIRE_MFA=False`
+in `backend/.env`.
 
 ## Tests
 

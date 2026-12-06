@@ -1,5 +1,20 @@
 # Montlify - AI Writing & Productivity Platform
 
+**[Live demo → montlify.com](https://www.montlify.com)** · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+
+![Montlify home page](docs/assets/screenshots/home.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/assets/screenshots/tools.png" alt="The tools page: 36 AI tools with search and filters"></td>
+    <td><img src="docs/assets/screenshots/agents.png" alt="The AI Agents page: your agents and ready-made starter agents"></td>
+  </tr>
+  <tr>
+    <td align="center">30+ AI tools</td>
+    <td align="center">AI agents that use the tools for you</td>
+  </tr>
+</table>
+
 Montlify is an AI-powered platform with 30+ tools for writing, education, research, SEO and productivity, plus **AI agents** that pick and use those tools for you. Free plan available; Pro is $12/month. Built with Django REST Framework and React, powered by Groq (`openai/gpt-oss-120b`).
 
 **AI Agents.** Build your own agent — give it a persona and pick which tools it can use — then chat while it calls the right tools (through an in-process MCP server), searches the live web with citations, and shows every step in a live visual flow.
@@ -160,18 +175,25 @@ A short map of how Montlify works. Each item is explained in [docs/CONCEPTS.md](
 git clone https://github.com/etisamhaq/Montlify.git
 cd Montlify
 
-# Copy and configure environment variables
 cp .env.example .env
-# Edit .env with your GROQ_API_KEY, SECRET_KEY, etc.
+# Set GROQ_API_KEY in .env (free key at https://console.groq.com).
+# Nothing else is required for local development.
 
-# Start all services
-docker-compose -f docker-compose.dev.yml up
+docker compose -f docker-compose.dev.yml up
 ```
 
+The first run builds the images, which takes a few minutes. After that, startup
+takes about two minutes: the backend applies migrations and seeds the tools
+automatically.
+
 Access:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000/api
-- Admin Panel: http://localhost:8000/admin
+- Frontend: http://localhost:3000 (sign up with any email; verification is optional locally)
+- Backend API: http://localhost:8000/api/
+- Django admin: http://localhost:8000/admin/
+
+To get an admin account, set `DJANGO_SUPERUSER_EMAIL` and
+`DJANGO_SUPERUSER_PASSWORD` in `.env` before the first start (or run
+`docker compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser`).
 
 ### Manual Setup (Without Docker)
 

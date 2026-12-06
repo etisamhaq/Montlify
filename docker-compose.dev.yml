@@ -1,4 +1,7 @@
-version: '3.8'
+# Local development stack. Quick start:
+#   cp .env.example .env      # then set GROQ_API_KEY
+#   docker compose -f docker-compose.dev.yml up
+# Frontend: http://localhost:3000   API: http://localhost:8000/api/
 
 services:
   # PostgreSQL Database
@@ -10,8 +13,10 @@ services:
       - POSTGRES_DB=aiwriting_dev
       - POSTGRES_USER=aiwriting
       - POSTGRES_PASSWORD=devpassword123
-    ports:
-      - "5432:5432"
+    # No host port by default, so it can't clash with a local Postgres.
+    # Uncomment to connect from your machine (e.g. with psql or a GUI).
+    # ports:
+    #   - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U aiwriting -d aiwriting_dev"]
       interval: 10s
@@ -53,13 +58,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: python manage.py runserver 0.0.0.0:8000
+    # Apply migrations and seed the tools on every start (both are idempotent).
+    command: sh -c "python manage.py migrate --noinput && python init_db.py && python manage.py runserver 0.0.0.0:8000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/health || exit 1"]
-      interval: 20s
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz/ || exit 1"]
+      interval: 15s
       timeout: 5s
-      retries: 6
-      start_period: 20s
+      retries: 10
+      start_period: 60s
 
   # Celery Worker (Development)
   celery:
@@ -93,9 +99,10 @@ services:
       dockerfile: Dockerfile.dev
     volumes:
       - ./backend:/app
+    env_file:
+      - .env
     environment:
       - DEBUG=True
-      - SECRET_KEY=dev-secret-key-not-for-production
       - DB_HOST=db
       - DB_NAME=aiwriting_dev
       - DB_USER=aiwriting

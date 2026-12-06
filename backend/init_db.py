@@ -511,7 +511,8 @@ def create_superuser():
             email=email,
             password=password,
             first_name='Admin',
-            last_name='User'
+            last_name='User',
+            is_verified=True,
         )
         print(f"Created superuser: {email}")
     else:
