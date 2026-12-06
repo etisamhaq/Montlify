@@ -213,9 +213,10 @@ def reset_monthly_usage():
         now = timezone.now()
 
         # Find users whose usage needs to be reset (last reset was more than 30 days ago)
-        users_to_reset = User.objects.filter(
+        # list(): the second loop below must see the same users after they are reset.
+        users_to_reset = list(User.objects.filter(
             last_usage_reset__lte=now - timedelta(days=30)
-        )
+        ))
 
         reset_count = 0
         for user in users_to_reset:
@@ -266,23 +267,35 @@ def check_usage_limits():
 
 @shared_task
 def cleanup_old_sessions():
-    """Clean up expired sessions and temporary data"""
+    """Delete expired sessions, expired JWT refresh tokens and stale one-time tokens.
+
+    ToolUsage history is only purged when TOOL_USAGE_RETENTION_DAYS > 0.
+    """
     try:
         from django.contrib.sessions.models import Session
-        from django.utils import timezone
+        from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
 
-        # Delete expired sessions
-        Session.objects.filter(expire_date__lt=timezone.now()).delete()
+        from accounts.models import EmailVerificationToken, PasswordResetToken
 
-        # Clean up old usage records (keep last 90 days)
-        from tools.models import ToolUsage
-        cutoff_date = timezone.now() - timedelta(days=90)
-        old_records = ToolUsage.objects.filter(created_at__lt=cutoff_date)
-        count = old_records.count()
-        old_records.delete()
+        now = timezone.now()
+        counts = {
+            'sessions': Session.objects.filter(expire_date__lt=now).delete()[0],
+            # Cascades to their BlacklistedToken rows (same as `flushexpiredtokens`).
+            'jwt_tokens': OutstandingToken.objects.filter(expires_at__lt=now).delete()[0],
+            'password_reset_tokens': PasswordResetToken.objects.filter(
+                created_at__lt=now - timedelta(days=7)).delete()[0],
+            'verification_tokens': EmailVerificationToken.objects.filter(
+                created_at__lt=now - timedelta(days=30)).delete()[0],
+        }
 
-        logger.info(f"Cleaned up {count} old usage records")
-        return True
+        retention = getattr(settings, 'TOOL_USAGE_RETENTION_DAYS', 0)
+        if retention > 0:
+            from tools.models import ToolUsage
+            counts['tool_usages'] = ToolUsage.objects.filter(
+                created_at__lt=now - timedelta(days=retention)).delete()[0]
+
+        logger.info(f"Cleanup removed: {counts}")
+        return counts
 
     except Exception as e:
         logger.error(f"Error cleaning up old data: {e}")

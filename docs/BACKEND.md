@@ -80,9 +80,19 @@ WhiteNoise → CORS → sessions → common → CSRF → auth → messages → c
 `core/celery.py`. Beat schedule includes `reset_monthly_usage` (daily),
 `check_usage_limits` (hourly), `cleanup_old_sessions` (daily) and agent
 maintenance tasks. With `CELERY_TASK_ALWAYS_EAGER=true` (hosted free tier)
-tasks run inline and **beat does not run**, so scheduled jobs need a worker +
-beat process to take effect. (Monthly tool usage is also reset lazily in
-`User.get_usage_info()`, so quotas still roll over without beat.)
+tasks run inline and **beat does not run**. Instead, GitHub Actions
+(`.github/workflows/cron.yml`) calls the secret-protected endpoint in
+`core/cron.py`:
+
+| Group | When | Jobs |
+|---|---|---|
+| `frequent` | every 6 h | `check_usage_limits`, `monitor_api_keys` |
+| `daily` | 02:30 UTC | `cleanup_old_sessions` (expired sessions, JWT refresh tokens, old reset/verification tokens), `reset_monthly_usage`, `cleanup_stale_conversations` (archives chats idle 30+ days) |
+
+Run one by hand from the Actions tab (**Scheduled jobs → Run workflow**).
+The Celery app is loaded in `core/__init__.py`; without that, `@shared_task`
+ignores the `CELERY_*` settings. (Monthly tool usage is also reset lazily in
+`User.get_usage_info()`.)
 
 ## Management commands & scripts
 

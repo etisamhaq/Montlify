@@ -1,0 +1,62 @@
+name: Scheduled jobs
+
+# Replaces Celery beat on the hosted free tier: calls the backend's
+# secret-protected cron endpoint (backend/core/cron.py).
+# Needs repository secrets CRON_URL (backend base URL, e.g.
+# https://montlify-backend-tnsi.onrender.com) and CRON_SECRET (same value as
+# the CRON_SECRET env var on Render).
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'   # frequent jobs, every 6 hours
+    - cron: '30 2 * * *'    # daily jobs, 02:30 UTC
+  workflow_dispatch:
+    inputs:
+      group:
+        description: Job group to run
+        required: true
+        default: frequent
+        type: choice
+        options: [frequent, daily]
+
+concurrency:
+  group: cron-${{ github.event.schedule || inputs.group }}
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Pick job group
+        id: pick
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "group=${{ inputs.group }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "30 2 * * *" ]; then
+            echo "group=daily" >> "$GITHUB_OUTPUT"
+          else
+            echo "group=frequent" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wake backend
+        env:
+          CRON_URL: ${{ secrets.CRON_URL }}
+        run: |
+          # Free Render services sleep; give the first request time to cold-start.
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 60 "$CRON_URL/healthz/" > /dev/null; then echo "Backend awake"; exit 0; fi
+            echo "Waiting for backend ($i)..."; sleep 15
+          done
+          echo "Backend did not wake up"; exit 1
+
+      - name: Run ${{ steps.pick.outputs.group }} jobs
+        env:
+          CRON_URL: ${{ secrets.CRON_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS --max-time 240 -o response.json -w '%{http_code}' -X POST \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            "$CRON_URL/api/internal/cron/${{ steps.pick.outputs.group }}/")
+          echo "HTTP $code"; cat response.json; echo
+          [ "$code" = "200" ]

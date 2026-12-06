@@ -29,6 +29,8 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | `CONN_MAX_AGE` | `600` | Persistent DB connections (seconds) |
 | `REDIS_URL` | `redis://127.0.0.1:6379/0` | Cache, rate limits, Celery broker/results |
 | `CELERY_TASK_ALWAYS_EAGER` | `False` | `True` runs tasks inline (no worker) — hosted free tier |
+| `CRON_SECRET` | — | Enables `POST /api/internal/cron/<frequent\|daily>/` for the GitHub Actions scheduler (`.github/workflows/cron.yml`); must match the repo secret of the same name. Empty = endpoint returns 404 |
+| `TOOL_USAGE_RETENTION_DAYS` | `0` | Days of `ToolUsage` history the daily cleanup keeps; `0` keeps it forever |
 
 ## CORS / CSRF
 

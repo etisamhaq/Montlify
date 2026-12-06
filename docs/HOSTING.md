@@ -32,6 +32,9 @@ Backend (Render):
 - `POLAR_*`, `RESEND_API_KEY` (+ `DEFAULT_FROM_EMAIL` on a Resend-verified domain), `GOOGLE_OAUTH_CLIENT_ID`
 - `METRICS_TOKEN`, `SENTRY_DSN`
 - `CELERY_TASK_ALWAYS_EAGER=true` (no worker on the free tier)
+- `CRON_SECRET` — scheduled jobs. GitHub Actions (`.github/workflows/cron.yml`) calls
+  `/api/internal/cron/frequent/` every 6 h and `/api/internal/cron/daily/` at 02:30 UTC;
+  the repo needs secrets `CRON_SECRET` (same value) and `CRON_URL` (backend base URL)
 - `MFA_ENCRYPTION_KEY` (set once), `RBAC_REQUIRE_MFA`, optional `ADMIN_URL`, `ADMIN_ALLOWED_IPS`
 - `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` include the Vercel domain
 

@@ -361,6 +361,11 @@ DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com')
 CONTACT_FORM_EMAIL = os.getenv('CONTACT_FORM_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
 API_CONTACT_EMAIL = os.getenv('API_CONTACT_EMAIL', os.getenv('DEFAULT_FROM_EMAIL', 'noreply@montlify.com'))
 
+# Shared secret for /api/internal/cron/<group>/ (GitHub Actions scheduler). Empty = disabled.
+CRON_SECRET = os.getenv('CRON_SECRET', '')
+# Days of ToolUsage history kept by the daily cleanup job. 0 = keep forever.
+TOOL_USAGE_RETENTION_DAYS = int(os.getenv('TOOL_USAGE_RETENTION_DAYS', '0'))
+
 # Frontend URL for email links (verification, password reset, etc.)
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 

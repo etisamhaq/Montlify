@@ -8,6 +8,7 @@ from django.conf.urls.static import static
 from .sitemap import SitemapIndexView, PagesSitemapView, ToolsSitemapView
 from .health import healthz
 from .metrics import protected_metrics
+from .cron import run_cron_group
 
 _api_routes = [
     path('auth/', include('accounts.urls')),
@@ -28,6 +29,9 @@ urlpatterns = [
     # Lightweight, DB-free liveness / keep-alive probe.
     path('healthz/', healthz, name='healthz'),
     path('api/healthz/', healthz, name='api-healthz'),
+
+    # Scheduled jobs, triggered by GitHub Actions (secret-protected; see core/cron.py).
+    path('api/internal/cron/<slug:group>/', run_cron_group, name='cron-run'),
 
     # Prometheus metrics (token-protected) — scraped by Grafana Alloy.
     path('metrics', protected_metrics, name='prometheus-metrics'),
