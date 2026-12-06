@@ -97,14 +97,15 @@ to a reducer, and renders messages, in-flight tool cards, and live tokens.
 | `backend/agents/services/workflow_runner.py` | Loads YAML pipelines, runs them step-by-step, streams progress |
 | `backend/agents/services/streaming.py` | SSE encoder, heartbeat generator, error-safe wrapper |
 | `backend/agents/services/moderation.py` | Heuristic keyword check + prompt-injection regexes (+ optional OpenAI Moderation) |
-| `backend/agents/views.py` | DRF `ConversationViewSet`, `AgentChatStreamView`, `WorkflowViewSet` (with `run/`), `AgentRunViewSet`, `OutputRatingViewSet`, `ToolCatalogueView` |
-| `backend/agents/serializers.py` | Conversation/Message/AgentRun/Workflow/Rating serializers + request payload schemas |
+| `backend/agents/chat_views.py` | Agent, conversation, run, workflow and rating API views, `ToolCatalogueView`, and the SSE streaming views (`stream_chat`, workflow run) |
+| `backend/agents/chat_serializers.py` | Agent/Conversation/Message/AgentRun/Workflow/Rating serializers |
+| `backend/agents/chat_urls.py`, `urls.py` | Routes, mounted at `/api/agents/chat/` |
 | `backend/agents/permissions.py` | `IsConversationOwner`, `IsRunOwner`, `IsWorkflowAccessible` |
 | `backend/agents/throttles.py` | `AgentChatThrottle`, `WorkflowRunThrottle` (DRF `UserRateThrottle` subclasses) |
-| `backend/agents/admin.py` | Django admin registration for all models |
-| `backend/agents/tasks.py` | Celery tasks: `cleanup_stale_conversations`, `run_workflow_async` |
+| `backend/agents/admin.py` | Django admin registration for the chat-runtime models |
+| `backend/agents/tasks.py` | Celery task `cleanup_stale_conversations` |
 | `backend/agents/workflows/*.yaml` | Built-in YAML pipelines |
-| `backend/agents/tests/` | 33 pytest tests covering registry, runner, moderation, workflow, LLM, REST |
+| `backend/agents/tests/` | pytest tests covering registry, runner, history, moderation, workflow, LLM, web search, REST |
 
 ---
 
@@ -549,5 +550,5 @@ Covers the SSE parser (split chunks, comments, errors, abort) and the
 ---
 
 Need help? Open an issue at
-<https://github.com/etisamhaq/Montlify-AI-Tools/issues> or email
+<https://github.com/etisamhaq/Montlify/issues> or email
 support@montlify.com.

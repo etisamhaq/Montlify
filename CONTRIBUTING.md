@@ -120,7 +120,7 @@ Agent tools are the functions an AI agent can call. They live in `backend/agents
 
 ## Reporting bugs & requesting features
 
-Open a [GitHub issue](https://github.com/etisamhaq/Montlify-AI-Tools/issues) with:
+Open a [GitHub issue](https://github.com/etisamhaq/Montlify/issues) with:
 - **Bugs:** steps to reproduce, expected vs actual, environment, logs/screenshots.
 - **Features:** the problem you're solving and a proposed approach.
 

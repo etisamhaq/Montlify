@@ -40,9 +40,9 @@ sudo chmod +x /usr/local/bin/docker-compose
 ```bash
 sudo mkdir -p /opt
 cd /opt
-sudo git clone https://github.com/yourusername/ai-writing-platform.git
-sudo chown -R $USER:$USER ai-writing-platform
-cd ai-writing-platform
+sudo git clone https://github.com/etisamhaq/Montlify.git montlify
+sudo chown -R $USER:$USER montlify
+cd montlify
 ```
 
 ### 2. Configure Environment
@@ -130,13 +130,13 @@ crontab -e
 
 # Add the following entries:
 # Backup every day at 2 AM
-0 2 * * * /opt/ai-writing-platform/scripts/backup.sh >> /var/log/ai-writing-backup.log 2>&1
+0 2 * * * /opt/montlify/scripts/backup.sh >> /var/log/ai-writing-backup.log 2>&1
 
 # Monitor every 5 minutes
-*/5 * * * * /opt/ai-writing-platform/scripts/monitoring.sh >> /var/log/ai-writing-monitor.log 2>&1
+*/5 * * * * /opt/montlify/scripts/monitoring.sh >> /var/log/ai-writing-monitor.log 2>&1
 
 # SSL renewal check daily
-0 0 * * * docker run --rm -v /opt/ai-writing-platform/certbot/conf:/etc/letsencrypt -v /opt/ai-writing-platform/certbot/www:/var/www/certbot certbot/certbot renew --quiet
+0 0 * * * docker run --rm -v /opt/montlify/certbot/conf:/etc/letsencrypt -v /opt/montlify/certbot/www:/var/www/certbot certbot/certbot renew --quiet
 ```
 
 ### 2. Configure Firewall

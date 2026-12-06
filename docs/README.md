@@ -22,16 +22,20 @@ Start with **Concepts**, then go to the guide for the part you're working on.
 | [README_AI_SETUP.md](README_AI_SETUP.md) | Getting a Groq key and configuring AI |
 | [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Known errors and their fixes |
 
-## Older / planning documents
+## Archive
 
-Kept for history. They may describe disabled features or targets rather than
-the current code; prefer the guides above when they disagree.
+[`archive/`](archive/) holds older planning and implementation notes, kept for
+history. They describe removed or disabled features (such as the enterprise
+agent control plane) or targets rather than the current code. Use the guides
+above when they disagree.
 
 | Doc | Status |
 |---|---|
-| [CODEBASE_STRUCTURE.md](CODEBASE_STRUCTURE.md) | Early structure overview (superseded by BACKEND/FRONTEND) |
-| [AGENT_ROADMAP_STATUS.md](AGENT_ROADMAP_STATUS.md) | Roadmap for the enterprise control plane, which is currently disabled |
-| [VIDEO_CHAT_IMPLEMENTATION.md](VIDEO_CHAT_IMPLEMENTATION.md) | Video Chat tool, disabled on the hosted tier |
-| [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md) | Feature checklist |
-| [SCALING_STRATEGY.md](SCALING_STRATEGY.md), [SCALING_IMPLEMENTATION.md](SCALING_IMPLEMENTATION.md) | Growth and scaling plans |
-| `backend/docs/` | Notes on the agent platform, Polar token fix, YouTube downloads |
+| [CODEBASE_STRUCTURE.md](archive/CODEBASE_STRUCTURE.md) | Early structure overview (superseded by BACKEND/FRONTEND) |
+| [AGENT_ROADMAP_STATUS.md](archive/AGENT_ROADMAP_STATUS.md) | Roadmap for the enterprise control plane (removed; code on the `archive/agent-control-plane` branch) |
+| [AGENTS_PLATFORM.md](archive/AGENTS_PLATFORM.md) | Original design notes for that control plane |
+| [VIDEO_CHAT_IMPLEMENTATION.md](archive/VIDEO_CHAT_IMPLEMENTATION.md) | Video Chat tool, disabled on the hosted tier |
+| [YOUTUBE_DOWNLOAD_NOTES.md](archive/YOUTUBE_DOWNLOAD_NOTES.md) | Notes on YouTube 403 errors in the video downloader |
+| [PRODUCTION_CHECKLIST.md](archive/PRODUCTION_CHECKLIST.md) | Early feature checklist |
+| [SCALING_STRATEGY.md](archive/SCALING_STRATEGY.md), [SCALING_IMPLEMENTATION.md](archive/SCALING_IMPLEMENTATION.md) | Growth and scaling plans |
+| [fix_polar_token.md](archive/fix_polar_token.md) | One-off Polar token fix |

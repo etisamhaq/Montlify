@@ -61,4 +61,4 @@ Frontend (Vercel, build time):
 
 Move to plans without pausing or sleeping (Supabase Pro, a paid Render
 instance + a Celery worker and beat), set up daily backups with a tested
-restore, and add a status page. See [PRODUCTION_CHECKLIST.md](PRODUCTION_CHECKLIST.md).
+restore, and add a status page. See [PRODUCTION_CHECKLIST.md](archive/PRODUCTION_CHECKLIST.md).

@@ -157,8 +157,8 @@ A short map of how Montlify works. Each item is explained in [docs/CONCEPTS.md](
 
 ### With Docker
 ```bash
-git clone https://github.com/etisamhaq/Montlify-AI-Tools.git
-cd ai-writing-platform
+git clone https://github.com/etisamhaq/Montlify.git
+cd Montlify
 
 # Copy and configure environment variables
 cp .env.example .env
@@ -255,7 +255,7 @@ cd backend && python manage.py clear_cache
 ## 📁 Project Structure
 
 ```
-ai-writing-platform/
+Montlify/
 ├── backend/
 │   ├── accounts/          # Users, sessions (JWT + cookie), 2FA, roles (RBAC),
 │   │                      #   entitlements (plans), audit log, admin APIs
@@ -276,8 +276,7 @@ ai-writing-platform/
 │   │   │   ├── streaming.py     # SSE framing + heartbeat + safe error wrapping
 │   │   │   └── moderation.py    # Heuristic + prompt-injection guards
 │   │   ├── workflows/     # YAML pipelines (blog_from_research, social_amplification, ...)
-│   │   ├── views.py       # DRF viewsets + SSE endpoints + tool catalogue
-│   │   ├── tasks.py       # Celery: cleanup_stale_conversations, run_workflow_async
+│   │   ├── tasks.py       # Celery: cleanup_stale_conversations
 │   │   └── tests/         # pytest suite with FakeRouter + MCP isolation
 │   ├── api/               # API configuration & tests
 │   ├── core/              # Django settings, middleware, celery
@@ -315,12 +314,11 @@ ai-writing-platform/
 │   │   └── App.tsx        # Lazy-loaded routes + Suspense
 │   └── package.json
 ├── docs/                  # Full documentation — start at docs/README.md
-├── nginx/                 # Nginx configs
-├── scripts/               # Deployment & setup scripts
-├── systemd/               # Systemd service files
-├── docker-compose.yml
-├── docker-compose.dev.yml
-└── render.yaml
+├── nginx/                 # Nginx configs (self-hosting only)
+├── scripts/               # Self-hosting deploy/backup/monitoring + load-testing/
+├── docker-compose.yml     # Self-hosting stack
+├── docker-compose.dev.yml # Local development stack
+└── vercel.json            # Vercel build config for frontend/
 ```
 
 ## 🚀 Deployment
@@ -377,7 +375,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ## 📧 Support
 
 - Documentation: [docs/](docs/)
-- Issues: [GitHub Issues](https://github.com/etisamhaq/Montlify-AI-Tools/issues)
+- Issues: [GitHub Issues](https://github.com/etisamhaq/Montlify/issues)
 - Email: montlify.tech@gmail.com
 
 ## ✅ Production Status
