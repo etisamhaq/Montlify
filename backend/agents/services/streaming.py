@@ -53,7 +53,8 @@ def sse_response(generator: Iterable[str], *, request: Any = None) -> Any:
     response['Cache-Control'] = 'no-cache'
     # Disable nginx buffering for this connection (mirrors the location block).
     response['X-Accel-Buffering'] = 'no'
-    response['Connection'] = 'keep-alive'
+    # No 'Connection' header: it is hop-by-hop, which WSGI forbids (PEP 3333);
+    # Django's runserver rejects the response with a 500 if it is set.
     return response
 
 
