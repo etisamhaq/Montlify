@@ -1,155 +1,105 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Guidance for Claude Code (claude.ai/code) and other coding agents working in
+this repository. The full documentation is in [`docs/`](docs/README.md); start
+with `docs/CONCEPTS.md`.
 
-## Essential Commands
+## What this is
 
-### Development Environment
+Montlify: 30+ AI writing and productivity tools, AI agents with streaming chat
+and function calling, a research assistant, a community forum, rewards, and
+staff admin pages. Free plan: 50 uses/month. Pro: $12/month for 2,000 uses
+(Polar payments).
+
+- **Backend:** Django + DRF in `backend/`. Groq is the main LLM.
+- **Frontend:** React 19 + TypeScript (Create React App) in `frontend/`.
+- **Database:** PostgreSQL (Supabase in production, SQLite in tests).
+
+## Commands
+
 ```bash
-# Start all services in development mode
+# Local development (all services)
 docker-compose -f docker-compose.dev.yml up
 
-# Run backend separately (for debugging)
-cd backend
-python manage.py runserver
+# Or run each part separately
+cd backend && python manage.py migrate && python init_db.py && python manage.py runserver
+cd frontend && npm install && npm start
 
-# Run frontend separately
-cd frontend
-npm start
+# Backend tests (pytest.ini uses core.test_settings: SQLite, no external calls)
+cd backend && pytest -q --no-cov
+cd backend && pytest agents/tests -q --no-cov
 
-# Run Django migrations
-docker-compose -f docker-compose.dev.yml exec backend python manage.py migrate
+# Frontend tests and type check
+cd frontend && CI=true npx react-scripts test --watchAll=false
+cd frontend && npx tsc --noEmit -p .
 
-# Create superuser
-docker-compose -f docker-compose.dev.yml exec backend python manage.py createsuperuser
-
-# Initialize tools data
-docker-compose -f docker-compose.dev.yml exec backend python init_db.py
+# Migrations after any model change
+cd backend && python manage.py makemigrations
 ```
 
-### Testing
-```bash
-# Run comprehensive system tests
-docker-compose -f docker-compose.dev.yml exec backend python test_system.py
+CI (`.github/workflows/tests.yml` and `ci-main.yml`) runs the backend suite.
 
-# Run Django tests
-cd backend
-python manage.py test
+## Backend layout (`backend/`)
 
-# Run frontend tests
-cd frontend
-npm test
+- `accounts/`: users, JWT + httpOnly refresh-cookie sessions, 2FA, roles and
+  permissions (`rbac.py`), plan features (`entitlements.py`), audit log,
+  staff admin APIs (`admin_views.py`).
+- `tools/`: the AI tools. `ai_service.py` holds all Groq calls (key pool,
+  caching); `views.py` has `BaseToolView` and one view per tool; `ToolUsage`
+  records each run.
+- `agents/`: agent chat runtime: `llm.py` (provider router with fallbacks and
+  cost estimates), `registry.py` + `tool_bindings.py` (agent tools),
+  `mcp_server.py` (in-process FastMCP), `services/runner.py` (function-calling
+  loop), `chat_views.py` (SSE endpoints under `/api/agents/chat/`), YAML
+  workflows in `workflows/`.
+- `research/`: research assistant and web search (`web_search.py`, Tavily or
+  Brave).
+- `payments/`: Polar subscriptions and webhooks (`polar_service.py`).
+- `community/`, `rewards/`, `solutions/`, `monitoring/`, `api/`.
+- `core/`: settings, URLs, middleware, Celery app, email backends (Resend),
+  the cron endpoint (`cron.py`).
+- `tests/`: cross-app pytest suite.
 
-# Run AI tools test
-docker-compose -f docker-compose.dev.yml exec backend python test_tools.py
+The control-plane models at the top of `agents/models.py` (workspaces,
+connectors, triggers and so on) are legacy: no code uses them. They stay only
+so existing tables match their migrations. The old code is on the
+`archive/agent-control-plane` branch.
 
-# Run pytest with coverage (backend)
-cd backend
-pytest --cov
-```
+## Frontend layout (`frontend/src/`)
 
-### Production Deployment
-```bash
-# Build and start production services
-docker-compose up -d
+`pages/` (routes, lazy-loaded in `App.tsx`), `components/tools/` (one
+component per tool, registered in `pages/ToolPage.tsx`), `services/` (axios API
+client, agents SSE client, admin API), `store/authStore.ts` (Zustand),
+`types/`. React Query for server state, Tailwind CSS, Framer Motion. Sentry is
+set up in `instrument.ts`.
 
-# Deploy script
-./scripts/deploy.sh
+## Conventions
 
-# Monitor services
-./scripts/monitoring.sh
+- Feature branches from `main`. Render (backend) and Vercel (frontend) deploy
+  `main` automatically.
+- Authorization: never check `is_staff` or `is_pro` inline. Use
+  `HasPerm('<permission>')` for staff actions and `has_feature()` /
+  `RequiresFeature()` for plan features. Filter querysets by `request.user`.
+- Call `accounts.audit.record(...)` for every privileged action.
+- No tokens in `localStorage`; sessions use the httpOnly refresh cookie.
+- Pin upper bounds on fast-moving libraries (pydantic is pinned `<2.14`).
+- Keep TypeScript types in `frontend/src/types/`.
 
-# Backup database
-./scripts/backup.sh
-```
+Step-by-step recipes (adding a tool, a permission, a plan feature, a workflow)
+are in `docs/DEVELOPMENT.md`.
 
-## Architecture Overview
+## Production
 
-### Backend (Django)
-The backend follows Django's MVT pattern with REST API architecture:
+Vercel (frontend) + Render free tier (backend) + Supabase (Postgres). There is
+no background worker: Celery runs tasks inline (`CELERY_TASK_ALWAYS_EAGER`),
+and a GitHub Actions cron (`.github/workflows/cron.yml`) calls
+`/api/internal/cron/<frequent|daily>/` to run scheduled jobs. Email goes
+through Resend's HTTP API. Errors and traces go to Sentry. See
+`docs/HOSTING.md`. Self-hosting with Docker + Nginx is in `docs/DEPLOYMENT.md`.
 
-- **`accounts/`** - User authentication using JWT tokens (djangorestframework-simplejwt)
-- **`tools/`** - Core AI tools implementation with Groq API integration
-- **`payments/`** - Polar payment integration for subscriptions ($3/month Pro tier)
-- **`research/`** - Smart research assistant with web scraping (BeautifulSoup4, newspaper3k)
-- **`core/`** - Django settings, URLs, middleware, and Celery configuration
+## Environment
 
-Key services:
-- **`tools/ai_service.py`** - Central AI service handling all Groq API interactions
-- **`payments/polar_service.py`** - Polar payment processing and webhook handling
-- **`research/research_service.py`** - Multi-source research aggregation and knowledge graphs
-
-### Frontend (React + TypeScript)
-Single-page application with modern React patterns:
-
-- **`src/pages/`** - Route-level components (HomePage, DashboardPage, ToolsPage, etc.)
-- **`src/components/tools/`** - Individual tool components (14 AI tools)
-- **`src/services/`** - API client, authentication, and analytics services
-- **`src/store/authStore.ts`** - Zustand state management for authentication
-
-Key patterns:
-- React Query for server state management
-- Zustand for client state
-- Tailwind CSS with custom components
-- Framer Motion for animations
-
-### Database Schema
-PostgreSQL with key models:
-- `User` - Extended Django user with subscription status
-- `Tool` - AI tool definitions with usage tracking
-- `Document` - User-generated content storage
-- `Subscription` - Polar subscription tracking
-- `UsageRecord` - Tool usage analytics
-
-### Async Processing
-Celery with Redis broker handles:
-- Email sending (SendGrid)
-- Research data aggregation
-- Usage analytics processing
-- Background AI processing for large documents
-
-## API Patterns
-
-All API endpoints follow RESTful conventions:
-- Authentication: JWT Bearer tokens in Authorization header
-- Base URL: `/api/`
-- Tool usage: `POST /api/tools/{tool-slug}/use/`
-- Response format: JSON with `success`, `data`, and `error` fields
-
-## Development Workflow
-
-1. Feature branches from `main`
-2. Backend changes require migrations: `python manage.py makemigrations`
-3. Frontend changes use TypeScript - ensure type safety
-4. All new tools must:
-   - Be added to `init_db.py`
-   - Have corresponding frontend component in `src/components/tools/`
-   - Include proper error handling and loading states
-
-## Environment Variables
-
-Critical variables (see `.env.example`):
-- `GROQ_API_KEY` - Required for AI functionality
-- `POLAR_ACCESS_TOKEN` - Required for payments
-- `SENDGRID_API_KEY` - Required for email notifications
-- `SECRET_KEY` - Django secret (generate new for production)
-- `DATABASE_URL` - PostgreSQL connection string
-
-## Common Tasks
-
-### Adding a New AI Tool
-1. Define tool in `backend/init_db.py`
-2. Create frontend component in `src/components/tools/`
-3. Add route in `src/pages/ToolPage.tsx`
-4. Implement AI logic in `backend/tools/views.py`
-
-### Modifying Payment Plans
-1. Update `backend/payments/models.py` for subscription tiers
-2. Modify `frontend/src/pages/PricingPage.tsx` for UI
-3. Update Polar product configuration
-
-### Debugging AI Issues
-1. Check Groq API key validity
-2. Review `backend/tools/ai_service.py` for error handling
-3. Monitor Celery logs for async task failures
-4. Use `test_tools.py` to validate individual tools
+All variables with defaults are listed in `docs/CONFIGURATION.md`; templates
+are in `.env.example` and `backend/.env.example`. Key ones: `SECRET_KEY`,
+`DATABASE_URL`, `GROQ_API_KEY`, `POLAR_ACCESS_TOKEN`, `RESEND_API_KEY`,
+`TAVILY_API_KEY`, `CRON_SECRET`, `SENTRY_DSN`. Never commit real values.
