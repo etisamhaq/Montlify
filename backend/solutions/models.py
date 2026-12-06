@@ -80,10 +80,11 @@ class ServiceRequest(models.Model):
         db_table = 'service_requests'
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['status']),
-            models.Index(fields=['service_type']),
-            models.Index(fields=['payment_status']),
-            models.Index(fields=['user', 'created_at']),
+            # Names pinned to match migration 0001 (and the database).
+            models.Index(fields=['status'], name='service_req_status_idx'),
+            models.Index(fields=['service_type'], name='service_req_stype_idx'),
+            models.Index(fields=['payment_status'], name='service_req_pstatus_idx'),
+            models.Index(fields=['user', 'created_at'], name='service_req_user_date_idx'),
         ]
 
     def __str__(self):

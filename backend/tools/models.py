@@ -393,11 +393,12 @@ class MarketplaceTool(models.Model):
         db_table = 'marketplace_tools'
         ordering = ['sort_order', '-is_featured', '-created_at']
         indexes = [
-            models.Index(fields=['slug']),
-            models.Index(fields=['moderation_status', 'is_active']),
-            models.Index(fields=['category']),
-            models.Index(fields=['is_featured']),
-            models.Index(fields=['created_at']),
+            # Names pinned to match migration 0013 (and the database).
+            models.Index(fields=['slug'], name='marketplace_slug_08ef61_idx'),
+            models.Index(fields=['moderation_status', 'is_active'], name='marketplace_moderat_46fef6_idx'),
+            models.Index(fields=['category'], name='marketplace_categor_485ab6_idx'),
+            models.Index(fields=['is_featured'], name='marketplace_is_feat_730dcf_idx'),
+            models.Index(fields=['created_at'], name='marketplace_created_19c0e2_idx'),
         ]
 
     def __str__(self):
@@ -439,9 +440,10 @@ class MarketplaceSubmission(models.Model):
         db_table = 'marketplace_submissions'
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['submitted_by', '-created_at']),
-            models.Index(fields=['moderation_status']),
-            models.Index(fields=['created_at']),
+            # Names pinned to match migration 0013 (and the database).
+            models.Index(fields=['submitted_by', '-created_at']),  # renamed in migration 0015 (old name was >30 chars)
+            models.Index(fields=['moderation_status'], name='marketplace_moderat_b7054e_idx'),
+            models.Index(fields=['created_at'], name='marketplace_created_4e5f31_idx'),
         ]
 
     def __str__(self):
@@ -464,9 +466,10 @@ class MarketplaceToolClick(models.Model):
         db_table = 'marketplace_tool_clicks'
         ordering = ['-created_at']
         indexes = [
-            models.Index(fields=['tool', '-created_at']),
-            models.Index(fields=['user', '-created_at']),
-            models.Index(fields=['created_at']),
+            # Names pinned to match migration 0013 (and the database).
+            models.Index(fields=['tool', '-created_at'], name='marketplace_tool_id_39f7f5_idx'),
+            models.Index(fields=['user', '-created_at'], name='marketplace_user_id_8150f6_idx'),
+            models.Index(fields=['created_at'], name='marketplace_created_038f6e_idx'),
         ]
 
     def __str__(self):
