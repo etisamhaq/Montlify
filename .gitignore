@@ -121,3 +121,5 @@ grafana-storage/
 prometheus-data/
 
 .env.production
+# Local MCP client config
+.mcp.json
