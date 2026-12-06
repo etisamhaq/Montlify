@@ -445,25 +445,39 @@ ANTHROPIC_MODEL = os.getenv('ANTHROPIC_MODEL', 'claude-3-5-sonnet-latest')
 OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', '')
 OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'llama3.1:8b')
 
-# Sentry — initialized in BOTH default and production settings so dev/staging
-# also surface errors. No-ops cleanly when SENTRY_DSN is empty.
+# Sentry — errors, tracing, logs and cron check-ins. No-op when SENTRY_DSN is empty.
 SENTRY_DSN = os.getenv('SENTRY_DSN', '')
+SENTRY_ENVIRONMENT = os.getenv('SENTRY_ENVIRONMENT') or ('development' if DEBUG else 'production')
 if SENTRY_DSN:
-    try:
-        import sentry_sdk
-        from sentry_sdk.integrations.django import DjangoIntegration
-        from sentry_sdk.integrations.celery import CeleryIntegration
-        from sentry_sdk.integrations.redis import RedisIntegration
+    import logging as _logging
 
-        sentry_sdk.init(
-            dsn=SENTRY_DSN,
-            integrations=[DjangoIntegration(), CeleryIntegration(), RedisIntegration()],
-            traces_sample_rate=float(os.getenv('SENTRY_TRACES_SAMPLE_RATE', '0.05')),
-            send_default_pii=False,
-            environment=os.getenv('DJANGO_ENV', 'development'),
-        )
-    except Exception:  # pragma: no cover - sentry optional
-        pass
+    import sentry_sdk
+    from sentry_sdk.integrations.celery import CeleryIntegration
+    from sentry_sdk.integrations.django import DjangoIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.redis import RedisIntegration
+
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=SENTRY_ENVIRONMENT,
+        # Render sets RENDER_GIT_COMMIT on every deploy; ties errors to a release.
+        release=os.getenv('SENTRY_RELEASE') or os.getenv('RENDER_GIT_COMMIT') or None,
+        integrations=[
+            DjangoIntegration(),
+            CeleryIntegration(),
+            RedisIntegration(),
+            LoggingIntegration(
+                # Python log records at this level and above become Sentry Logs.
+                level=getattr(_logging, os.getenv('SENTRY_LOGS_LEVEL', 'INFO').upper(), _logging.INFO),
+                # logger.error(...) / logger.exception(...) also create Sentry issues.
+                event_level=_logging.ERROR,
+            ),
+        ],
+        # All traces in local dev, 10% in production (override with SENTRY_TRACES_SAMPLE_RATE).
+        traces_sample_rate=float(os.getenv('SENTRY_TRACES_SAMPLE_RATE') or (1.0 if DEBUG else 0.1)),
+        # Don't attach user emails/usernames to events.
+        data_collection={'user_info': False},
+    )
 
 # Rate Limiting Configuration
 RATE_LIMIT_ANONYMOUS = {

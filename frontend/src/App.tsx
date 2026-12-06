@@ -8,6 +8,7 @@ import { useAuthStore } from './store/authStore';
 import { analytics } from './services/analytics';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { queryClient } from './services/queryClient';
+import * as Sentry from '@sentry/react';
 
 import MainLayout from './components/layouts/MainLayout';
 import AuthLayout from './components/layouts/AuthLayout';
@@ -19,6 +20,9 @@ import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AppWithAnalytics } from './components/AppWithAnalytics';
 import ChatBot from './components/ChatBot';
+
+// Route-aware tracing: transactions are named after the matched route.
+const SentryRoutes = Sentry.withSentryReactRouterV7Routing(Routes);
 
 // All page bundles are code-split. Each `lazy()` call produces an async chunk
 // that's only fetched on first navigation, dramatically improving initial
@@ -130,7 +134,7 @@ function App() {
                       }}
                     />
                     <Suspense fallback={<LoadingScreen />}>
-                      <Routes>
+                      <SentryRoutes>
                         {/* Public routes */}
                         <Route element={<MainLayout />}>
                           <Route path="/" element={<HomePage />} />
@@ -200,7 +204,7 @@ function App() {
                         <Route element={<MainLayout />}>
                           <Route path="*" element={<NotFoundPage />} />
                         </Route>
-                      </Routes>
+                      </SentryRoutes>
                     </Suspense>
                     <ConditionalChatBot />
                   </div>

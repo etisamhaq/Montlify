@@ -1,7 +1,6 @@
 import os
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import celeryd_init
 from django.conf import settings
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
@@ -12,16 +11,8 @@ app.config_from_object('django.conf:settings', namespace='CELERY')
 app.autodiscover_tasks()
 
 
-@celeryd_init.connect
-def init_sentry(**kwargs):
-    dsn = os.getenv('SENTRY_DSN')
-    if dsn:
-        try:
-            import sentry_sdk
-            from sentry_sdk.integrations.celery import CeleryIntegration
-            sentry_sdk.init(dsn=dsn, integrations=[CeleryIntegration()], send_default_pii=False)
-        except ImportError:
-            pass
+# Sentry is initialised from Django settings (core/settings.py), which the
+# worker loads too, so no separate celeryd_init hook is needed.
 
 # Celery Beat Schedule
 app.conf.beat_schedule = {

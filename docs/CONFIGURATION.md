@@ -135,4 +135,8 @@ Variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAM
 | Variable | Purpose |
 |---|---|
 | `METRICS_TOKEN` | Bearer token for `/metrics` (403 in production when unset) |
-| `SENTRY_DSN` / `SENTRY_TRACES_SAMPLE_RATE` | Error tracking (`0.05` default sampling) |
+| `SENTRY_DSN` | Backend Sentry project (`montlify-server`): errors, tracing, logs, cron check-ins. Empty = off |
+| `SENTRY_TRACES_SAMPLE_RATE` | Trace sampling; default `1.0` when `DEBUG`, else `0.1` |
+| `SENTRY_LOGS_LEVEL` | Python log level sent to Sentry Logs (default `INFO`); `logger.error` also creates issues |
+| `SENTRY_ENVIRONMENT` / `SENTRY_RELEASE` | Default `production`/`development` from `DEBUG`, and Render's `RENDER_GIT_COMMIT` |
+| `REACT_APP_SENTRY_DSN` (Vercel) | Frontend Sentry project (`montlify-frontend`), set in `src/instrument.ts`; release = `REACT_APP_VERCEL_GIT_COMMIT_SHA` |

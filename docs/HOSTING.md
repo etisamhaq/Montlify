@@ -30,7 +30,9 @@ Backend (Render):
   — env values override code defaults
 - `TAVILY_API_KEY` (or Brave/Serper) for real web search
 - `POLAR_*`, `RESEND_API_KEY` (+ `DEFAULT_FROM_EMAIL` on a Resend-verified domain), `GOOGLE_OAUTH_CLIENT_ID`
-- `METRICS_TOKEN`, `SENTRY_DSN`
+- `METRICS_TOKEN`, `SENTRY_DSN` (Sentry org `etisam`, project `montlify-server`; frontend uses
+  `REACT_APP_SENTRY_DSN` on Vercel → `montlify-frontend`). Scheduled jobs report to Sentry Crons
+  as `montlify-cron-frequent` / `montlify-cron-daily`
 - `CELERY_TASK_ALWAYS_EAGER=true` (no worker on the free tier)
 - `CRON_SECRET` — scheduled jobs. GitHub Actions (`.github/workflows/cron.yml`) calls
   `/api/internal/cron/frequent/` every 6 h and `/api/internal/cron/daily/` at 02:30 UTC;

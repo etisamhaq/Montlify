@@ -216,7 +216,7 @@ npm start
 | `ADMIN_URL` / `ADMIN_ALLOWED_IPS` | Django admin path and optional IP allow-list |
 | `POLAR_ACCESS_TOKEN` | Polar API token for payments |
 | `RESEND_API_KEY` | Resend API key for emails (SendGrid still supported via `SENDGRID_API_KEY`) |
-| `SENTRY_DSN` | (Optional) Sentry error tracking DSN |
+| `SENTRY_DSN` | (Optional) Sentry DSN for the backend; the frontend uses `REACT_APP_SENTRY_DSN` |
 
 See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for every variable and `.env.example` for a template.
 

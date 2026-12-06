@@ -1,11 +1,19 @@
+import './instrument';
 import React from 'react';
+import * as Sentry from '@sentry/react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 
 const root = ReactDOM.createRoot(
-  document.getElementById('root') as HTMLElement
+  document.getElementById('root') as HTMLElement,
+  {
+    // React 19 error hooks -> Sentry (no-ops if Sentry isn't initialised).
+    onUncaughtError: Sentry.reactErrorHandler(),
+    onCaughtError: Sentry.reactErrorHandler(),
+    onRecoverableError: Sentry.reactErrorHandler(),
+  }
 );
 root.render(
   <React.StrictMode>
