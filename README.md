@@ -2,15 +2,23 @@
 
 **[Live demo → montlify.com](https://www.montlify.com)** · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
-![Montlify home page](docs/assets/screenshots/home.jpg)
+![Montlify home page: AI agents that get the work done](docs/assets/screenshots/home.jpg)
 
 <table>
   <tr>
-    <td><img src="docs/assets/screenshots/agents.png" alt="The AI Agents page: your agents and ready-made starter agents"></td>
-    <td><img src="docs/assets/screenshots/tools.png" alt="The tools page: 36 AI tools with search and filters"></td>
+    <td width="50%"><img src="docs/assets/screenshots/how-it-works.png" alt="How it works: set up an agent, give it a goal, review the result"></td>
+    <td width="50%"><img src="docs/assets/screenshots/starter-agents.png" alt="Ready-made agents: Research Analyst, SEO and Marketing Strategist, Writing Assistant, Study Buddy"></td>
   </tr>
   <tr>
-    <td align="center">Build agents or start from ready-made ones</td>
+    <td align="center">From a goal to a finished result</td>
+    <td align="center">Ready-made agents for everyday goals</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/agents.png" alt="The AI Agents page: your agents and ready-made starter agents"></td>
+    <td width="50%"><img src="docs/assets/screenshots/tools.png" alt="The tools page: 36 AI tools with search and filters"></td>
+  </tr>
+  <tr>
+    <td align="center">Build your own agents</td>
     <td align="center">30+ tools the agents can use</td>
   </tr>
 </table>
@@ -126,6 +134,9 @@ The agents' toolbox. Agents pick the right tool for each step, and every tool ca
 - **Roles & permissions (RBAC)** — moderator / support / admin roles, permission-checked APIs, users & roles admin page
 - **Two-factor authentication** — authenticator apps + recovery codes; required for staff
 - **Audit log** — append-only record of privileged actions
+- **Usage & cost dashboard** — staff page with runs, tokens and estimated LLM cost per user, tool and agent
+- **Error monitoring** — Sentry for backend and frontend errors and traces
+- **Scheduled jobs** — a GitHub Actions cron calls `/api/internal/cron/` (no background worker needed)
 - **Polar Payments** — Pro subscription ($12/month) with webhook-driven plan changes
 - **Gamification** — Reward coins, referral program, usage tracking
 - **Export** — Download results as Markdown, PDF, or DOCX
@@ -162,11 +173,10 @@ The agents' toolbox. Agents pick the right tool for each step, and every tool ca
 - **ToolInput** — Shared helpers: ToolTextArea, ToolOptionSelector, ToolHeader, ToolActions, ToolTips
 
 ### Infrastructure
-- Docker & Docker Compose
-- Nginx (reverse proxy)
-- GitHub Actions CI/CD
-- Let's Encrypt SSL
-- Render / Railway / Vercel deployment configs
+- Hosted on Render (backend) + Vercel (frontend) + Supabase (Postgres)
+- GitHub Actions: CI (backend + frontend tests) and the scheduled-jobs cron
+- Resend (email), Sentry (errors and traces)
+- Self-hosting: Docker & Docker Compose, Nginx reverse proxy, Let's Encrypt SSL
 
 ## 🧠 Key Concepts
 
@@ -381,6 +391,9 @@ The hosted app runs on a free-tier stack:
 - **Database** → [Supabase](https://supabase.com) Postgres (via `DATABASE_URL`, session pooler).
 - **Cache/broker** → Render Key Value (Redis).
 - **API proxy** → `vercel.json` rewrites `/api/*` to Render, so the login cookie is first-party in every browser.
+- **Scheduled jobs** → a GitHub Actions cron (`.github/workflows/cron.yml`) calls `/api/internal/cron/<frequent|daily>/` with `CRON_SECRET`; Celery tasks run inline.
+- **Email** → Resend HTTP API.
+- **Monitoring** → Sentry for errors and traces; an UptimeRobot ping on `/healthz/` keeps the free Render instance awake.
 
 Both platforms deploy **only on pushes to `main`**. See [docs/HOSTING.md](docs/HOSTING.md) for the hosted setup and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for self-hosting.
 
@@ -433,15 +446,19 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 | Area | Status |
 |------|--------|
-| 30 AI Tools | ✅ Fully implemented |
+| 30+ AI Tools | ✅ Fully implemented (36 seeded) |
 | Research Assistant | ✅ Multi-source with knowledge graphs |
 | Payment Integration | ✅ Polar subscriptions |
 | User Auth | ✅ JWT + httpOnly refresh cookie, email verification, password reset, Google |
 | Roles & Permissions | ✅ Moderator / support / admin roles, audited admin APIs |
 | Two-factor Auth | ✅ TOTP + recovery codes, required for staff |
 | AI Agents | ✅ Tool-calling agents, MCP tools, web search with citations |
-| Teams / Organizations | ⏳ Not yet (single-user accounts) |
+| Personal agents (files, memory, connectors, routines) | 🗺️ On the [roadmap](#-roadmap) |
+| Teams / Organizations | ⏸️ Later (single-user accounts for now) |
 | Async Tasks | ✅ Celery + Redis (inline/eager on the hosted free tier) |
+| Scheduled Jobs | ✅ GitHub Actions cron → `/api/internal/cron/` |
+| Usage & Cost Dashboard | ✅ Staff page: runs, tokens, estimated cost |
+| Error Monitoring | ✅ Sentry (backend + frontend) |
 | Export (PDF/DOCX/MD) | ✅ All tools |
 | Django Admin | ✅ Full model registration |
 | Error Handling | ✅ ErrorBoundary + safe type checking |
