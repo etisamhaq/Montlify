@@ -1,9 +1,9 @@
 #!/bin/bash
 
 # ═══════════════════════════════════════════════════════════════════
-#  Montlify AI Writing Platform — Production Deployment Script
-#  This script can be run manually on the EC2 instance.
-#  It is also called by the GitHub Actions CI/CD pipeline.
+#  Montlify — self-hosting deployment script (Docker Compose on a VPS)
+#  Run it manually on your own server; see docs/DEPLOYMENT.md.
+#  The hosted site (Vercel + Render) does not use this script.
 # ═══════════════════════════════════════════════════════════════════
 
 set -euo pipefail
@@ -16,7 +16,7 @@ BLUE='\033[0;34m'
 NC='\033[0m'
 
 # Configuration
-PROJECT_DIR="${PROJECT_DIR:-/home/ubuntu/Montlify-AI-Tools}"
+PROJECT_DIR="${PROJECT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
 COMPOSE_FILE="docker-compose.yml"
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
 

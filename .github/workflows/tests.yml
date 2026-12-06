@@ -4,7 +4,7 @@ on:
   # Run tests on PRs targeting main
   pull_request:
     branches: [main]
-  # Run tests on pushes to feature/develop branches (NOT main — deploy.yml handles main)
+  # Run tests on pushes to feature/develop branches (NOT main — ci-main.yml handles main)
   push:
     branches-ignore: [main]
 
