@@ -294,5 +294,5 @@ versioned), and holds rate-limit counters and 2FA failure counters.
 The hosted stack is free-tier, which explains several design choices:
 512 MB RAM (heavy tools disabled), no Celery worker (eager tasks), Supabase
 pauses an inactive project (see [TROUBLESHOOTING.md](TROUBLESHOOTING.md)),
-Groq free limits (~100k tokens/day per key), and cold starts (kept warm by the
-metrics scraper). See [HOSTING.md](HOSTING.md).
+Groq free limits (~100k tokens/day per key), and cold starts (kept warm by an
+UptimeRobot ping to `/healthz/` every 5 minutes). See [HOSTING.md](HOSTING.md).

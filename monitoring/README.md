@@ -46,8 +46,8 @@ docker logs -f montlify-alloy   # should show successful remote_write
 - **24/7 later:** run the same compose file on an always-on host (a small VM /
   always-free cloud box). The config is identical.
 
-> Note: a 60s scrape keeps the free Render service warm around the clock, which
-> also removes cold starts — but it consumes most of the ~750 free instance
+> Note: keep-alive is currently handled by UptimeRobot pinging `/healthz/`
+> every 5 min. A 60s scrape would also keep the free Render service warm — but it consumes most of the ~750 free instance
 > hours/month. That's OK for a single service; mind it if you add others.
 
 ## 4. Import the dashboard

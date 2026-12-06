@@ -48,8 +48,11 @@ Frontend (Vercel, build time):
 
 - **Supabase pauses inactive projects** → `EAUTHQUERY ... connection to database not available`.
   Keep the database queried regularly or upgrade. See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
-- **Render free:** 512 MB RAM, sleeps when idle (the 60 s metrics scrape keeps it
-  warm), no background worker.
+- **Render free:** 512 MB RAM, sleeps after 15 min idle, no background worker.
+  UptimeRobot pings `https://montlify-backend-tnsi.onrender.com/healthz/` every
+  5 min to keep it awake (and emails on downtime). Staying up 24/7 uses ~744 of
+  the ~750 free instance hours/month, so a second free service would run out.
+  `/healthz/` skips the DB; the daily scheduled job keeps Supabase from pausing.
 - **Groq free:** ~100k tokens/day per key; add more keys or a paid tier.
 
 ## Before charging customers
