@@ -273,3 +273,24 @@ def test_login_ignores_stale_bearer_header(member):
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION='Bearer expired.or.garbage')
     assert login(client).status_code == 200
+
+
+def test_celery_tasks_bind_to_configured_app():
+    # Regression: core/__init__.py must load the Celery app, otherwise
+    # @shared_task uses Celery's default app and ignores CELERY_* settings
+    # (in production, emails were queued to Redis with no worker to send them).
+    from accounts.tasks import send_password_reset_email
+    from core.celery import app
+
+    assert send_password_reset_email.app is app
+    assert send_password_reset_email.app.conf.task_always_eager is True
+
+
+def test_password_reset_request_sends_email(member):
+    from django.core import mail
+
+    resp = APIClient().post('/api/auth/password/reset/', {'email': member.email}, format='json')
+    assert resp.status_code == 200
+    assert len(mail.outbox) == 1
+    assert member.email in mail.outbox[0].to
+    assert '/reset-password?token=' in mail.outbox[0].alternatives[0][0]
