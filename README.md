@@ -1,4 +1,4 @@
-# Montlify - AI Writing & Productivity Platform
+# Montlify — open-source agentic AI platform
 
 **[Live demo → montlify.com](https://www.montlify.com)** · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
@@ -6,22 +6,61 @@
 
 <table>
   <tr>
-    <td><img src="docs/assets/screenshots/tools.png" alt="The tools page: 36 AI tools with search and filters"></td>
     <td><img src="docs/assets/screenshots/agents.png" alt="The AI Agents page: your agents and ready-made starter agents"></td>
+    <td><img src="docs/assets/screenshots/tools.png" alt="The tools page: 36 AI tools with search and filters"></td>
   </tr>
   <tr>
-    <td align="center">30+ AI tools</td>
-    <td align="center">AI agents that use the tools for you</td>
+    <td align="center">Build agents or start from ready-made ones</td>
+    <td align="center">30+ tools the agents can use</td>
   </tr>
 </table>
 
-Montlify is an AI-powered platform with 30+ tools for writing, education, research, SEO and productivity, plus **AI agents** that pick and use those tools for you. Free plan available; Pro is $12/month. Built with Django REST Framework and React, powered by Groq (`openai/gpt-oss-120b`).
+Montlify lets you build **AI agents that get work done**. Give an agent a role, the tools it may use, and a goal. It plans the steps, searches the live web with citations, calls the tools it needs (30+ built in, exposed through an in-process MCP server), and shows every step as it works. Every run is saved with its steps, tokens and cost.
 
-**AI Agents.** Build your own agent — give it a persona and pick which tools it can use — then chat while it calls the right tools (through an in-process MCP server), searches the live web with citations, and shows every step in a live visual flow.
+Use the hosted version at [montlify.com](https://www.montlify.com) (free plan; Pro is $12/month), or self-host it with Docker. Built with Django REST Framework and React; Groq (`openai/gpt-oss-120b`) by default, with optional OpenAI, Anthropic and Ollama fallbacks for agents.
+
+**Where it's going:** agents that work inside a company: answering from your documents, connecting to tools like Gmail, Slack and HubSpot, running on a schedule, and asking for approval before they act. See the [roadmap](#-roadmap); every item is an open issue you can help build.
 
 📚 **Documentation:** start with [docs/CONCEPTS.md](docs/CONCEPTS.md) — full index in [docs/README.md](docs/README.md).
 
-## 🚀 Features
+## 🤖 What the agents do today
+
+You build an **agent** and delegate a task to it, instead of operating tools one by one.
+
+- **Create named agents** — a persona (`system_prompt`) + a chosen toolset + temperature. Public "starter" agents are seeded; users create their own (free: 20 agents, Pro: 100).
+- **Tool-calling loop** — the agent (Groq `openai/gpt-oss-120b`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
+- **In-process MCP server** — the ~20 AI tools are exposed via a [FastMCP](https://gofastmcp.com) server (`agents/mcp_server.py`) and executed through the in-memory MCP client (`agents/services/mcp_bridge.py`) — a real MCP round-trip, no separate process.
+- **Live visual flow** — the chat streams `stage` / `tool_call` / `tool_result` events over SSE; the UI shows exactly what the agent is doing (`AgentFlow.tsx`).
+- **Live web search & research** — a `web_search` tool (Tavily / Brave / Serper, Wikipedia fallback) and a Pro `research_topic` tool that reads the top pages and returns a brief with numbered citations.
+- **Long conversations** — the model sees the recent messages plus a rolling summary of older ones, so long chats stay within context and rate limits.
+- **Per-user quotas** — combined daily chat + workflow runs (free: 50/day, Pro: 500/day) + hourly throttles.
+- **Dual-mode widget** — the floating chatbot offers a simple **Montlify Assistant** (help + tool finder via `/api/chatbot/`) and the tool-calling **Montlify Agent**.
+
+Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating widget. See [docs/AGENTS.md](docs/AGENTS.md).
+
+## 🗺️ Roadmap
+
+Planned work, each tracked as a GitHub issue. Comments and pull requests are welcome; for the larger items, please share your design in the issue first.
+
+**Agents for companies**
+- Company knowledge: agents answer from your documents and websites, with citations ([#25](https://github.com/etisamhaq/Montlify/issues/25))
+- Connectors: Gmail, Slack and HubSpot ([#26](https://github.com/etisamhaq/Montlify/issues/26))
+- Scheduled and background agent runs ([#27](https://github.com/etisamhaq/Montlify/issues/27))
+- Team workspaces with shared agents and knowledge ([#28](https://github.com/etisamhaq/Montlify/issues/28))
+- Ask for approval before risky actions ([#24](https://github.com/etisamhaq/Montlify/issues/24))
+
+**Agent quality and control**
+- Clickable sources under answers ([#19](https://github.com/etisamhaq/Montlify/issues/19))
+- Provider fallback for tools ([#20](https://github.com/etisamhaq/Montlify/issues/20))
+- Monthly spend limits ([#21](https://github.com/etisamhaq/Montlify/issues/21))
+- Quality checks with test prompts ([#22](https://github.com/etisamhaq/Montlify/issues/22))
+- Memory across conversations ([#23](https://github.com/etisamhaq/Montlify/issues/23))
+
+New to the codebase? Start with a [good first issue](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+
+## 🧰 Built-in tools
+
+The agents' toolbox. Agents pick the right tool for each step, and every tool can also be used directly.
 
 ### Writing & Content (8 tools)
 | Tool | Description |
@@ -75,21 +114,6 @@ Montlify is an AI-powered platform with 30+ tools for writing, education, resear
 |------|-------------|
 | **PrepZa** | Data Platform |
 | **LogiForge** | DSA & discrete math logic builder |
-
-### 🤖 AI Agents
-
-Montlify's flagship feature. Instead of operating tools one by one, you build an **agent** and delegate to it.
-
-- **Create named agents** — a persona (`system_prompt`) + a chosen toolset + temperature. Public "starter" agents are seeded; users create their own (free: 20 agents, Pro: 100).
-- **Tool-calling loop** — the agent (Groq `openai/gpt-oss-120b`) decides which tool fits your request, calls it, reasons about the result, and repeats — or answers directly if no tool is needed. `AGENTS_MAX_STEPS` caps steps per turn.
-- **In-process MCP server** — the ~20 AI tools are exposed via a [FastMCP](https://gofastmcp.com) server (`agents/mcp_server.py`) and executed through the in-memory MCP client (`agents/services/mcp_bridge.py`) — a real MCP round-trip, no separate process.
-- **Live visual flow** — the chat streams `stage` / `tool_call` / `tool_result` events over SSE; the UI shows exactly what the agent is doing (`AgentFlow.tsx`).
-- **Live web search & research** — a `web_search` tool (Tavily / Brave / Serper, Wikipedia fallback) and a Pro `research_topic` tool that reads the top pages and returns a brief with numbered citations.
-- **Long conversations** — the model sees the recent messages plus a rolling summary of older ones, so long chats stay within context and rate limits.
-- **Per-user quotas** — combined daily chat + workflow runs (free: 50/day, Pro: 500/day) + hourly throttles.
-- **Dual-mode widget** — the floating chatbot offers a simple **Montlify Assistant** (help + tool finder via `/api/chatbot/`) and the tool-calling **Montlify Agent**.
-
-Surfaces: `/agents` (build/manage), `/chat` (full-screen chat), and the floating widget. See [docs/AGENTS.md](docs/AGENTS.md).
 
 ### Platform Features
 - **Multi-provider LLM** — Groq (primary) with optional OpenAI / Anthropic / Ollama fallbacks; automatic fallback chain + cost estimation.

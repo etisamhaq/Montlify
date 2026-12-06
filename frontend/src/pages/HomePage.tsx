@@ -16,20 +16,25 @@ import {
   ChartBarIcon,
   SparklesIcon,
   ArrowRightIcon,
-  BoltIcon,
   GlobeAltIcon,
   ShieldCheckIcon,
   CurrencyDollarIcon,
-  ClockIcon,
   ArrowTopRightOnSquareIcon,
-  Squares2X2Icon,
   CpuChipIcon,
   RocketLaunchIcon,
   WrenchScrewdriverIcon,
   UserGroupIcon,
-  MicrophoneIcon,
-  PresentationChartBarIcon
+  AdjustmentsHorizontalIcon,
+  ChatBubbleLeftRightIcon,
+  EyeIcon,
+  CodeBracketIcon,
+  BookOpenIcon,
+  LinkIcon,
+  CalendarDaysIcon,
+  HandRaisedIcon,
 } from '@heroicons/react/24/outline';
+
+const GITHUB_URL = 'https://github.com/etisamhaq/Montlify';
 
 const categoryColorMap: Record<string, { bg: string; text: string }> = {
   blue: { bg: 'bg-blue-100 dark:bg-blue-900/30', text: 'text-blue-600 dark:text-blue-400' },
@@ -41,10 +46,10 @@ const categoryColorMap: Record<string, { bg: string; text: string }> = {
 };
 
 const HomePage: React.FC = () => {
-  usePageTitle(undefined, 'Montlify — The all-in-one AI platform. 30+ AI tools, AI agents, and automation for writing, research, learning, and business. From $12/month.');
+  usePageTitle(undefined, 'Montlify — open-source AI agents that research, write, and get work done. Build an agent, give it a goal, and watch every step. Start free.');
   const { isAuthenticated } = useAuthStore();
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const ctaLink = isAuthenticated ? '/dashboard' : '/register';
+  const ctaLink = isAuthenticated ? '/agents' : '/register';
 
   // Tool categories with their tools
   const toolCategories = [
@@ -126,53 +131,57 @@ const HomePage: React.FC = () => {
 
   const features = [
     {
-      name: 'One Platform, Every AI Tool',
-      description: '30+ specialized AI tools for writing, research, learning, marketing, and media — replace a stack of subscriptions with a single workspace.',
-      icon: Squares2X2Icon,
-    },
-    {
-      name: 'Build & Chat with AI Agents',
-      description: 'Create your own AI agents — give each a persona and pick its tools — then chat while the agent calls the right tools to get work done. Available now.',
+      name: 'Agents That Use Real Tools',
+      description: 'Each agent plans the steps, then calls the tools it needs: 30+ built-in tools plus live web search with sources. It works through the task instead of guessing an answer.',
       icon: CpuChipIcon,
     },
     {
-      name: 'Built for Speed & Automation',
-      description: 'Go from prompt to polished, production-ready output in seconds. Streamline busywork and ship more, faster.',
-      icon: BoltIcon,
+      name: 'Every Step Is Visible',
+      description: 'Watch the agent think, call tools, and use results in a live step-by-step view. Every run is saved with its tokens and cost, so nothing is a black box.',
+      icon: EyeIcon,
     },
     {
-      name: 'Private & Secure by Default',
-      description: 'Your data is encrypted, never sold, and never used to train models. Enterprise-grade privacy, built in from day one.',
+      name: 'Open Source & Self-Hostable',
+      description: 'MIT-licensed. Run Montlify on your own servers with Docker so your data stays with you, or use the hosted version and start in seconds.',
+      icon: CodeBracketIcon,
+    },
+    {
+      name: 'Secure by Design',
+      description: 'Role-based access, two-factor authentication, an audit log for privileged actions, and httpOnly cookie sessions. Your data is never used to train models.',
       icon: ShieldCheckIcon,
     },
   ];
 
   const stats = [
-    { label: 'AI Tools Available', value: '30+', icon: BeakerIcon },
-    { label: 'Tools & Agents Coming', value: '100+', icon: RocketLaunchIcon },
-    { label: 'Languages Supported', value: '20+', icon: GlobeAltIcon },
+    { label: 'Built-in tools agents can use', value: '30+', icon: BeakerIcon },
+    { label: 'Ready-made starter agents', value: '4', icon: RocketLaunchIcon },
+    { label: 'Languages supported', value: '20+', icon: GlobeAltIcon },
   ];
 
   const faqs = [
     {
       question: 'What is Montlify?',
-      answer: 'Montlify is an all-in-one AI platform that brings 30+ AI tools, AI agents, and automation together in a single workspace — covering writing, content creation, research, learning, and business. Instead of paying for a dozen separate apps, you get everything in one place.'
+      answer: 'Montlify is an open-source platform for AI agents. You create an agent with a role and a set of tools, give it a goal, and it plans the steps, searches the web, uses the tools, and delivers the result while showing every step. The 30+ built-in tools can also be used on their own.'
     },
     {
-      question: 'How is Montlify different from other AI tools?',
-      answer: 'Most AI products do one thing. Montlify is a platform: 30+ specialized tools plus AI agents you build yourself that call those tools to handle multi-step work — with 100+ tools and agentic workflows on the way. One subscription replaces your entire AI stack.'
+      question: 'How is an agent different from a chatbot?',
+      answer: 'A chatbot answers from what it already knows. A Montlify agent takes actions to finish a task: it decides which tools to call (research, writing, summarizing, translating, and more), searches the live web with sources, uses the results, and stops when the job is done. You see each step and what it cost.'
     },
     {
-      question: 'What are AI Agents and can I build my own?',
-      answer: 'Yes — AI Agents are available now. Create your own agent by giving it a persona and choosing which tools it can use, then chat with it: it calls the right tools for your request (or just answers) and streams the result. Automated agentic workflows are coming soon.'
+      question: 'Can I build my own agents?',
+      answer: 'Yes. Start from a ready-made agent (Research Analyst, SEO & Marketing Strategist, Writing Assistant, Study Buddy) or create your own: give it a name, instructions, and the tools it may use. Coming next: agents that use your company documents, connect to tools like Gmail and HubSpot, run on a schedule, and ask for approval before acting.'
+    },
+    {
+      question: 'Can my company self-host Montlify?',
+      answer: 'Yes. Montlify is open source under the MIT license. The repository includes a Docker setup that runs the full stack on your own server, so your data never has to leave your infrastructure.'
     },
     {
       question: 'How much does it cost?',
-      answer: 'Start free, no credit card required. Pro is just $12/month for access to all 30+ tools with up to 2,000 uses per month — a fraction of the cost of the tools it replaces. Cancel anytime.'
+      answer: 'The hosted version is free to start, no credit card required. Pro is $12/month for more agent runs, every premium tool, and up to 2,000 tool uses per month. Self-hosting is free.'
     },
     {
       question: 'Do I need technical knowledge?',
-      answer: 'Not at all. Every tool is designed to be intuitive — describe what you need and Montlify handles the rest. No prompts to master, no setup required.'
+      answer: 'No. Describe what you need in plain language and the agent picks the tools. Developers can go further: add new tools in Python, write YAML workflows, or self-host and extend the platform.'
     },
     {
       question: 'Is my data secure?',
@@ -187,9 +196,9 @@ const HomePage: React.FC = () => {
   return (
     <div className="relative">
       <SEOHead
-        description="Montlify is the all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content, research, learning, and business. Start free, go Pro for $12/month."
+        description="Montlify is an open-source agentic AI platform. Build AI agents that research the web with sources, use 30+ tools, and show every step. Start free or self-host."
         canonical="/"
-        keywords="all-in-one AI platform, AI agents, AI tools, AI agent builder, AI automation, AI writing tools, AI paraphrase tool, grammar checker, text summarizer, essay writer, research assistant, productivity tools"
+        keywords="agentic AI platform, AI agents, open source AI agents, AI agent builder, self-hosted AI, AI research agent, AI automation, MCP, AI tools"
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
@@ -197,13 +206,12 @@ const HomePage: React.FC = () => {
           url: 'https://montlify.com',
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
-          description: 'The all-in-one AI platform — 30+ AI tools, AI agents, and automation for writing, content creation, research, learning, and business.',
+          description: 'Open-source agentic AI platform: build AI agents that research, write, and use 30+ tools, with every step visible.',
           offers: {
             '@type': 'AggregateOffer',
             lowPrice: '0',
-            highPrice: '5.00',
+            highPrice: '12.00',
             priceCurrency: 'USD',
-            offerCount: '38',
           },
         }}
       />
@@ -232,23 +240,22 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-medium text-primary-700 dark:text-primary-300">
-                The all-in-one AI platform · 30+ tools, agents &amp; automation
+                Open-source agentic AI platform
               </span>
             </motion.div>
 
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-gray-900 dark:text-white">
-              Every AI tool your
+              AI agents that
               <br />
-              work needs,{' '}
               <span className="bg-gradient-to-r from-primary-600 to-purple-600 bg-clip-text text-transparent">
-                in one platform
+                get the work done
               </span>
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-xl text-gray-600 dark:text-gray-300">
-              Montlify unifies 30+ AI tools, AI agents, and automation into a single workspace —
-              so you can write, research, learn, create, and run your business without juggling a
-              dozen apps. One login. One subscription. From just $12/month.
+              Give an agent a role and a goal. It plans the steps, searches the web with sources,
+              uses 30+ built-in tools, and shows you every step as it works. Use it here for free,
+              or self-host it on your own servers.
             </p>
 
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -257,21 +264,24 @@ const HomePage: React.FC = () => {
                 className="group relative px-8 py-4 bg-gradient-to-r from-primary-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 transition-all duration-200"
               >
                 <span className="flex items-center gap-2">
-                  {isAuthenticated ? 'Go to Dashboard' : 'Start Free Trial'}
+                  {isAuthenticated ? 'Open your agents' : 'Build your first agent'}
                   <ArrowRightIcon className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </span>
               </Link>
-              <Link
-                to="/tools"
+              <a
+                href="#how-it-works"
                 className="px-8 py-4 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-semibold rounded-xl shadow-md hover:shadow-lg border border-gray-200 dark:border-gray-700 transform hover:-translate-y-0.5 transition-all duration-200"
               >
-                Explore All Tools
-              </Link>
+                See how it works
+              </a>
               <a
-                href="#product-demo"
-                className="px-8 py-4 bg-transparent text-primary-700 dark:text-primary-300 font-semibold rounded-xl border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200"
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-8 py-4 bg-transparent text-primary-700 dark:text-primary-300 font-semibold rounded-xl border border-primary-200 dark:border-primary-800 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200"
               >
-                Watch 60-sec Demo
+                <CodeBracketIcon className="w-5 h-5" />
+                View on GitHub
               </a>
             </div>
 
@@ -279,18 +289,141 @@ const HomePage: React.FC = () => {
             <div className="mt-12 flex flex-wrap items-center justify-center gap-8 text-sm text-gray-600 dark:text-gray-400">
               <div className="flex items-center gap-2">
                 <CheckIcon className="w-5 h-5 text-green-500" />
-                <span>No Credit Card Required</span>
+                <span>Free to start, no credit card</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckIcon className="w-5 h-5 text-green-500" />
-                <span>Cancel Anytime</span>
+                <span>Open source (MIT)</span>
               </div>
               <div className="flex items-center gap-2">
                 <CheckIcon className="w-5 h-5 text-green-500" />
-                <span>Up to 2,000 Uses/Month</span>
+                <span>Self-host with Docker</span>
               </div>
             </div>
           </motion.div>
+        </div>
+      </div>
+
+      {/* How it works */}
+      <div id="how-it-works" className="py-24 bg-white dark:bg-gray-900 scroll-mt-16">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">How it works</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              From a goal to a finished result
+            </p>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              You describe the outcome. The agent works out the steps and does them.
+            </p>
+          </div>
+          <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-8 lg:max-w-none lg:grid-cols-3">
+            {[
+              {
+                step: '1',
+                name: 'Set up an agent',
+                description: 'Pick a ready-made agent or create your own: a name, instructions for how it should work, and the tools it is allowed to use.',
+                icon: AdjustmentsHorizontalIcon,
+              },
+              {
+                step: '2',
+                name: 'Give it a goal',
+                description: '"Research our top three competitors and write a one-page brief." The agent plans the steps, searches the web, and calls tools like research, summarize, and write.',
+                icon: ChatBubbleLeftRightIcon,
+              },
+              {
+                step: '3',
+                name: 'Review the result',
+                description: 'Follow every step live, check the sources it cited, and get the finished output. Each run is saved with its steps, tokens, and cost.',
+                icon: EyeIcon,
+              },
+            ].map((item, index) => (
+              <motion.div
+                key={item.name}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+                viewport={{ once: true }}
+                className="relative rounded-2xl border border-gray-200 bg-gray-50 p-8 dark:border-gray-700 dark:bg-gray-800"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-purple-500 text-base font-bold text-white">
+                    {item.step}
+                  </span>
+                  <item.icon className="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                </div>
+                <h3 className="mt-6 text-xl font-semibold text-gray-900 dark:text-white">{item.name}</h3>
+                <p className="mt-2 text-gray-600 dark:text-gray-300">{item.description}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Starter agents / use cases */}
+      <div className="py-24 bg-gray-50 dark:bg-gray-800/50">
+        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-base font-semibold leading-7 text-primary-600">Start with a ready-made agent</h2>
+            <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
+              Agents for real work, available today
+            </p>
+            <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
+              Use them as they are, or create your own with the instructions and tools your team needs.
+            </p>
+          </div>
+          <div className="mx-auto mt-16 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:max-w-none lg:grid-cols-4">
+            {[
+              {
+                name: 'Research Analyst',
+                job: 'Market and competitor research',
+                description: 'Searches the web, reads the sources, and returns a clear summary with citations you can check.',
+                icon: MagnifyingGlassCircleIcon,
+              },
+              {
+                name: 'SEO & Marketing Strategist',
+                job: 'Content and campaigns',
+                description: 'Turns a topic into content ideas, SEO copy, social posts, and a publishing calendar.',
+                icon: ChartBarIcon,
+              },
+              {
+                name: 'Writing Assistant',
+                job: 'Drafts, emails, and docs',
+                description: 'Drafts, rewrites, and polishes anything from a client email to a blog post, in the tone you need.',
+                icon: PencilSquareIcon,
+              },
+              {
+                name: 'Study Buddy',
+                job: 'Training and onboarding',
+                description: 'Explains topics and builds flashcards, quizzes, and study plans for students or new hires.',
+                icon: AcademicCapIcon,
+              },
+            ].map((agent, index) => (
+              <motion.div
+                key={agent.name}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.08 }}
+                viewport={{ once: true }}
+                className="flex flex-col rounded-2xl bg-white p-6 shadow-md ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-700"
+              >
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-primary-50 dark:bg-primary-900/40">
+                  <agent.icon className="h-6 w-6 text-primary-600 dark:text-primary-400" aria-hidden="true" />
+                </div>
+                <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-primary-600 dark:text-primary-400">{agent.job}</p>
+                <h3 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{agent.name}</h3>
+                <p className="mt-2 flex-1 text-sm text-gray-600 dark:text-gray-300">{agent.description}</p>
+              </motion.div>
+            ))}
+          </div>
+          <div className="mt-12 text-center">
+            <Link
+              to={ctaLink}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary-600 to-purple-600 px-6 py-3 font-semibold text-white shadow-lg hover:shadow-xl"
+            >
+              {isAuthenticated ? 'Open your agents' : 'Try an agent free'}
+              <ArrowRightIcon className="h-5 w-5" />
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -300,12 +433,12 @@ const HomePage: React.FC = () => {
       <div className="py-24 bg-gray-50 dark:bg-gray-900">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="text-center">
-            <h2 className="text-base font-semibold leading-7 text-primary-600">One Workspace, Every Use Case</h2>
+            <h2 className="text-base font-semibold leading-7 text-primary-600">The agent's toolbox</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              30+ AI Tools, Organized for How You Work
+              30+ tools your agents can use
             </p>
             <p className="mt-6 text-lg leading-8 text-gray-600 dark:text-gray-300">
-              From content and SEO to education, media, and productivity — find the right AI for any task in seconds.
+              Agents pick the right tool for each step. You can also open any tool and use it directly.
             </p>
 
             {/* New Tools Coming Soon Message */}
@@ -317,7 +450,7 @@ const HomePage: React.FC = () => {
             >
               <SparklesIcon className="w-5 h-5 text-purple-600 dark:text-purple-400" />
               <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
-                🚀 Growing toward 100+ AI tools &amp; agents — new releases every week.
+                Developers can add new tools in Python, and agents can use them right away.
               </span>
             </motion.div>
           </div>
@@ -500,10 +633,10 @@ const HomePage: React.FC = () => {
           <div className="mx-auto max-w-2xl text-center">
             <h2 className="text-base font-semibold leading-7 text-primary-600">Why Montlify</h2>
             <p className="mt-2 text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Built to Be Your Entire AI Workspace
+              Agents you can see, trust, and own
             </p>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Not just another AI tool — a complete platform that scales from a single task to your whole workflow.
+              Built for people who need results they can check, and teams that need control over their data.
             </p>
           </div>
           <div className="mx-auto mt-16 max-w-2xl sm:mt-20 lg:mt-24 lg:max-w-none">
@@ -639,27 +772,27 @@ const HomePage: React.FC = () => {
               viewport={{ once: true }}
               className="inline-flex items-center gap-2 px-3 py-1 bg-purple-100 dark:bg-purple-900/50 rounded-full mb-4"
             >
-              <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">COMING SOON</span>
+              <span className="text-xs font-semibold text-purple-700 dark:text-purple-300">ROADMAP</span>
             </motion.div>
             <h2 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-              Agentic Workflows, 100+ Tools &amp; More
+              Next: agents that work inside your company
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              We're building Montlify into the most complete AI platform available — moving from a
-              toolkit to a true automation hub. Here's what's on the roadmap:
+              The roadmap is public and open to contributors. Each item below is a GitHub issue
+              you can follow or help build.
             </p>
           </div>
 
           <div className="mx-auto mt-12 grid max-w-2xl grid-cols-1 gap-6 sm:grid-cols-2 lg:mx-0 lg:max-w-none lg:grid-cols-4">
             {[
-              { name: 'Agentic Workflows', description: 'Chain your agents and tools into automated, multi-step pipelines', icon: CpuChipIcon },
-              { name: 'Scheduled Automation', description: 'Run agents and workflows on a schedule or trigger — hands-free', icon: BoltIcon },
-              { name: 'Agent Marketplace', description: 'Discover and share community-built agents', icon: WrenchScrewdriverIcon },
-              { name: '100+ AI Tools', description: 'A rapidly expanding library across every category', icon: Squares2X2Icon },
-              { name: 'Team Workspaces', description: 'Collaborate and manage AI across your whole team', icon: UserGroupIcon },
-              { name: 'Voice & Audio AI', description: 'Transcribe, summarize, and generate from audio', icon: MicrophoneIcon },
-              { name: 'Presentation Builder', description: 'Turn ideas into polished slides with AI', icon: PresentationChartBarIcon },
-              { name: 'Advanced Analytics', description: 'Deeper insight into your AI usage and output', icon: ChartBarIcon },
+              { name: 'Company Knowledge', description: 'Agents answer from your own documents and websites, with citations', icon: BookOpenIcon },
+              { name: 'Connectors', description: 'Agents read and draft in tools like Gmail, Slack, and HubSpot', icon: LinkIcon },
+              { name: 'Approve Before Acting', description: 'Agents pause and ask before they send, save, or spend anything', icon: HandRaisedIcon },
+              { name: 'Scheduled Runs', description: 'Run an agent every morning or every Monday, with results delivered to you', icon: CalendarDaysIcon },
+              { name: 'Team Workspaces', description: 'Share agents and knowledge across a team, with roles and permissions', icon: UserGroupIcon },
+              { name: 'Spend Limits', description: 'Set monthly AI budgets per user and per plan', icon: CurrencyDollarIcon },
+              { name: 'Memory', description: 'Agents remember your preferences across conversations', icon: SparklesIcon },
+              { name: 'Quality Checks', description: 'Automatic test prompts that catch worse answers before release', icon: WrenchScrewdriverIcon },
             ].map((tool, index) => (
               <motion.div
                 key={tool.name}
@@ -680,7 +813,7 @@ const HomePage: React.FC = () => {
                 </p>
                 <div className="absolute top-3 right-3">
                   <span className="inline-flex items-center px-2 py-1 text-xs font-medium text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900/50 rounded-full">
-                    Soon
+                    Planned
                   </span>
                 </div>
               </motion.div>
@@ -688,12 +821,18 @@ const HomePage: React.FC = () => {
           </div>
 
           <div className="mt-12 text-center">
-            <div className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 rounded-lg shadow-md">
-              <BoltIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Go Pro now and get every new tool, agent &amp; feature the moment it ships.
-              </p>
-            </div>
+            <a
+              href={`${GITHUB_URL}/issues`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-6 py-3 bg-white dark:bg-gray-800 rounded-lg shadow-md hover:shadow-lg transition-shadow"
+            >
+              <CodeBracketIcon className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                See the roadmap on GitHub and pick an issue to help build
+              </span>
+              <ArrowTopRightOnSquareIcon className="w-4 h-4 text-gray-400" />
+            </a>
           </div>
         </div>
       </div>
@@ -734,24 +873,26 @@ const HomePage: React.FC = () => {
       {/* Final CTA Section */}
       <div className="relative isolate overflow-hidden bg-gradient-to-br from-primary-600 via-purple-600 to-pink-600 px-6 py-24 sm:px-24 xl:py-32">
         <h2 className="mx-auto max-w-2xl text-center text-3xl font-bold tracking-tight text-white sm:text-4xl">
-          Your entire AI workspace, ready in seconds
+          Put your first agent to work today
         </h2>
         <p className="mx-auto mt-2 max-w-xl text-center text-lg leading-8 text-white/90">
-          Join thousands using Montlify to write, research, automate, and create — all from one platform. Start free, no credit card required.
+          Start free on the hosted version, no credit card required, or self-host the open-source code on your own servers.
         </p>
         <div className="mt-10 flex items-center justify-center gap-4">
           <Link
             to={ctaLink}
             className="rounded-xl bg-white px-8 py-4 text-base font-semibold text-primary-600 shadow-lg hover:bg-gray-100 transform hover:-translate-y-0.5 transition-all duration-200"
           >
-            {isAuthenticated ? 'Go to Dashboard' : 'Start Your Free Trial'}
+            {isAuthenticated ? 'Open your agents' : 'Build your first agent'}
           </Link>
-          <Link
-            to="/pricing"
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noopener noreferrer"
             className="rounded-xl bg-white/10 backdrop-blur-md px-8 py-4 text-base font-semibold text-white border border-white/20 hover:bg-white/20 transform hover:-translate-y-0.5 transition-all duration-200"
           >
-            View Pricing
-          </Link>
+            View on GitHub
+          </a>
         </div>
 
         {/* Background decoration */}
