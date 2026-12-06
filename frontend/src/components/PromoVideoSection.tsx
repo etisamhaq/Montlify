@@ -88,17 +88,17 @@ const PromoVideoSection: React.FC<PromoVideoSectionProps> = ({ ctaLink }) => {
               Product Demo
             </p>
             <h2 className="mt-3 text-3xl sm:text-4xl font-bold text-gray-900 dark:text-white">
-              See how Montlify works in 60 seconds
+              See an AI agent work in 35 seconds
             </h2>
             <p className="mt-4 text-lg text-gray-600 dark:text-gray-300">
-              Watch a real workflow from idea to polished output, then start your free account and get immediate value.
+              Watch a real agent run: it searches the web, calls tools, and writes an answer with sources. Then build your own agent for free.
             </p>
 
             <ul className="mt-6 space-y-3">
               {[
-                'Understand all key features quickly',
-                'See real output quality before signing up',
-                'Learn the fastest workflow to get started',
+                'See a real agent run, step by step',
+                'Meet the ready-made agents and 30+ tools',
+                'Go from a goal to a finished result',
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
                   <CheckIcon className="h-5 w-5 text-green-500" />
@@ -113,7 +113,7 @@ const PromoVideoSection: React.FC<PromoVideoSectionProps> = ({ ctaLink }) => {
                 className="inline-flex items-center rounded-lg bg-primary-600 px-5 py-3 text-white font-semibold hover:bg-primary-500 transition-colors"
               >
                 <PlayCircleIcon className="h-5 w-5 mr-2" />
-                Watch 60-sec Demo
+                Watch 35-sec Demo
               </button>
 
               <Link
