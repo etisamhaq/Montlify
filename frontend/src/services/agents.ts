@@ -1,9 +1,7 @@
 /**
  * Agents (chat-runtime) service — typed API client + SSE streaming helpers.
  *
- * The chat-runtime backend lives at `/api/agents/chat/` (separate from the
- * enterprise control plane at `/api/agents/{workspaces,templates,runs,…}`)
- * and exposes:
+ * The chat-runtime backend lives at `/api/agents/chat/` and exposes:
  *
  * - GET    /api/agents/chat/conversations/                 — list conversations
  * - POST   /api/agents/chat/conversations/                 — create conversation (rare; usually auto-created)

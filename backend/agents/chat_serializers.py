@@ -1,8 +1,6 @@
 """DRF serializers for the chat-runtime surface.
 
-Kept in their own module (instead of stuffed into the main ``serializers.py``)
-so the enterprise control-plane serializers and the chat-runtime serializers
-can evolve independently.
+These are the only serializers in the agents app.
 """
 
 from __future__ import annotations

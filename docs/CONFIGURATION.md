@@ -85,7 +85,6 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | `AGENTS_HISTORY_SUMMARY_BATCH` | `10` | Summary refresh step |
 | `AGENTS_HISTORY_MAX_CHARS` | `24000` | History size cap |
 | `AGENTS_HISTORY_TOOL_RESULT_CHARS` | `1500` | Old tool output cap |
-| `AGENT_*` (e.g. `AGENT_ENCRYPTION_KEY`, `AGENT_MAX_STEPS_PER_RUN`, alerting, SLO) | — | Disabled enterprise control plane only |
 
 ## Web search
 

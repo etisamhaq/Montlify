@@ -29,7 +29,7 @@ backend/
 | `accounts` | `User` (email login, plan fields, usage counters, referral code, `token_version`), `PasswordResetToken`, `EmailVerificationToken`, `AuditEvent`, `MFADevice` |
 | `tools` | `Tool`, `ToolUsage`, `Document`, `Template`, `SavedResult`, `SavedRoadmap`, `SavedDecisionMatrix`, `SavedItinerary`, `SharedResult`, `MarketplaceTool`, `MarketplaceSubmission`, `MarketplaceToolClick` |
 | `agents` (active) | `Agent`, `Conversation` (+ rolling `history_summary`), `Message`, `AgentRun`, `AgentRunStep`, `Workflow`, `WorkflowRun`, `OutputRating` |
-| `agents` (disabled control plane) | `AgentWorkspace*`, `AgentWorkflowTemplate*`, `AgentWorkflowRun`, approvals, connectors, memory, orchestration, marketplace, SSO, alerts |
+| `agents` (legacy tables) | `AgentWorkspace*`, `AgentWorkflowTemplate*`, `AgentWorkflowRun`, approvals, connectors, memory, orchestration, marketplace, SSO, alerts. Models of the removed enterprise control plane, kept only so the existing tables match their migrations; no code uses them. The old code is on the `archive/agent-control-plane` branch. |
 | `payments` | `Subscription`, `Payment`, `UsageQuota`, `Invoice` |
 | `research` | `ResearchProject`, `ResearchSource`, `ResearchFact`, `KnowledgeNode`, `KnowledgeEdge`, `ResearchExport` |
 | `rewards` | `CoinBalance`, `CoinTransaction`, `UserStreak`, `UserAchievement`, `RedemptionTier`, `Referral` |

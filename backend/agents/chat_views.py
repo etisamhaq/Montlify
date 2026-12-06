@@ -1,9 +1,6 @@
 """HTTP views for the streaming chat-runtime surface.
 
-Mounted under ``/api/agents/chat/`` (see :mod:`agents.chat_urls`) so they live
-side-by-side with HEAD's enterprise control plane (workspaces, templates,
-runs, marketplace, …) without colliding on path names like ``runs/`` or
-``tools/``.
+Mounted under ``/api/agents/chat/`` (see :mod:`agents.chat_urls`).
 
 Every endpoint here is JWT-authenticated. Throttles + per-user run quotas
 defend against abuse; nginx adds an outer per-IP rate limit.

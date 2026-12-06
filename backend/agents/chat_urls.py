@@ -1,8 +1,8 @@
 """URL routes for the chat-runtime surface.
 
 Mounted under ``/api/agents/chat/`` from :mod:`agents.urls`. Keeps the chat
-runtime endpoints (conversations, runs, streaming, ratings, workflows) cleanly
-namespaced so they never collide with HEAD's enterprise control plane.
+runtime endpoints (agents, conversations, runs, streaming, ratings, workflows)
+under one prefix.
 """
 
 from django.urls import path

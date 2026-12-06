@@ -3,8 +3,7 @@
  *
  * Users browse public starter agents + their own agents, create/edit/delete
  * their own (name, persona, toolset, temperature), and launch a streaming chat
- * with any of them. This is the focused, consumer-facing agents surface; the
- * former enterprise control plane has been retired for the free tier.
+ * with any of them.
  */
 
 import React, { useMemo, useState } from 'react';

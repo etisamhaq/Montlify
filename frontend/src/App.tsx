@@ -58,8 +58,7 @@ const MarketplaceToolDetailPage = lazy(() => import('./pages/MarketplaceToolDeta
 
 // AI Agents — the focused consumer surface: an agent gallery (create/manage
 // named agents = persona + toolset) plus a streaming chat with function calling
-// and YAML workflows. The former enterprise control plane (workspaces, runs,
-// marketplace, sellers) is disabled for the free-tier deployment.
+// and YAML workflows.
 const AgentsPage = lazy(() => import('./pages/AgentsPage'));
 const AgentChatPage = lazy(() => import('./pages/AgentPage'));
 

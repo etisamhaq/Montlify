@@ -1,7 +1,6 @@
 """HTTP / API tests for the chat-runtime endpoints.
 
-The chat endpoints live under ``/api/agents/chat/`` so they don't collide
-with HEAD's enterprise control plane (workspaces, templates, runs, …).
+The chat endpoints live under ``/api/agents/chat/``.
 """
 
 from __future__ import annotations

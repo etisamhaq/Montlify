@@ -1,3 +1,13 @@
+"""Agent models.
+
+The models from ``AgentWorkspace`` up to (but not including) ``Conversation``
+belong to the removed enterprise control plane (workspaces, workflow
+templates, connectors, triggers, orchestration, marketplace, reliability).
+No code on main uses them. They stay defined only so the existing database
+tables keep matching their migrations; the code that used them lives on the
+``archive/agent-control-plane`` branch. Dropping them needs a migration that
+removes the tables, so treat that as a deliberate, separate change.
+"""
 import uuid
 from django.conf import settings
 from django.db import models

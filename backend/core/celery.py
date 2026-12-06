@@ -34,25 +34,7 @@ app.conf.beat_schedule = {
         'schedule': crontab(minute=0, hour=2),
     },
 
-    # ── Agent platform (control plane) ────────────────────────────────────
-    # Dispatch due scheduled agent triggers every minute
-    'scan-scheduled-agent-triggers': {
-        'task': 'agents.tasks.scan_scheduled_agent_triggers',
-        'schedule': crontab(minute='*'),
-    },
-
-    # Check connector OAuth/token health every 15 minutes
-    'check-agent-connector-health': {
-        'task': 'agents.tasks.check_agent_connector_health',
-        'schedule': crontab(minute='*/15'),
-    },
-
-    # Evaluate reliability alert signals every 5 minutes
-    'evaluate-agent-reliability-alerts': {
-        'task': 'agents.tasks.evaluate_agent_reliability_alerts',
-        'schedule': crontab(minute='*/5'),
-    },
-
+    # ── Agents ──────────────────────────────────────────────────────────
     # Trim abandoned / stale chat conversations daily at 3 AM.
     'agents-cleanup-stale-conversations': {
         'task': 'agents.tasks.cleanup_stale_conversations',

@@ -131,8 +131,6 @@ scheduled agents in the active product.
   (`agents/mcp_server.py`). The runner executes tools through the in-memory MCP
   client (`agents/services/mcp_bridge.py`) on a background event loop — a real
   MCP round-trip with no extra process.
-- A second, older registry (`agents/services/tool_registry.py`) serves only the
-  disabled workflow engine.
 
 ## Conversation history budget
 
@@ -166,9 +164,10 @@ Two systems exist:
 - **YAML workflows — active.** `agents/workflows/*.yaml` (e.g.
   `blog_from_research`) run fixed steps through `services/workflow_runner.py`
   with `{{ steps.<id>.output }}` templating. Deterministic, no planning model.
-- **LangGraph `WorkflowEngine` + "enterprise control plane" — disabled.**
-  Approvals, connectors, triggers, marketplace, workspaces. The code is in the
-  repo but its routes are removed (needs a Celery worker; had security issues).
+- **LangGraph `WorkflowEngine` + "enterprise control plane" — removed.**
+  Approvals, connectors, triggers, marketplace, workspaces. It needed a Celery
+  worker and had security issues. The code is on the `archive/agent-control-plane`
+  branch; its database tables still exist (see `agents/models.py`).
 
 ## Streaming (SSE)
 
