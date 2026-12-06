@@ -171,3 +171,31 @@ def test_moderation_blocks_request(monkeypatch, user, fake_router):
     assert events[-1]['data']['status'] == 'blocked'
     # No conversation messages should have been persisted for moderation rejection.
     assert conv.messages.count() == 0
+
+
+def test_last_step_forces_final_answer(user, fake_router):
+    # On the last step the runner disables tools and asks for an answer,
+    # so a model that keeps searching still ends with a real reply.
+    registry.register(AgentTool(
+        name='loop_tool', description='loop', parameters={'type': 'object', 'properties': {}},
+        handler=lambda: 'loop',
+    ))
+    fake_router.script = [
+        FakeRouterScript(
+            tool_calls=[ToolCall(id=f'c{i}', name='loop_tool', arguments={})],
+            finish_reason='tool_calls',
+        )
+        for i in range(2)
+    ] + [FakeRouterScript(content='Here is what I found.', finish_reason='stop')]
+    conv = Conversation.objects.create(user=user, title='t')
+    events = _drain(AgentRunner(max_steps=3, router=fake_router).run(
+        user=user, conversation=conv, user_message='hi', stream=True,
+    ))
+    assert [bool(c['tools']) for c in fake_router.seen_calls] == [True, True, False]
+    sent = fake_router.seen_calls[-1]['messages']
+    assert any(m['role'] == 'system' and 'final answer' in m['content'] for m in sent)
+    # Tool history is sent as plain text, so the model cannot try another tool.
+    assert not any(m['role'] == 'tool' or m.get('tool_calls') for m in sent)
+    assert any(m['role'] == 'user' and m['content'].startswith('Result of loop_tool') for m in sent)
+    assert events[-1]['data']['status'] == 'completed'
+    assert events[-1]['data']['final_output'] == 'Here is what I found.'

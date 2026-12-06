@@ -111,6 +111,32 @@ def _model_message_to_dict(*, content: str, tool_calls: List[ToolCall]) -> Dict[
     return out
 
 
+def _flatten_tool_history(messages: List[Dict[str, Any]], *, max_result_chars: int = 6000) -> List[Dict[str, Any]]:
+    """Rewrite tool calls and tool results as plain text messages.
+
+    Used for the forced final answer: with structured tool calls in the
+    history, some models (Groq gpt-oss) still try to call a tool even when no
+    tools are offered, and the provider rejects the reply.
+    """
+    out: List[Dict[str, Any]] = []
+    for m in messages:
+        role = m.get('role')
+        if role == 'assistant' and m.get('tool_calls'):
+            names = []
+            for tc in m['tool_calls']:
+                fn = tc.get('function') or {}
+                names.append(tc.get('name') or fn.get('name') or 'tool')
+            text = (m.get('content') or '').strip()
+            note = f"(I called: {', '.join(names)})"
+            out.append({'role': 'assistant', 'content': f'{text}\n{note}'.strip()})
+        elif role == 'tool':
+            body = str(m.get('content') or '')[:max_result_chars]
+            out.append({'role': 'user', 'content': f"Result of {m.get('name') or 'tool'}:\n{body}"})
+        else:
+            out.append(m)
+    return out
+
+
 def _coerce_tool_args(tool: AgentTool, args: Dict[str, Any]) -> Dict[str, Any]:
     """Coerce string-encoded numbers/booleans to their declared JSON-Schema type.
 
@@ -174,6 +200,14 @@ def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> 
         allowed = set(allowed_tool_names)
         tools = [t for t in tools if t.name in allowed]
     return tools
+
+
+FINAL_STEP_PROMPT = (
+    "You have used all of your tool steps. Do not call any more tools. "
+    "Write your final answer to the user now, using the information you have "
+    "already gathered, and cite the sources you used. If something is still "
+    "missing, say so briefly."
+)
 
 
 class AgentRunner:
@@ -310,10 +344,22 @@ class AgentRunner:
                 tool_calls: List[ToolCall] = []
                 step_tokens = {'prompt': 0, 'completion': 0}
 
+                # On the last step, forbid tool calls and ask for the answer, so
+                # the run ends with a reply built from what was gathered instead
+                # of "[Agent reached max steps ...]".
+                last_step = steps_done == self.max_steps and steps_done > 1
+                if last_step and tool_schemas:
+                    messages.append({'role': 'system', 'content': FINAL_STEP_PROMPT})
+                step_messages = _flatten_tool_history(messages) if last_step else messages
+                tool_choice = 'auto' if tool_schemas and not last_step else 'none'
+                # Send no tools at all on the last step: some providers (Groq)
+                # reject the reply if the model tries a tool with tool_choice='none'.
+                step_tools = (tool_schemas or None) if not last_step else None
+
                 if stream:
                     for evt in self.router.stream_chat(
-                        messages=messages, tools=tool_schemas or None,
-                        tool_choice='auto' if tool_schemas else 'none',
+                        messages=step_messages, tools=step_tools,
+                        tool_choice=tool_choice,
                         temperature=temperature, max_tokens=2048,
                     ):
                         if evt.type == 'delta':
@@ -332,8 +378,8 @@ class AgentRunner:
                             raise LLMError(evt.error)
                 else:
                     res = self.router.chat(
-                        messages=messages, tools=tool_schemas or None,
-                        tool_choice='auto' if tool_schemas else 'none',
+                        messages=step_messages, tools=step_tools,
+                        tool_choice=tool_choice,
                         temperature=temperature, max_tokens=2048,
                     )
                     content_buf.append(res.content)
@@ -344,6 +390,8 @@ class AgentRunner:
                     model_name = res.model
 
                 content_text = ''.join(content_buf)
+                if last_step and tool_calls and content_text.strip():
+                    tool_calls = []  # the model ignored tool_choice='none'; keep its text
 
                 # Persist the assistant message for this step.
                 from ..llm import estimate_cost_usd  # local import to avoid cycle at module top
