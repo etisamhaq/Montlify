@@ -19,7 +19,25 @@ export interface User {
   is_staff?: boolean;
   referral_code?: string;
   referral_count?: number;
+  /** Staff roles, e.g. ['moderator'] ('superuser' for superusers). */
+  roles?: string[];
+  /** App permissions held via roles, e.g. ['moderate_community']. UI hints only. */
+  permissions?: AppPermission[];
+  plan?: 'free' | 'pro';
+  features?: Record<string, boolean | number | null>;
+  mfa_enabled?: boolean;
 }
+
+export type AppPermission =
+  | 'moderate_community'
+  | 'manage_service_requests'
+  | 'view_user_content'
+  | 'manage_users'
+  | 'manage_user_roles'
+  | 'view_audit_log'
+  | 'bypass_plan_limits'
+  | 'view_api_docs'
+  | 'manage_billing_config';
 
 export interface UsageInfo {
   monthly_usage: number;
@@ -48,8 +66,16 @@ export interface RegisterData {
 }
 
 export interface AuthTokens {
+  /** Short-lived access token. The refresh token is an httpOnly cookie. */
   access: string;
-  refresh: string;
+}
+
+/** Returned instead of tokens when the account has two-factor auth enabled. */
+export interface MFAChallenge {
+  mfa_required: true;
+  mfa_token: string;
+  is_new_user?: boolean;
+  needs_verification?: boolean;
 }
 
 export interface AuthState {

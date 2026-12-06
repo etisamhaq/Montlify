@@ -1,3 +1,4 @@
+from accounts.permissions import HasPerm
 from rest_framework import generics, status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -103,7 +104,10 @@ class CreateServiceRequestView(APIView):
             from django.contrib.auth import get_user_model
             AdminUser = get_user_model()
             admin_emails = list(
-                AdminUser.objects.filter(is_staff=True, email_notifications=True)
+                AdminUser.objects.filter(
+                    groups__permissions__codename='manage_service_requests',
+                    is_active=True, email_notifications=True,
+                ).distinct()
                 .values_list('email', flat=True)[:5]
             )
             if not admin_emails:
@@ -222,7 +226,7 @@ class MyServiceRequestDetailView(generics.RetrieveAPIView):
 class AdminServiceRequestsView(generics.ListAPIView):
     """List all service requests (admin only)."""
     serializer_class = ServiceRequestAdminSerializer
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [permissions.IsAuthenticated, HasPerm('manage_service_requests')]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['status', 'service_type', 'payment_status', 'package_tier']
 
@@ -232,7 +236,7 @@ class AdminServiceRequestsView(generics.ListAPIView):
 
 class AdminServiceRequestDetailView(generics.RetrieveUpdateAPIView):
     """View/update a single service request (admin only)."""
-    permission_classes = [permissions.IsAdminUser]
+    permission_classes = [permissions.IsAuthenticated, HasPerm('manage_service_requests')]
 
     def get_queryset(self):
         return ServiceRequest.objects.select_related('user').all()

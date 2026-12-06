@@ -13,6 +13,7 @@ import MainLayout from './components/layouts/MainLayout';
 import AuthLayout from './components/layouts/AuthLayout';
 
 import PrivateRoute from './components/PrivateRoute';
+import RequirePermission from './components/RequirePermission';
 import LoadingScreen from './components/LoadingScreen';
 import ScrollToTop from './components/ScrollToTop';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -69,6 +70,8 @@ const SolutionOptimizationPage = lazy(() => import('./pages/solutions/SolutionOp
 const RequestSuccessPage = lazy(() => import('./pages/solutions/RequestSuccessPage'));
 const MyServiceRequestsPage = lazy(() => import('./pages/solutions/MyServiceRequestsPage'));
 const AdminServiceRequestsPage = lazy(() => import('./pages/solutions/AdminServiceRequestsPage'));
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'));
+const AuditLogPage = lazy(() => import('./pages/admin/AuditLogPage'));
 
 const GOOGLE_CLIENT_ID = process.env.REACT_APP_GOOGLE_CLIENT_ID || '';
 
@@ -187,7 +190,9 @@ function App() {
                             <Route path="/community/edit/:slug" element={<EditPostPage />} />
                             <Route path="/community/my-posts" element={<MyPostsPage />} />
                             <Route path="/solutions/my-requests" element={<MyServiceRequestsPage />} />
-                            <Route path="/admin/service-requests" element={<AdminServiceRequestsPage />} />
+                            <Route path="/admin/service-requests" element={<RequirePermission anyOf={['manage_service_requests']}><AdminServiceRequestsPage /></RequirePermission>} />
+                            <Route path="/admin/users" element={<RequirePermission anyOf={['manage_users']}><AdminUsersPage /></RequirePermission>} />
+                            <Route path="/admin/audit-log" element={<RequirePermission anyOf={['view_audit_log']}><AuditLogPage /></RequirePermission>} />
                           </Route>
                         </Route>
 

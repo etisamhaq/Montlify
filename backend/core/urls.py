@@ -22,7 +22,8 @@ _api_routes = [
 ]
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Path is configurable (ADMIN_URL) so the admin isn't at a guessable URL.
+    path(settings.ADMIN_URL, admin.site.urls),
 
     # Lightweight, DB-free liveness / keep-alive probe.
     path('healthz/', healthz, name='healthz'),

@@ -69,7 +69,7 @@ const AdminServiceRequestsPage: React.FC = () => {
   // Hooks must be called unconditionally; the staff redirect happens *after*
   // we've registered all hooks. We also gate the actual query on staff status
   // via ``enabled`` so non-staff users never hit the admin endpoint.
-  const isStaff = !!user?.is_staff;
+  const isStaff = !!user?.permissions?.includes('manage_service_requests');
 
   const { data: requests, isLoading } = useQuery<ServiceRequest[]>({
     queryKey: ['admin-service-requests', filterStatus, filterType],

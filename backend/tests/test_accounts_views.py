@@ -101,13 +101,16 @@ class TestLogoutView:
         resp = auth_client.post(self.url, {"refresh_token": refresh})
         assert resp.status_code == status.HTTP_200_OK
 
-    def test_logout_invalid_token(self, auth_client):
+    def test_logout_invalid_token_is_idempotent(self, auth_client):
+        # Logout always succeeds and clears the cookie, even for a bad token.
         resp = auth_client.post(self.url, {"refresh_token": "invalid"})
-        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.cookies["mt_refresh"].value == ""
 
-    def test_logout_unauthenticated(self, api_client):
+    def test_logout_without_session_clears_cookie(self, api_client):
         resp = api_client.post(self.url)
-        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.cookies["mt_refresh"].value == ""
 
 
 # ── Profile ────────────────────────────────────────────────────────

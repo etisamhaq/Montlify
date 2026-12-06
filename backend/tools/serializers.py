@@ -25,8 +25,8 @@ class ToolSerializer(serializers.ModelSerializer):
         if not request or not request.user.is_authenticated:
             # Unauthenticated users only see free tools as accessible
             return not obj.is_premium
-        user = request.user
-        if user.is_pro:
+        from accounts.entitlements import has_feature
+        if has_feature(request.user, 'premium_tools'):
             return True
         # Free users can access non-premium tools
         return not obj.is_premium

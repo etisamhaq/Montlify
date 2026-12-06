@@ -16,6 +16,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../services/api';
 import { authService } from '../services/auth';
 import RewardsTab from '../components/rewards/RewardsTab';
+import TwoFactorSettings from '../components/security/TwoFactorSettings';
 import ConfirmModal from '../components/ConfirmModal';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { useTheme } from '../contexts/ThemeContext';
@@ -453,7 +454,7 @@ const SecurityTab: React.FC = () => {
   const onSubmit = async (data: any) => {
     try {
       await authService.changePassword(data);
-      toast.success('Password changed successfully');
+      toast.success('Password changed. Other devices have been signed out.');
       reset();
     } catch (error: any) {
       const message = error?.response?.data?.detail
@@ -465,6 +466,8 @@ const SecurityTab: React.FC = () => {
   };
 
   return (
+    <div className="space-y-6">
+    <TwoFactorSettings />
     <div className="card">
       <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-6">
         Change Password
@@ -531,6 +534,7 @@ const SecurityTab: React.FC = () => {
           </button>
         </div>
       </form>
+    </div>
     </div>
   );
 };

@@ -8,6 +8,7 @@
 
 import { agentsService, streamChat, AgentStreamEvent } from '../services/agents';
 import { apiClient } from '../services/api';
+import { session } from '../services/session';
 
 jest.mock('../services/api');
 const mockApiClient = apiClient as jest.Mocked<typeof apiClient>;
@@ -34,6 +35,7 @@ function frame(type: string, data: any) {
 
 beforeEach(() => {
   localStorage.clear();
+  session.clear();
   jest.clearAllMocks();
   // @ts-ignore - partial Response mock
   global.fetch = jest.fn();
@@ -172,8 +174,8 @@ describe('streamChat SSE parser', () => {
     expect(onError.mock.calls[0][0]).toBeInstanceOf(Error);
   });
 
-  test('attaches Bearer token from localStorage', async () => {
-    localStorage.setItem('access_token', 'abc-123');
+  test('attaches the in-memory Bearer token', async () => {
+    session.setAccess('abc-123');
     const stream = makeReadableStream([frame('done', { status: 'completed' })]);
     (global.fetch as jest.Mock).mockResolvedValueOnce({
       ok: true,
@@ -193,12 +195,15 @@ describe('streamChat SSE parser', () => {
     let aborted = false;
     (global.fetch as jest.Mock).mockImplementationOnce((_url, init) => {
       return new Promise((_resolve, reject) => {
-        init.signal.addEventListener('abort', () => {
+        const fail = () => {
           aborted = true;
           const err: any = new Error('aborted');
           err.name = 'AbortError';
           reject(err);
-        });
+        };
+        // Like real fetch: an already-aborted signal rejects immediately.
+        if (init.signal.aborted) fail();
+        else init.signal.addEventListener('abort', fail);
       });
     });
 

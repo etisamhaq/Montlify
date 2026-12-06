@@ -51,6 +51,11 @@ from ..registry import AgentTool, ToolContext, registry
 
 logger = logging.getLogger(__name__)
 
+
+def _has_premium(user) -> bool:
+    from accounts.entitlements import has_feature
+    return has_feature(user, 'premium_agent_tools')
+
 WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / 'workflows'
 
 # Matches `{{ ... }}` placeholders in YAML strings.
@@ -219,7 +224,7 @@ class WorkflowRunner:
                 tool: Optional[AgentTool] = self.registry.get(tool_name)
                 if tool is None:
                     raise ValueError(f'Workflow references unknown tool: {tool_name}')
-                if tool.is_premium and not (getattr(user, 'is_pro', False) or getattr(user, 'is_staff', False)):
+                if tool.is_premium and not _has_premium(user):
                     raise PermissionError(f'Tool {tool_name} requires Pro subscription')
 
                 args = _render_value(step.get('args', {}), state)

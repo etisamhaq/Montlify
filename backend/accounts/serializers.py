@@ -12,6 +12,12 @@ class UserSerializer(serializers.ModelSerializer):
     usage_limit = serializers.SerializerMethodField()
     usage_remaining = serializers.SerializerMethodField()
     referral_count = serializers.SerializerMethodField()
+    # Authorization info for the SPA (UI hints only — the API re-checks).
+    roles = serializers.SerializerMethodField()
+    permissions = serializers.SerializerMethodField()
+    plan = serializers.SerializerMethodField()
+    features = serializers.SerializerMethodField()
+    mfa_enabled = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -20,9 +26,34 @@ class UserSerializer(serializers.ModelSerializer):
             'is_verified', 'is_staff', 'date_joined', 'subscription_tier',
             'monthly_usage_count', 'avatar', 'bio', 'preferred_language',
             'email_notifications', 'dark_mode', 'is_pro',
-            'usage_limit', 'usage_remaining', 'referral_code', 'referral_count'
+            'usage_limit', 'usage_remaining', 'referral_code', 'referral_count',
+            'roles', 'permissions', 'plan', 'features', 'mfa_enabled',
         )
-        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_staff', 'is_pro', 'monthly_usage_count', 'referral_code', 'referral_count')
+        read_only_fields = ('id', 'date_joined', 'is_verified', 'is_staff', 'is_pro', 'monthly_usage_count',
+                            'referral_code', 'referral_count', 'roles', 'permissions', 'plan', 'features',
+                            'mfa_enabled')
+
+    def get_roles(self, obj):
+        roles = list(obj.role_names)
+        if obj.is_superuser:
+            roles.append('superuser')
+        return roles
+
+    def get_permissions(self, obj):
+        from .rbac import user_app_permissions
+        return user_app_permissions(obj)
+
+    def get_plan(self, obj):
+        from .entitlements import plan_for
+        return plan_for(obj)
+
+    def get_features(self, obj):
+        from .entitlements import features_for
+        return features_for(obj)
+
+    def get_mfa_enabled(self, obj):
+        from .mfa import has_confirmed_mfa
+        return has_confirmed_mfa(obj)
 
     def get_usage_limit(self, obj):
         return obj.get_usage_limit()

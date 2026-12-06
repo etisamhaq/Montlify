@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { authService, AuthResponse } from '../services/auth';
+import { authService, AuthResponse, LoginResult, isMFAChallenge } from '../services/auth';
 import { User, LoginCredentials, RegisterData } from '../types/auth';
 import { toast } from 'react-hot-toast';
 
@@ -9,11 +9,16 @@ interface AuthStore {
   isLoading: boolean;
   error: string | null;
   needsVerification: boolean;
+  /** Set when a login needs a second factor (see verifyMFA). */
+  mfaToken: string | null;
 
-  login: (credentials: LoginCredentials) => Promise<AuthResponse>;
+  login: (credentials: LoginCredentials) => Promise<LoginResult>;
   register: (data: RegisterData) => Promise<AuthResponse>;
-  googleLogin: (credential: string) => Promise<AuthResponse & { is_new_user?: boolean }>;
+  googleLogin: (credential: string) => Promise<LoginResult>;
+  verifyMFA: (code: string) => Promise<AuthResponse>;
+  cancelMFA: () => void;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   fetchUser: () => Promise<void>;
   updateUser: (data: Partial<User>) => Promise<void>;
   setUser: (user: User) => void;
@@ -21,17 +26,22 @@ interface AuthStore {
   clearVerificationFlag: () => void;
 }
 
-export const useAuthStore = create<AuthStore>((set) => ({
+export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   isAuthenticated: authService.isAuthenticated(),
   isLoading: false,
   error: null,
   needsVerification: false,
+  mfaToken: null,
 
   login: async (credentials) => {
     set({ isLoading: true, error: null });
     try {
       const response = await authService.login(credentials);
+      if (isMFAChallenge(response)) {
+        set({ isLoading: false, mfaToken: response.mfa_token });
+        return response;
+      }
       set({
         user: response.user,
         isAuthenticated: true,
@@ -68,6 +78,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
     set({ isLoading: true, error: null });
     try {
       const response = await authService.googleAuth(credential);
+      if (isMFAChallenge(response)) {
+        set({ isLoading: false, mfaToken: response.mfa_token });
+        return response;
+      }
       set({
         user: response.user,
         isAuthenticated: true,
@@ -102,6 +116,32 @@ export const useAuthStore = create<AuthStore>((set) => ({
     }
   },
 
+  verifyMFA: async (code) => {
+    const token = get().mfaToken;
+    if (!token) throw new Error('No sign-in in progress');
+    set({ isLoading: true, error: null });
+    try {
+      const response = await authService.verifyMFA(token, code);
+      set({
+        user: response.user,
+        isAuthenticated: true,
+        isLoading: false,
+        mfaToken: null,
+        needsVerification: response.needs_verification || false,
+      });
+      toast.success('Login successful!');
+      return response;
+    } catch (error: any) {
+      const detail = error.response?.data?.detail || 'Invalid code. Please try again.';
+      // An expired/invalid challenge means starting over from the password step.
+      const restart = /sign in again/i.test(detail);
+      set({ error: detail, isLoading: false, ...(restart ? { mfaToken: null } : {}) });
+      throw error;
+    }
+  },
+
+  cancelMFA: () => set({ mfaToken: null, error: null }),
+
   register: async (data) => {
     set({ isLoading: true, error: null });
     try {
@@ -113,9 +153,8 @@ export const useAuthStore = create<AuthStore>((set) => ({
         isLoading: false,
         needsVerification: response.needs_verification || false,
       });
-      // Clean up tokens saved by authService.register so user signs in fresh
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      // Drop the session register created so the user signs in fresh.
+      await authService.logout();
       return response;
     } catch (error: any) {
       // Handle different error formats
@@ -169,6 +208,18 @@ export const useAuthStore = create<AuthStore>((set) => ({
     } catch (error) {
       set({ isLoading: false });
       toast.error('Logout failed');
+    }
+  },
+
+  logoutAll: async () => {
+    set({ isLoading: true });
+    try {
+      await authService.logoutAll();
+      toast.success('Signed out of all devices');
+    } catch {
+      toast.error('Could not sign out of all devices');
+    } finally {
+      set({ user: null, isAuthenticated: false, isLoading: false });
     }
   },
 

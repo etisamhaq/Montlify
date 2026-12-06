@@ -20,21 +20,8 @@ class IsPostAuthor(permissions.BasePermission):
         return obj.author == request.user
 
 
-class IsAdminOrReadOnly(permissions.BasePermission):
-    """Allow read access to anyone, write access only to admins."""
+# Moderation is granted by the ``moderate_community`` permission (moderator
+# and admin roles) — never by the bare is_staff flag. See accounts/rbac.py.
+from accounts.permissions import HasPerm  # noqa: E402
 
-    def has_permission(self, request, view):
-        if request.method in permissions.SAFE_METHODS:
-            return True
-        return request.user and request.user.is_staff
-
-
-class IsStaffUser(permissions.BasePermission):
-    """Staff (is_staff) may access moderation and community admin actions."""
-
-    def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.is_staff
-        )
+IsModerator = HasPerm('moderate_community')

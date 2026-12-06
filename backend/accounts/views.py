@@ -22,6 +22,12 @@ from .serializers import (
     ChangePasswordSerializer, UserUpdateSerializer
 )
 from .models import PasswordResetToken, EmailVerificationToken
+from . import audit
+from .tokens import (
+    VersionedTokenRefreshSerializer, clear_refresh_cookie, cookie_name,
+    login_response, session_response, set_refresh_cookie,
+)
+from .permissions import token_has_mfa
 from payments.models import UsageQuota
 from rewards.services import RewardService
 from .tasks import send_welcome_email, send_verification_email as send_verification_email_task, send_password_reset_email as send_password_reset_email_task
@@ -48,6 +54,9 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = UserCreateSerializer
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
     # Dedicated bucket — isolated from the global anon throttle so background
     # requests can't cause a false 429 on sign-up.
     throttle_classes = [ScopedRateThrottle]
@@ -141,22 +150,18 @@ class RegisterView(generics.CreateAPIView):
 
         user = self.perform_create(serializer)
 
-        # Generate tokens — user can login but will see verification reminder
-        refresh = RefreshToken.for_user(user)
-
-        return Response({
-            'user': UserSerializer(user).data,
-            'tokens': {
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            },
+        # Sign the new user in — they'll see a verification reminder.
+        return session_response(user, mfa=False, request=request, status_code=status.HTTP_201_CREATED, extra={
             'needs_verification': True,
-            'message': 'Registration successful! Please check your email to verify your account.'
-        }, status=status.HTTP_201_CREATED)
+            'message': 'Registration successful! Please check your email to verify your account.',
+        })
 
 
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
     serializer_class = LoginSerializer
     # Dedicated bucket — isolated from the global anon throttle so invisible
     # background requests (React Query retries, token refreshes, cold-start
@@ -173,35 +178,92 @@ class LoginView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
 
-        refresh = RefreshToken.for_user(user)
-
-        response_data = {
-            'user': UserSerializer(user).data,
-            'tokens': {
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            },
-        }
-
-        # Add verification flag if not verified
+        extra = {}
         if not user.is_verified:
-            response_data['needs_verification'] = True
-            response_data['message'] = 'Please verify your email address to unlock all features.'
+            extra['needs_verification'] = True
+            extra['message'] = 'Please verify your email address to unlock all features.'
 
-        return Response(response_data)
+        # Users with 2FA get an MFA challenge instead of tokens.
+        return login_response(user, request=request, extra=extra)
+
+
+class CookieTokenRefreshView(APIView):
+    """Exchange the httpOnly refresh cookie for a new access token.
+
+    The refresh token rotates on every call (old one blacklisted) and the new
+    one is written back to the cookie. A refresh token in the JSON body is
+    accepted only while ``AUTH_ALLOW_BODY_REFRESH`` is on — it lets clients
+    that still hold a localStorage token migrate to the cookie once.
+    """
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        from rest_framework.exceptions import AuthenticationFailed, ValidationError
+        from rest_framework_simplejwt.exceptions import TokenError
+
+        raw = request.COOKIES.get(cookie_name())
+        from_cookie = bool(raw)
+        if not raw and getattr(settings, 'AUTH_ALLOW_BODY_REFRESH', False):
+            raw = request.data.get('refresh')
+        if not raw:
+            return Response({'detail': 'Not signed in.', 'code': 'no_refresh_token'},
+                            status=status.HTTP_401_UNAUTHORIZED)
+        # CSRF defence in depth (cookie is also SameSite): browsers can't send
+        # this header cross-site without a CORS preflight we'd reject.
+        if from_cookie and request.headers.get('X-Requested-With') != 'XMLHttpRequest':
+            return Response({'detail': 'Missing X-Requested-With header.'},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        serializer = VersionedTokenRefreshSerializer(data={'refresh': raw})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except (TokenError, AuthenticationFailed, ValidationError) as exc:
+            detail = getattr(exc, 'detail', None) or str(exc)
+            response = Response({'detail': str(detail), 'code': 'token_not_valid'},
+                                status=status.HTTP_401_UNAUTHORIZED)
+            clear_refresh_cookie(response)
+            return response
+
+        data = serializer.validated_data
+        response = Response({'access': data['access']})
+        if 'refresh' in data:
+            set_refresh_cookie(response, data['refresh'])
+        return response
 
 
 class LogoutView(APIView):
+    """Sign out this device: blacklist the refresh token and clear the cookie.
+
+    Works even with an expired access token (the cookie is what matters).
+    """
+    permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
+
+    def post(self, request):
+        raw = request.COOKIES.get(cookie_name()) or request.data.get('refresh_token')
+        if raw:
+            try:
+                RefreshToken(raw).blacklist()
+            except Exception:
+                pass  # already invalid/expired — nothing to revoke
+        response = Response({'message': 'Logout successful'}, status=status.HTTP_200_OK)
+        clear_refresh_cookie(response)
+        return response
+
+
+class LogoutAllView(APIView):
+    """Sign out everywhere: revoke every token issued to this user."""
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        try:
-            refresh_token = request.data.get('refresh_token')
-            token = RefreshToken(refresh_token)
-            token.blacklist()
-            return Response({'message': 'Logout successful'}, status=status.HTTP_200_OK)
-        except Exception:
-            return Response({'error': 'Invalid token'}, status=status.HTTP_400_BAD_REQUEST)
+        request.user.revoke_all_tokens()
+        audit.record('auth.sessions_revoked', request=request, target=request.user, scope='self')
+        response = Response({'message': 'Signed out of all devices.'})
+        clear_refresh_cookie(response)
+        return response
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
@@ -250,6 +312,9 @@ class UsageInfoView(APIView):
 class PasswordResetRequestView(generics.GenericAPIView):
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
     throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
@@ -316,6 +381,9 @@ class PasswordResetRequestView(generics.GenericAPIView):
 class PasswordResetConfirmView(generics.GenericAPIView):
     serializer_class = PasswordResetConfirmSerializer
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -328,10 +396,13 @@ class PasswordResetConfirmView(generics.GenericAPIView):
         user = reset_token.user
         user.set_password(password)
         user.save()
+        # A reset means the password may have been compromised: end every session.
+        user.revoke_all_tokens()
 
         # Mark token as used
         reset_token.used = True
         reset_token.save()
+        audit.record('auth.password_reset', request=request, actor=user, target=user)
 
         return Response({
             'message': 'Password reset successful. You can now login with your new password.'
@@ -341,6 +412,9 @@ class PasswordResetConfirmView(generics.GenericAPIView):
 class EmailVerificationView(generics.GenericAPIView):
     serializer_class = EmailVerificationSerializer
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -357,17 +431,9 @@ class EmailVerificationView(generics.GenericAPIView):
         verification_token.used = True
         verification_token.save()
 
-        # Return fresh tokens so the frontend can update the user state
-        refresh = RefreshToken.for_user(user)
-
-        return Response({
-            'message': 'Email verified successfully!',
-            'user': UserSerializer(user).data,
-            'tokens': {
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            },
-        })
+        # Sign the user in so the frontend can update its state (2FA users
+        # get a challenge instead — a verification link must not bypass MFA).
+        return login_response(user, request=request, extra={'message': 'Email verified successfully!'})
 
 
 class ChangePasswordView(generics.GenericAPIView):
@@ -381,10 +447,11 @@ class ChangePasswordView(generics.GenericAPIView):
         user = request.user
         user.set_password(serializer.validated_data['new_password'])
         user.save()
-
-        return Response({
-            'message': 'Password changed successfully.'
-        })
+        # Sign out every other device; keep this one signed in with new tokens.
+        user.revoke_all_tokens()
+        audit.record('auth.password_changed', request=request, target=user)
+        return session_response(user, mfa=token_has_mfa(request), request=request,
+                                extra={'message': 'Password changed successfully.'})
 
 
 class ResendVerificationEmailView(APIView):
@@ -458,6 +525,9 @@ class GoogleAuthView(APIView):
     with Google, and either logs in an existing user or creates a new one.
     """
     permission_classes = [permissions.AllowAny]
+    # No JWT check: a stale/expired access token in the header must not
+    # block signing in, out, or recovering an account.
+    authentication_classes = []
     # Share the 'login' bucket — same isolation rationale as LoginView.
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
@@ -555,16 +625,8 @@ class GoogleAuthView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=['last_login'])
 
-        # Generate JWT tokens
-        refresh = RefreshToken.for_user(user)
+        if not user.is_active:
+            return Response({'error': 'This account has been disabled.'},
+                            status=status.HTTP_403_FORBIDDEN)
 
-        response_data = {
-            'user': UserSerializer(user).data,
-            'tokens': {
-                'refresh': str(refresh),
-                'access': str(refresh.access_token),
-            },
-            'is_new_user': is_new_user,
-        }
-
-        return Response(response_data, status=status.HTTP_200_OK)
+        return login_response(user, request=request, extra={'is_new_user': is_new_user})

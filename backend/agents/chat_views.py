@@ -71,7 +71,7 @@ from .models import (
     Workflow,
     WorkflowRun,
 )
-from .permissions import IsConversationOwner, IsRunOwner
+from .permissions import IsConversationOwner, IsRunOwner, can_view_user_content
 from .registry import registry
 from .services.runner import AgentRunner
 from .services.streaming import HeartbeatStream, safe_event_stream, sse_response
@@ -85,17 +85,17 @@ _AUTO_TITLE_MAX = 80
 
 
 def _is_pro(user) -> bool:
-    return bool(getattr(user, 'is_pro', False)) or bool(getattr(user, 'is_staff', False))
+    # Plan (or a role with bypass_plan_limits) — see accounts.entitlements.
+    from accounts.entitlements import PRO, plan_for
+    return plan_for(user) == PRO
 
 
 # ─── Daily run quota (cost-abuse guard) ────────────────────────────────────
-from django.conf import settings as _settings  # noqa: E402
 
 
 def _daily_run_limit(user) -> int:
-    if _is_pro(user):
-        return int(getattr(_settings, 'AGENTS_PRO_TIER_DAILY_LIMIT', 500))
-    return int(getattr(_settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 50))
+    from accounts.entitlements import feature_limit
+    return int(feature_limit(user, 'agents_daily_runs'))
 
 
 def _daily_run_count(user) -> int:
@@ -109,9 +109,8 @@ def _daily_run_count(user) -> int:
 
 
 def _agent_create_limit(user) -> int:
-    if _is_pro(user):
-        return int(getattr(_settings, 'AGENTS_MAX_AGENTS_PRO', 100))
-    return int(getattr(_settings, 'AGENTS_MAX_AGENTS_FREE', 20))
+    from accounts.entitlements import feature_limit
+    return int(feature_limit(user, 'agents_max_agents'))
 
 
 def _quota_exceeded_response(user):
@@ -347,6 +346,8 @@ class ConversationDetailView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [permissions.IsAuthenticated, IsConversationOwner]
 
     def get_queryset(self):
+        if can_view_user_content(self.request):
+            return Conversation.objects.all().prefetch_related('messages')
         return Conversation.objects.filter(user=self.request.user).prefetch_related('messages')
 
     def get_serializer_class(self):
@@ -392,6 +393,8 @@ class RunDetailView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated, IsRunOwner]
 
     def get_queryset(self):
+        if can_view_user_content(self.request):
+            return AgentRun.objects.all().prefetch_related('steps')
         return AgentRun.objects.filter(user=self.request.user).prefetch_related('steps')
 
 

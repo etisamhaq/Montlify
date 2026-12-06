@@ -34,8 +34,8 @@ const VerifyEmailPage: React.FC = () => {
         setStatus('success');
         setMessage(response?.message || 'Email verified successfully!');
 
-        // Update user state with verified user data
-        if (response.user) {
+        // Signed in by the link (2FA accounts sign in normally afterwards).
+        if ('user' in response && response.user) {
           setUser(response.user);
         }
       } catch (err: any) {

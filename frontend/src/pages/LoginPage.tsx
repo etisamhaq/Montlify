@@ -9,7 +9,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
 import { LoginCredentials } from '../types/auth';
-import { authService } from '../services/auth';
+import { authService, isMFAChallenge } from '../services/auth';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { toast } from 'react-hot-toast';
 import GoogleSignInButton from '../components/GoogleSignInButton';
@@ -19,7 +19,8 @@ const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirect') || '/dashboard';
-  const { login, isLoading, error, clearError } = useAuthStore();
+  const { login, isLoading, error, clearError, mfaToken, verifyMFA, cancelMFA } = useAuthStore();
+  const [mfaCode, setMfaCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [verificationWarning, setVerificationWarning] = useState(false);
   const [loginEmail, setLoginEmail] = useState('');
@@ -50,6 +51,9 @@ const LoginPage: React.FC = () => {
       setLoginEmail(data.email);
       const response = await login(data);
 
+      // 2FA accounts: stay here and ask for the authenticator code.
+      if (isMFAChallenge(response)) return;
+
       if (response.needs_verification) {
         setVerificationWarning(true);
         // Still navigate — user can use the app, just with a reminder
@@ -61,6 +65,64 @@ const LoginPage: React.FC = () => {
       // Error is handled in the store
     }
   };
+
+  const onSubmitMFA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await verifyMFA(mfaCode);
+      navigate(redirectTo);
+    } catch {
+      setMfaCode('');
+    }
+  };
+
+  if (mfaToken) {
+    return (
+      <div className="w-full card sm:p-8">
+        <h2 className="text-3xl font-bold tracking-tightish text-gray-900 dark:text-white">
+          Two-factor authentication
+        </h2>
+        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+          Enter the 6-digit code from your authenticator app, or one of your recovery codes.
+        </p>
+        <form className="mt-8 space-y-6" onSubmit={onSubmitMFA}>
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800 dark:bg-red-900/30">
+              <p className="text-sm text-red-800 dark:text-red-300">{error}</p>
+            </div>
+          )}
+          <div>
+            <label htmlFor="mfa-code" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Authentication code
+            </label>
+            <input
+              id="mfa-code"
+              type="text"
+              inputMode="text"
+              autoComplete="one-time-code"
+              autoFocus
+              required
+              maxLength={20}
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              className="input mt-1 tracking-widest"
+              placeholder="123456"
+            />
+          </div>
+          <button type="submit" disabled={isLoading || !mfaCode.trim()} className="btn btn-primary w-full">
+            {isLoading ? 'Verifying…' : 'Verify and sign in'}
+          </button>
+          <button
+            type="button"
+            onClick={cancelMFA}
+            className="w-full text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+          >
+            Back to sign in
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full card sm:p-8">

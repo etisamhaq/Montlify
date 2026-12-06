@@ -2,8 +2,14 @@ import axios, { AxiosInstance, AxiosError, AxiosRequestConfig, AxiosHeaders } fr
 import { toast } from 'react-hot-toast';
 import { showRewardToast } from '../components/rewards/RewardToast';
 import { queryClient } from './queryClient';
+import { API_URL, session } from './session';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
+// Auth endpoints that must not trigger a proactive refresh or a 401 retry.
+const NO_REFRESH = [
+  '/auth/login/', '/auth/register/', '/auth/google/', '/auth/token/refresh/',
+  '/auth/mfa/verify/', '/auth/password/reset/', '/auth/logout/',
+];
+const isNoRefresh = (url?: string) => !!url && NO_REFRESH.some((p) => url.includes(p));
 
 class ApiClient {
   private client: AxiosInstance;
@@ -16,8 +22,11 @@ class ApiClient {
       // the entire cold start (minutes) with no feedback. 75s is long enough
       // for a normal cold boot, and cold-start errors are handled below.
       timeout: 75000,
+      // Lets the API set/read the httpOnly refresh cookie.
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
       },
     });
 
@@ -27,14 +36,19 @@ class ApiClient {
   private setupInterceptors() {
     // Request interceptor
     this.client.interceptors.request.use(
-      (config) => {
+      async (config) => {
         // Default Content-Type is application/json; axios would otherwise stringify FormData as JSON.
         if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
           const headers = AxiosHeaders.from(config.headers);
           headers.delete('Content-Type');
           config.headers = headers;
         }
-        const token = localStorage.getItem('access_token');
+        // After a page load only the refresh cookie exists; mint an access
+        // token first so the request goes out authenticated.
+        let token = session.getAccess();
+        if (!token && !isNoRefresh(config.url) && session.hasSession()) {
+          token = await session.refresh();
+        }
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -82,29 +96,27 @@ class ApiClient {
           return Promise.reject(error);
         }
 
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (
+          error.response?.status === 401 &&
+          originalRequest &&
+          !originalRequest._retry &&
+          !isNoRefresh(originalRequest.url)
+        ) {
           originalRequest._retry = true;
-
-          try {
-            const refreshToken = localStorage.getItem('refresh_token');
-            if (refreshToken) {
-              const response = await this.client.post('/auth/token/refresh/', {
-                refresh: refreshToken,
-              });
-
-              const { access } = response.data;
-              localStorage.setItem('access_token', access);
-
-              if (originalRequest.headers) {
-                originalRequest.headers.Authorization = `Bearer ${access}`;
-              }
-
-              return this.client(originalRequest);
+          const hadSession = session.hasSession();
+          const access = hadSession ? await session.refresh() : null;
+          if (access) {
+            if (originalRequest.headers) {
+              (originalRequest.headers as any).Authorization = `Bearer ${access}`;
             }
-          } catch (refreshError) {
-            localStorage.removeItem('access_token');
-            localStorage.removeItem('refresh_token');
-            window.location.href = '/login';
+            return this.client(originalRequest);
+          }
+          if (hadSession) {
+            // Session expired or was revoked (e.g. "sign out everywhere").
+            session.clear();
+            if (!window.location.pathname.startsWith('/login')) {
+              window.location.href = '/login';
+            }
           }
         }
 
@@ -120,7 +132,10 @@ class ApiClient {
           }
         } else if (error.response?.status === 403) {
           const detail = (error.response?.data as any)?.detail || '';
-          if (detail.includes('usage limit') || detail.includes('monthly limit')) {
+          const code = (error.response?.data as any)?.code;
+          if (code === 'mfa_required') {
+            toast.error('Two-factor authentication is required for this action. Enable it in Settings → Security, then sign in again.', { id: 'mfa-required' });
+          } else if (detail.includes('usage limit') || detail.includes('monthly limit')) {
             toast.error('Monthly usage limit reached. Upgrade to Pro for more.');
           } else if (detail.includes('premium') || detail.includes('Pro subscription')) {
             toast.error('This is a Pro feature. Upgrade to unlock it.');

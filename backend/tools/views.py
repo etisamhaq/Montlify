@@ -1,3 +1,4 @@
+from accounts.entitlements import has_feature
 from rest_framework import generics, status, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -238,7 +239,7 @@ class BaseToolView(APIView):
             )
 
         # Check if this is a premium tool and user has access
-        if tool.is_premium and not user.is_pro:
+        if tool.is_premium and not has_feature(user, 'premium_tools'):
             self.permission_denied(
                 request,
                 message="This tool requires a Pro subscription. Upgrade to Pro to access all premium tools."

@@ -167,8 +167,9 @@ def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> 
     provided (a per-Agent tool selection), the result is further restricted to
     that set — an empty/None selection means "all tools the user can access".
     """
-    is_pro = bool(getattr(user, 'is_pro', False)) or bool(getattr(user, 'is_staff', False))
-    tools = registry.filter(allow_premium=is_pro)
+    from accounts.entitlements import has_feature
+
+    tools = registry.filter(allow_premium=has_feature(user, 'premium_agent_tools'))
     if allowed_tool_names:
         allowed = set(allowed_tool_names)
         tools = [t for t in tools if t.name in allowed]

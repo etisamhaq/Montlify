@@ -79,6 +79,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         related_name='referrals'
     )
 
+    # Session revocation: every JWT carries this number ("tv" claim). Bumping
+    # it (password change, deactivation, "sign out everywhere") invalidates
+    # all previously issued access and refresh tokens at once.
+    token_version = models.PositiveIntegerField(default=0)
+
     objects = UserManager()
 
     USERNAME_FIELD = 'email'
@@ -92,9 +97,31 @@ class User(AbstractBaseUser, PermissionsMixin):
             models.Index(fields=['email']),
             models.Index(fields=['polar_customer_id']),
         ]
+        # Application-level permissions, granted through role groups
+        # (see accounts/rbac.py). Superusers implicitly hold all of them.
+        permissions = [
+            ('moderate_community', 'Can moderate community posts, replies and reports'),
+            ('manage_service_requests', 'Can view and manage service requests'),
+            ('view_user_content', "Can view other users' private content (agent chats)"),
+            ('manage_users', 'Can deactivate users and revoke their sessions'),
+            ('manage_user_roles', 'Can grant and remove staff roles'),
+            ('view_audit_log', 'Can view the security audit log'),
+            ('bypass_plan_limits', 'Gets Pro plan features without a subscription'),
+            ('view_api_docs', 'Can view the API documentation'),
+            ('manage_billing_config', 'Can view payment provider configuration'),
+        ]
 
     def __str__(self):
         return self.email
+
+    def revoke_all_tokens(self):
+        """Invalidate every JWT issued to this user (all devices)."""
+        User.objects.filter(pk=self.pk).update(token_version=models.F('token_version') + 1)
+        self.refresh_from_db(fields=['token_version'])
+
+    @property
+    def role_names(self):
+        return sorted(self.groups.values_list('name', flat=True))
 
     def get_full_name(self):
         return f"{self.first_name} {self.last_name}".strip() or self.email
@@ -217,3 +244,64 @@ class EmailVerificationToken(models.Model):
     def is_valid(self):
         # Token is valid for 24 hours (86400 seconds)
         return not self.used and (timezone.now() - self.created_at).total_seconds() < 86400
+
+class AuditEvent(models.Model):
+    """Append-only record of security-relevant and privileged actions.
+
+    Rows are never updated or deleted through the ORM instance API; the admin
+    exposes them read-only. ``actor_email`` is a snapshot so the trail
+    survives the actor's account being deleted.
+    """
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='audit_events',
+    )
+    actor_email = models.CharField(max_length=254, blank=True)
+    action = models.CharField(max_length=64, db_index=True)
+    target_type = models.CharField(max_length=64, blank=True)
+    target_id = models.CharField(max_length=64, blank=True, db_index=True)
+    target_repr = models.CharField(max_length=255, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'audit_events'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['actor', '-created_at'], name='audit_actor_idx'),
+            models.Index(fields=['action', '-created_at'], name='audit_action_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.created_at:%Y-%m-%d %H:%M} {self.actor_email or "system"} {self.action}'
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise PermissionError('Audit events are append-only.')
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise PermissionError('Audit events are append-only.')
+
+
+class MFADevice(models.Model):
+    """A TOTP authenticator app enrolled by a user (one per user)."""
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='mfa_device')
+    secret_encrypted = models.TextField()
+    confirmed = models.BooleanField(default=False)
+    # Hashed single-use recovery codes (Django password hashers).
+    recovery_codes = models.JSONField(default=list, blank=True)
+    # Last accepted TOTP time-step; blocks replaying the same code.
+    last_used_step = models.BigIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'mfa_devices'
+
+    def __str__(self):
+        return f'MFA({self.user_id}, confirmed={self.confirmed})'

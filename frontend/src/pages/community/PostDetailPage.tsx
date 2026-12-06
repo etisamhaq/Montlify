@@ -214,7 +214,8 @@ const PostDetailPage: React.FC = () => {
   }
 
   const isAuthor = user?.id === post.author.id;
-  const isAdmin = user?.is_staff;
+  // Moderators (UI hint; the API enforces the moderate_community permission).
+  const isAdmin = !!user?.permissions?.includes('moderate_community');
   const descPreview =
     (post.content && post.content.slice(0, 160)) ||
     'Community discussion on Montlify';

@@ -59,6 +59,7 @@ MIDDLEWARE = [
     # Must be the FIRST middleware so it times the full request.
     'django_prometheus.middleware.PrometheusBeforeMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'core.middleware.AdminIPAllowlistMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -227,7 +228,8 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # REST Framework configuration
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        # JWT + session revocation via the user's token_version.
+        'accounts.authentication.VersionedJWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -257,6 +259,7 @@ REST_FRAMEWORK = {
         # otherwise invisible background requests could trip a false 429 on
         # sign-in. Still tight enough to bound brute-force / mass-signup abuse.
         'login': '30/min',
+        'mfa': '10/min',
         'register': '15/min',
         # Agentic surface — generous for Pro, tight for free.
         'agent_chat': '120/hour',
@@ -266,7 +269,9 @@ REST_FRAMEWORK = {
 
 # JWT Settings
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
+    # Short-lived: the SPA keeps it in memory and silently refreshes via the
+    # httpOnly refresh cookie.
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.getenv('JWT_ACCESS_MINUTES', '15'))),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
@@ -279,6 +284,30 @@ SIMPLE_JWT = {
     'USER_ID_FIELD': 'id',
     'USER_ID_CLAIM': 'user_id',
 }
+
+# ─── Auth cookies, RBAC and two-factor ────────────────────────────────────
+# Refresh token lives in an httpOnly cookie scoped to /api/auth/. In production
+# the SPA reaches the API through a same-site proxy (Vercel rewrite of /api/*),
+# so SameSite=Lax works in every browser, including Safari.
+AUTH_REFRESH_COOKIE_NAME = 'mt_refresh'
+AUTH_REFRESH_COOKIE_PATH = '/api/auth/'
+AUTH_REFRESH_COOKIE_SECURE = os.getenv('AUTH_REFRESH_COOKIE_SECURE', str(not DEBUG)).lower() == 'true'
+AUTH_REFRESH_COOKIE_SAMESITE = os.getenv('AUTH_REFRESH_COOKIE_SAMESITE', 'Lax')
+# Lets clients still holding a localStorage refresh token migrate to the
+# cookie once. Turn off after the migration window.
+AUTH_ALLOW_BODY_REFRESH = os.getenv('AUTH_ALLOW_BODY_REFRESH', 'True').lower() == 'true'
+
+# Staff (anyone with a role) must use 2FA before privileged actions work.
+RBAC_REQUIRE_MFA = os.getenv('RBAC_REQUIRE_MFA', 'True').lower() == 'true'
+MFA_ENCRYPTION_KEY = os.getenv('MFA_ENCRYPTION_KEY', '')
+MFA_MAX_FAILURES = int(os.getenv('MFA_MAX_FAILURES', '5'))
+MFA_LOCKOUT_SECONDS = int(os.getenv('MFA_LOCKOUT_SECONDS', '900'))
+MFA_LOGIN_TOKEN_MAX_AGE = int(os.getenv('MFA_LOGIN_TOKEN_MAX_AGE', '300'))
+
+# Django admin hardening: a non-default path and an optional IP allow-list
+# (comma-separated IPs/CIDRs; empty = no restriction).
+ADMIN_URL = os.getenv('ADMIN_URL', 'admin/').strip('/') + '/'
+ADMIN_ALLOWED_IPS = [ip.strip() for ip in os.getenv('ADMIN_ALLOWED_IPS', '').split(',') if ip.strip()]
 
 # CORS settings
 CORS_ALLOW_ALL_ORIGINS = os.getenv('CORS_ALLOW_ALL_ORIGINS', 'False') == 'True'

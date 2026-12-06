@@ -30,4 +30,5 @@ class IsPremiumUser(permissions.BasePermission):
         if not request.user.is_authenticated:
             return False
         
-        return request.user.is_pro
+        from accounts.entitlements import has_feature
+        return has_feature(request.user, 'premium_tools')

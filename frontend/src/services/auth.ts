@@ -1,42 +1,70 @@
 import { apiClient } from './api';
-import { User, LoginCredentials, RegisterData, AuthTokens } from '../types/auth';
+import { session } from './session';
+import { User, LoginCredentials, RegisterData, AuthTokens, MFAChallenge } from '../types/auth';
 
 export interface AuthResponse {
   user: User;
   tokens: AuthTokens;
   message?: string;
   needs_verification?: boolean;
+  is_new_user?: boolean;
+}
+
+/** A login step either signs in, or asks for a second factor. */
+export type LoginResult = AuthResponse | MFAChallenge;
+
+export const isMFAChallenge = (r: any): r is MFAChallenge => !!r && r.mfa_required === true;
+
+/** Keep the access token in memory; the refresh token arrived as a cookie. */
+function startSession<T>(response: T): T {
+  const access = (response as any)?.tokens?.access;
+  if (access) session.setAccess(access);
+  return response;
+}
+
+export interface MFASetup {
+  secret: string;
+  otpauth_uri: string;
+  qr_svg: string;
+}
+
+export interface MFAStatus {
+  enabled: boolean;
+  confirmed_at: string | null;
+  recovery_codes_remaining: number;
+  required: boolean;
 }
 
 export const authService = {
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/login/', credentials);
-
-    localStorage.setItem('access_token', response.tokens.access);
-    localStorage.setItem('refresh_token', response.tokens.refresh);
-
-    return response;
+  async login(credentials: LoginCredentials): Promise<LoginResult> {
+    return startSession(await apiClient.post<LoginResult>('/auth/login/', credentials));
   },
 
   async register(data: RegisterData): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/register/', data);
+    return startSession(await apiClient.post<AuthResponse>('/auth/register/', data));
+  },
 
-    localStorage.setItem('access_token', response.tokens.access);
-    localStorage.setItem('refresh_token', response.tokens.refresh);
-
-    return response;
+  /** Second login step for accounts with two-factor authentication. */
+  async verifyMFA(mfa_token: string, code: string): Promise<AuthResponse> {
+    return startSession(await apiClient.post<AuthResponse>('/auth/mfa/verify/', { mfa_token, code }));
   },
 
   async logout() {
-    const refreshToken = localStorage.getItem('refresh_token');
-
     try {
-      await apiClient.post('/auth/logout/', { refresh_token: refreshToken });
+      await apiClient.post('/auth/logout/', {});
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      session.clear();
+    }
+  },
+
+  /** Sign out on every device (revokes all tokens server-side). */
+  async logoutAll() {
+    try {
+      await apiClient.post('/auth/logout-all/', {});
+    } finally {
+      session.clear();
     }
   },
 
@@ -59,7 +87,8 @@ export const authService = {
     new_password: string;
     new_password_confirm: string;
   }) {
-    return apiClient.post('/auth/password/change/', data);
+    // Other devices are signed out; this one gets fresh tokens.
+    return startSession(await apiClient.post<AuthResponse>('/auth/password/change/', data));
   },
 
   async requestPasswordReset(email: string) {
@@ -74,32 +103,40 @@ export const authService = {
     return apiClient.post('/auth/password/reset/confirm/', data);
   },
 
-  async verifyEmail(token: string): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/email/verify/', { token });
-
-    // Update tokens if returned (auto-login after verification)
-    if (response.tokens) {
-      localStorage.setItem('access_token', response.tokens.access);
-      localStorage.setItem('refresh_token', response.tokens.refresh);
-    }
-
-    return response;
+  async verifyEmail(token: string): Promise<LoginResult & { message?: string }> {
+    // Signs the user in when possible (2FA accounts get a challenge instead).
+    return startSession(await apiClient.post<LoginResult>('/auth/email/verify/', { token }));
   },
 
   async resendVerificationEmail(email?: string) {
     return apiClient.post('/auth/email/resend-verification/', email ? { email } : {});
   },
 
-  async googleAuth(credential: string): Promise<AuthResponse & { is_new_user?: boolean }> {
-    const response = await apiClient.post<AuthResponse & { is_new_user?: boolean }>(
-      '/auth/google/',
-      { credential }
+  async googleAuth(credential: string): Promise<LoginResult> {
+    return startSession(await apiClient.post<LoginResult>('/auth/google/', { credential }));
+  },
+
+  // Two-factor authentication management
+  async getMFAStatus() {
+    return apiClient.get<MFAStatus>('/auth/mfa/');
+  },
+
+  async startMFASetup() {
+    return apiClient.post<MFASetup>('/auth/mfa/setup/', {});
+  },
+
+  async confirmMFASetup(code: string) {
+    return startSession(
+      await apiClient.post<AuthResponse & { recovery_codes: string[] }>('/auth/mfa/confirm/', { code })
     );
+  },
 
-    localStorage.setItem('access_token', response.tokens.access);
-    localStorage.setItem('refresh_token', response.tokens.refresh);
+  async disableMFA(code: string) {
+    return startSession(await apiClient.post<AuthResponse>('/auth/mfa/disable/', { code }));
+  },
 
-    return response;
+  async regenerateRecoveryCodes(code: string) {
+    return apiClient.post<{ recovery_codes: string[] }>('/auth/mfa/recovery-codes/', { code });
   },
 
   // Referral program
@@ -119,11 +156,13 @@ export const authService = {
     return apiClient.get('/rewards/referrals/leaderboard/');
   },
 
+  /** True if a session (access token or refresh cookie) probably exists. */
   isAuthenticated() {
-    return !!localStorage.getItem('access_token');
+    return session.hasSession();
   },
 
+  /** Current access token, refreshing via the cookie if needed. */
   getAccessToken() {
-    return localStorage.getItem('access_token');
+    return session.ensureAccess();
   },
 };

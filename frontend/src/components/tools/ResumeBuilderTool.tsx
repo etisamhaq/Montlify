@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { apiClient } from '../../services/api';
+import { API_URL, session } from '../../services/session';
 import {
   ArrowPathIcon,
   DocumentTextIcon,
@@ -112,12 +113,12 @@ const ResumeBuilderTool: React.FC<ResumeBuilderToolProps> = ({ tool, isProcessin
 
     try {
       const response = await fetch(
-        `${process.env.REACT_APP_API_URL || 'http://localhost:8000/api'}/tools/export/`,
+        `${API_URL}/tools/export/`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${localStorage.getItem('access_token')}`,
+            Authorization: `Bearer ${await session.ensureAccess()}`,
           },
           body: JSON.stringify({
             format,

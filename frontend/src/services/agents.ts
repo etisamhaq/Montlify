@@ -22,7 +22,11 @@
 
 import { apiClient } from './api';
 
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
+import { API_URL, session } from './session';
+
+// SSE streams can optionally bypass the same-site proxy and call the API host
+// directly (they authenticate with the in-memory access token, not cookies).
+const STREAM_API_URL = process.env.REACT_APP_STREAM_API_URL || API_URL;
 
 /* ─── Domain types ─────────────────────────────────────────────────────── */
 
@@ -326,41 +330,14 @@ export function streamChat(
   params: StreamChatParams,
   handlers: StreamHandlers = {}
 ): StreamSubscription {
-  return _stream(`${API_URL}/agents/chat/stream/`, params, handlers);
+  return _stream(`${STREAM_API_URL}/agents/chat/stream/`, params, handlers);
 }
 
 export function streamWorkflow(
   { slug, inputs }: StreamWorkflowParams,
   handlers: StreamHandlers = {}
 ): StreamSubscription {
-  return _stream(`${API_URL}/agents/chat/workflows/${slug}/run/`, { inputs }, handlers);
-}
-
-/**
- * Exchange the stored refresh token for a fresh access token. The SSE path uses
- * raw `fetch` (EventSource can't POST), so it bypasses the axios 401→refresh
- * interceptor — we replicate that refresh here. Returns the new access token, or
- * null if refresh failed (in which case the caller should surface the 401).
- */
-async function refreshAccessToken(): Promise<string | null> {
-  const refresh = localStorage.getItem('refresh_token');
-  if (!refresh) return null;
-  try {
-    const resp = await fetch(`${API_URL}/auth/token/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
-    });
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    if (data?.access) {
-      localStorage.setItem('access_token', data.access);
-      return data.access as string;
-    }
-  } catch {
-    /* ignore — treated as refresh failure */
-  }
-  return null;
+  return _stream(`${STREAM_API_URL}/agents/chat/workflows/${slug}/run/`, { inputs }, handlers);
 }
 
 function _stream(
@@ -385,15 +362,14 @@ function _stream(
   const done = (async () => {
     let response: Response;
     try {
-      response = await doFetch(localStorage.getItem('access_token'));
-      // If the access token expired, refresh once and retry before giving up.
+      // EventSource can't POST, so this is raw fetch outside the axios
+      // interceptors: get a token (refreshing via the cookie if needed) and
+      // retry once on 401.
+      response = await doFetch(await session.ensureAccess());
       if (response.status === 401) {
-        const fresh = await refreshAccessToken();
+        const fresh = await session.refresh();
         if (fresh) {
           response = await doFetch(fresh);
-        } else {
-          localStorage.removeItem('access_token');
-          localStorage.removeItem('refresh_token');
         }
       }
     } catch (err: any) {

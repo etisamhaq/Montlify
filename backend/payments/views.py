@@ -1,3 +1,4 @@
+from accounts.permissions import HasPerm
 from rest_framework import generics, status, permissions
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -280,7 +281,7 @@ def list_products(request):
 
 
 @api_view(['GET'])
-@permission_classes([permissions.IsAdminUser])
+@permission_classes([permissions.IsAuthenticated, HasPerm('manage_billing_config')])
 def validate_polar_config(request):
     """Validate Polar configuration (admin only)"""
     from .polar_service import PolarService, PolarServiceError

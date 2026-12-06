@@ -53,6 +53,7 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {  # noqa: F405
     # these scopes; the rate must be defined even with an empty default list.
     'login': '10000/hour',
     'register': '10000/hour',
+    'mfa': '10000/hour',
     # The agents chat endpoints attach UserRateThrottle subclasses explicitly,
     # so the rates must also be defined even when the default throttle list
     # is empty.
@@ -80,6 +81,9 @@ CHANNEL_LAYERS = {
 
 # Static files — use simple storage for tests
 STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
+# Django 5.1+ ignores STATICFILES_STORAGE; override the STORAGES entry too so
+# rendering admin templates doesn't need a collectstatic manifest.
+STORAGES = {**STORAGES, 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}  # noqa: F405
 
 # Groq — force mock mode
 GROQ_API_KEY = ''
@@ -103,3 +107,8 @@ LOGGING = {
 }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Most tests authenticate with force_authenticate (no JWT, so no "mfa" claim).
+# The MFA requirement for privileged actions is covered by dedicated tests
+# that switch this back on.
+RBAC_REQUIRE_MFA = False

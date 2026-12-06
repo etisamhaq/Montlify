@@ -18,7 +18,9 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Bookmark, Category, Post, PostAttachment, PostLike, Reply, ReplyLike
-from .permissions import IsAuthorOrReadOnly, IsPostAuthor, IsStaffUser
+from .permissions import IsAuthorOrReadOnly, IsPostAuthor, IsModerator
+from accounts import audit
+from accounts.permissions import user_has_privileged_perm
 from .serializers import (
     CategorySerializer,
     CreateContentReportSerializer,
@@ -46,7 +48,7 @@ def _post_visible_for_user(post, user):
     if post.moderation_state == Post.ModerationState.PUBLISHED:
         return True
     if user.is_authenticated and (
-        post.author_id == user.id or user.is_staff
+        post.author_id == user.id or user.has_perm('accounts.moderate_community')
     ):
         return True
     return False
@@ -223,11 +225,14 @@ class PostDeleteView(APIView):
 
     def delete(self, request, slug):
         post = get_object_or_404(Post, slug=slug, is_deleted=False)
-        if post.author != request.user and not request.user.is_staff:
+        is_author = post.author == request.user
+        if not is_author and not user_has_privileged_perm(request, 'moderate_community'):
             return Response(
                 {'error': 'You do not have permission to delete this post.'},
                 status=status.HTTP_403_FORBIDDEN
             )
+        if not is_author:
+            audit.record('community.post_removed', request=request, target=post)
         was_public = post.moderation_state == Post.ModerationState.PUBLISHED
         post.is_deleted = True
         post.save(update_fields=['is_deleted'])
@@ -302,13 +307,16 @@ class ReplyDeleteView(APIView):
 
     def delete(self, request, pk):
         reply = get_object_or_404(Reply, pk=pk, is_deleted=False)
-        if reply.author != request.user and not request.user.is_staff:
+        is_author = reply.author == request.user
+        if not is_author and not user_has_privileged_perm(request, 'moderate_community'):
             return Response(
                 {'error': 'You do not have permission to delete this reply.'},
                 status=status.HTTP_403_FORBIDDEN
             )
         reply.is_deleted = True
         reply.save(update_fields=['is_deleted'])
+        if not is_author:
+            audit.record('community.reply_removed', request=request, target=reply)
         # Update post reply count
         reply.post.replies_count = reply.post.replies.filter(is_deleted=False).count()
         reply.post.save(update_fields=['replies_count'])
@@ -342,7 +350,7 @@ class MarkSolutionView(APIView):
         reply = get_object_or_404(Reply, pk=pk, is_deleted=False)
         post = reply.post
 
-        if post.author != request.user and not request.user.is_staff:
+        if post.author != request.user and not user_has_privileged_perm(request, 'moderate_community'):
             return Response(
                 {'error': 'Only the post author can mark a solution.'},
                 status=status.HTTP_403_FORBIDDEN
@@ -489,23 +497,27 @@ class LeaderboardView(APIView):
 
 class PostPinToggleView(APIView):
     """Toggle pin on a post (staff only)."""
-    permission_classes = [permissions.IsAuthenticated, IsStaffUser]
+    permission_classes = [permissions.IsAuthenticated, IsModerator]
 
     def post(self, request, slug):
         post = get_object_or_404(Post, slug=slug, is_deleted=False)
         post.is_pinned = not post.is_pinned
         post.save(update_fields=['is_pinned'])
+        audit.record('community.post_pinned' if post.is_pinned else 'community.post_unpinned',
+                     request=request, target=post)
         return Response({'is_pinned': post.is_pinned})
 
 
 class PostLockToggleView(APIView):
     """Toggle lock on a post (staff only)."""
-    permission_classes = [permissions.IsAuthenticated, IsStaffUser]
+    permission_classes = [permissions.IsAuthenticated, IsModerator]
 
     def post(self, request, slug):
         post = get_object_or_404(Post, slug=slug, is_deleted=False)
         post.is_locked = not post.is_locked
         post.save(update_fields=['is_locked'])
+        audit.record('community.post_locked' if post.is_locked else 'community.post_unlocked',
+                     request=request, target=post)
         return Response({'is_locked': post.is_locked})
 
 
@@ -556,8 +568,10 @@ class PostAttachmentDeleteView(APIView):
 
     def delete(self, request, slug, pk):
         post = get_object_or_404(Post, slug=slug, is_deleted=False)
-        if post.author_id != request.user.id and not request.user.is_staff:
-            return Response(status=status.HTTP_403_FORBIDDEN)
+        if post.author_id != request.user.id:
+            if not user_has_privileged_perm(request, 'moderate_community'):
+                return Response(status=status.HTTP_403_FORBIDDEN)
+            audit.record('community.attachment_removed', request=request, target=post, attachment_id=str(pk))
         att = get_object_or_404(PostAttachment, pk=pk, post=post)
         att.file.delete(save=False)
         if att.thumbnail:
@@ -572,7 +586,7 @@ class ContentReportCreateView(generics.CreateAPIView):
 
 
 class ModerationPendingPostsView(generics.ListAPIView):
-    permission_classes = [permissions.IsAuthenticated, IsStaffUser]
+    permission_classes = [permissions.IsAuthenticated, IsModerator]
     serializer_class = PostListSerializer
     pagination_class = StandardPagination
 
@@ -589,7 +603,7 @@ class ModerationPendingPostsView(generics.ListAPIView):
 
 
 class ModerationPostApproveView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsStaffUser]
+    permission_classes = [permissions.IsAuthenticated, IsModerator]
 
     def post(self, request, slug):
         post = get_object_or_404(
@@ -600,6 +614,7 @@ class ModerationPostApproveView(APIView):
         )
         post.moderation_state = Post.ModerationState.PUBLISHED
         post.save(update_fields=['moderation_state'])
+        audit.record('community.post_approved', request=request, target=post)
         _bump_community_post_cache()
         return Response(
             {'moderation_state': post.moderation_state},
@@ -608,7 +623,7 @@ class ModerationPostApproveView(APIView):
 
 
 class ModerationPostRejectView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsStaffUser]
+    permission_classes = [permissions.IsAuthenticated, IsModerator]
 
     def post(self, request, slug):
         post = get_object_or_404(
@@ -619,6 +634,7 @@ class ModerationPostRejectView(APIView):
         )
         post.moderation_state = Post.ModerationState.REMOVED
         post.save(update_fields=['moderation_state'])
+        audit.record('community.post_rejected', request=request, target=post)
         return Response(
             {'moderation_state': post.moderation_state},
             status=status.HTTP_200_OK,

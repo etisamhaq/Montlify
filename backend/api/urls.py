@@ -2,6 +2,7 @@ from django.conf import settings as django_settings
 from django.urls import path
 from drf_yasg.views import get_schema_view
 from drf_yasg import openapi
+from accounts.permissions import HasPerm
 from rest_framework import permissions
 from .views import DashboardStatsView, UserActivityView, ToolUsageAnalyticsView, ContactFormView, ChatbotView
 
@@ -17,7 +18,7 @@ schema_view = get_schema_view(
         license=openapi.License(name="Proprietary License"),
     ),
     public=False,
-    permission_classes=[permissions.IsAdminUser],
+    permission_classes=[permissions.IsAuthenticated, HasPerm('view_api_docs')],
 )
 
 urlpatterns = [

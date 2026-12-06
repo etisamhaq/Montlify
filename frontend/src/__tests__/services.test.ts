@@ -1,4 +1,5 @@
 import { authService } from '../services/auth';
+import { session } from '../services/session';
 import { apiClient } from '../services/api';
 import { analytics } from '../services/analytics';
 
@@ -9,11 +10,12 @@ const mockApiClient = apiClient as jest.Mocked<typeof apiClient>;
 describe('AuthService', () => {
   beforeEach(() => {
     localStorage.clear();
+    session.clear();
     jest.clearAllMocks();
   });
 
   describe('login', () => {
-    test('successful login stores tokens', async () => {
+    test('successful login keeps the access token in memory only', async () => {
       const mockResponse = {
         tokens: {
           access: 'mock-access-token',
@@ -39,9 +41,20 @@ describe('AuthService', () => {
         password: 'password123',
       });
 
-      expect(localStorage.getItem('access_token')).toBe('mock-access-token');
-      expect(localStorage.getItem('refresh_token')).toBe('mock-refresh-token');
+      // Access token in memory; nothing secret in localStorage (the refresh
+      // token is an httpOnly cookie the browser stores).
+      expect(session.getAccess()).toBe('mock-access-token');
+      expect(localStorage.getItem('access_token')).toBeNull();
+      expect(localStorage.getItem('refresh_token')).toBeNull();
+      expect(authService.isAuthenticated()).toBe(true);
       expect(result).toEqual(mockResponse);
+    });
+
+    test('2FA accounts get a challenge and no session', async () => {
+      mockApiClient.post.mockResolvedValueOnce({ mfa_required: true, mfa_token: 'challenge' } as any);
+      const result: any = await authService.login({ email: 'a@b.c', password: 'pw' });
+      expect(result.mfa_required).toBe(true);
+      expect(session.getAccess()).toBeNull();
     });
 
     test('failed login throws error and does not store tokens', async () => {
@@ -68,7 +81,7 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
-    test('successful registration stores tokens', async () => {
+    test('successful registration starts an in-memory session', async () => {
       const mockResponse = {
         tokens: {
           access: 'mock-access-token',
@@ -96,16 +109,17 @@ describe('AuthService', () => {
       const result = await authService.register(payload);
 
       expect(mockApiClient.post).toHaveBeenCalledWith('/auth/register/', payload);
-      expect(localStorage.getItem('access_token')).toBe('mock-access-token');
-      expect(localStorage.getItem('refresh_token')).toBe('mock-refresh-token');
+      expect(session.getAccess()).toBe('mock-access-token');
+      expect(localStorage.getItem('refresh_token')).toBeNull();
       expect(result).toEqual(mockResponse);
     });
   });
 
   describe('logout', () => {
-    test('clears tokens from localStorage even when API call fails', async () => {
-      localStorage.setItem('access_token', 'mock-access-token');
-      localStorage.setItem('refresh_token', 'mock-refresh-token');
+    test('clears the session (and legacy tokens) even when API call fails', async () => {
+      session.setAccess('mock-access-token');
+      localStorage.setItem('access_token', 'legacy-access');
+      localStorage.setItem('refresh_token', 'legacy-refresh');
 
       mockApiClient.post.mockRejectedValueOnce(new Error('boom'));
 
@@ -116,9 +130,9 @@ describe('AuthService', () => {
         consoleErr.mockRestore();
       }
 
-      expect(mockApiClient.post).toHaveBeenCalledWith('/auth/logout/', {
-        refresh_token: 'mock-refresh-token',
-      });
+      expect(mockApiClient.post).toHaveBeenCalledWith('/auth/logout/', {});
+      expect(session.getAccess()).toBeNull();
+      expect(authService.isAuthenticated()).toBe(false);
       expect(localStorage.getItem('access_token')).toBeNull();
       expect(localStorage.getItem('refresh_token')).toBeNull();
     });
@@ -141,16 +155,18 @@ describe('AuthService', () => {
   });
 
   describe('helpers', () => {
-    test('isAuthenticated reflects access token presence', () => {
+    test('isAuthenticated reflects the session', () => {
       expect(authService.isAuthenticated()).toBe(false);
-      localStorage.setItem('access_token', 'tok');
+      session.setAccess('tok');
       expect(authService.isAuthenticated()).toBe(true);
+      // The hint survives a reload (refresh cookie) even without the token.
+      expect(localStorage.getItem('mt_session')).toBe('1');
     });
 
-    test('getAccessToken returns the stored token', () => {
-      expect(authService.getAccessToken()).toBeNull();
-      localStorage.setItem('access_token', 'tok');
-      expect(authService.getAccessToken()).toBe('tok');
+    test('getAccessToken returns the in-memory token', async () => {
+      expect(await authService.getAccessToken()).toBeNull();
+      session.setAccess('tok');
+      expect(await authService.getAccessToken()).toBe('tok');
     });
   });
 });

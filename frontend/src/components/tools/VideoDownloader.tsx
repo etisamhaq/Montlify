@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { apiClient } from '../../services/api';
+import { API_URL, session } from '../../services/session';
 import {
   VideoCameraIcon,
   ArrowDownTrayIcon,
@@ -123,8 +124,8 @@ const VideoDownloader: React.FC = () => {
 
         // Trigger download with authentication
         // Get the auth token
-        const token = localStorage.getItem('access_token');
-        const apiBaseUrl = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
+        const token = await session.ensureAccess();
+        const apiBaseUrl = API_URL;
         // Remove the /api prefix from download_url if it exists
         const downloadPath = response.download_url.startsWith('/api/')
           ? response.download_url.substring(4)

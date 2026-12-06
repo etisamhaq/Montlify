@@ -301,15 +301,17 @@ class CreatePostSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         user = request.user
 
-        # Free users: max 3 posts per day
-        if not user.is_pro and not user.is_staff:
+        # Daily post limit comes from the user's plan (None = unlimited).
+        from accounts.entitlements import feature_limit
+        limit = feature_limit(user, 'community_daily_posts')
+        if limit is not None:
             today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
             today_count = Post.objects.filter(
                 author=user, created_at__gte=today_start, is_deleted=False
             ).count()
-            if today_count >= 3:
+            if today_count >= limit:
                 raise serializers.ValidationError(
-                    "Free users can create up to 3 posts per day. Upgrade to Pro for unlimited posts."
+                    f"Free users can create up to {limit} posts per day. Upgrade to Pro for unlimited posts."
                 )
         return attrs
 

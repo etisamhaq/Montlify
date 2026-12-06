@@ -15,6 +15,17 @@ import {
   GiftIcon,
 } from '@heroicons/react/24/outline';
 import { useAuthStore } from '../store/authStore';
+import { usePermissions } from '../hooks/usePermissions';
+import { AppPermission } from '../types/auth';
+import { ShieldCheckIcon as AdminIcon } from '@heroicons/react/24/outline';
+
+// Staff links, shown only to users holding a matching permission (UI hint;
+// the API enforces access).
+const ADMIN_LINKS: { to: string; label: string; anyOf: AppPermission[] }[] = [
+  { to: '/admin/users', label: 'Users & roles', anyOf: ['manage_users'] },
+  { to: '/admin/audit-log', label: 'Audit log', anyOf: ['view_audit_log'] },
+  { to: '/admin/service-requests', label: 'Service requests', anyOf: ['manage_service_requests'] },
+];
 import { useTheme } from '../contexts/ThemeContext';
 import CoinDisplay from './rewards/CoinDisplay';
 
@@ -43,6 +54,8 @@ const Header: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated, logout } = useAuthStore();
+  const { canAny } = usePermissions();
+  const adminLinks = ADMIN_LINKS.filter((l) => canAny(...l.anyOf));
   const { darkMode, toggleDarkMode } = useTheme();
   const [solutionsOpen, setSolutionsOpen] = useState(false);
 
@@ -246,6 +259,24 @@ const Header: React.FC = () => {
                             </Link>
                           )}
                         </Menu.Item>
+                        {adminLinks.length > 0 && (
+                          <div className="my-1 border-t border-gray-100 dark:border-gray-700" />
+                        )}
+                        {adminLinks.map((l) => (
+                          <Menu.Item key={l.to}>
+                            {({ active }) => (
+                              <Link
+                                to={l.to}
+                                className={`${
+                                  active ? 'bg-gray-100 dark:bg-gray-700' : ''
+                                } flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200`}
+                              >
+                                <AdminIcon className="h-5 w-5 text-gray-400" />
+                                {l.label}
+                              </Link>
+                            )}
+                          </Menu.Item>
+                        ))}
                         <div className="my-1 border-t border-gray-100 dark:border-gray-700" />
                         <Menu.Item>
                           {({ active }) => (
@@ -400,6 +431,17 @@ const Header: React.FC = () => {
                       <GiftIcon className="h-5 w-5 text-gray-400" />
                       Refer a Friend
                     </Disclosure.Button>
+                    {adminLinks.map((l) => (
+                      <Disclosure.Button
+                        key={l.to}
+                        as={Link}
+                        to={l.to}
+                        className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"
+                      >
+                        <AdminIcon className="h-5 w-5 text-gray-400" />
+                        {l.label}
+                      </Disclosure.Button>
+                    ))}
                     <button
                       onClick={handleLogout}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-base font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white"

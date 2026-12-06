@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useAuthStore } from '../store/authStore';
 import { useNavigate } from 'react-router-dom';
+import { session } from '../services/session';
 
 export const useAuthCheck = (redirectTo?: string) => {
   const { isAuthenticated, fetchUser } = useAuthStore();
@@ -8,9 +9,8 @@ export const useAuthCheck = (redirectTo?: string) => {
 
   useEffect(() => {
     const checkAuth = async () => {
-      // If there's a token but auth state says not authenticated, fetch user
-      const token = localStorage.getItem('access_token');
-      if (token && !isAuthenticated) {
+      // A session may exist (refresh cookie) even though state says signed out.
+      if (session.hasSession() && !isAuthenticated) {
         await fetchUser();
       }
       

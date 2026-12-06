@@ -216,3 +216,36 @@ class APILoggingMiddleware(MiddlewareMixin):
             rid = getattr(request, 'request_id', '-')
             logger.error(f"[{rid}] {request.method} {request.path} EXCEPTION: {exception}", exc_info=True)
         return None
+
+class AdminIPAllowlistMiddleware:
+    """Hide the Django admin (404) from IPs outside ``ADMIN_ALLOWED_IPS``.
+
+    No-op when the list is empty. Accepts single IPs and CIDR ranges.
+    """
+
+    def __init__(self, get_response):
+        import ipaddress
+
+        self.get_response = get_response
+        self.prefix = '/' + settings.ADMIN_URL
+        self.networks = []
+        for entry in getattr(settings, 'ADMIN_ALLOWED_IPS', []):
+            try:
+                self.networks.append(ipaddress.ip_network(entry, strict=False))
+            except ValueError:
+                logger.warning('Ignoring invalid ADMIN_ALLOWED_IPS entry: %s', entry)
+
+    def __call__(self, request):
+        if self.networks and request.path.startswith(self.prefix):
+            import ipaddress
+            from django.http import Http404
+
+            from accounts.audit import client_ip
+
+            try:
+                ip = ipaddress.ip_address(client_ip(request) or '')
+            except ValueError:
+                raise Http404
+            if not any(ip in net for net in self.networks):
+                raise Http404
+        return self.get_response(request)
