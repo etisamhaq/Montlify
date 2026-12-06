@@ -15,14 +15,15 @@ flowchart LR
     R --> W[Tavily / Brave / Serper<br/>Wikipedia]
     R --> P[Polar payments]
     P -->|webhooks| R
-    R --> E[SendGrid email]
-    A[Grafana Alloy] -->|scrape /metrics| R
-    A --> GC[Grafana Cloud]
+    R --> E[Resend email]
+    R --> SN[Sentry]
+    A[Grafana Alloy<br/>optional] -.->|scrape /metrics| R
+    A -.-> GC[Grafana Cloud]
 ```
 
 | Layer | Technology | Notes |
 |---|---|---|
-| Frontend | React 18 + TypeScript (CRA), Tailwind, React Query, Zustand | Hosted on Vercel; `/api/*` proxied to Render |
+| Frontend | React 19 + TypeScript (CRA), Tailwind, React Query, Zustand | Hosted on Vercel; `/api/*` proxied to Render |
 | API | Django 5.2 + Django REST Framework | One Gunicorn worker, 4 threads (free tier) |
 | Database | PostgreSQL (Supabase, session pooler) | SQLite in tests |
 | Cache / broker | Redis | Rate limits, AI cache, search cache, Celery broker |
@@ -31,7 +32,7 @@ flowchart LR
 | Agent tools | FastMCP in-process server | Real MCP round-trip, no extra process |
 | Payments | Polar | Webhook-driven subscription state |
 | Media | S3-compatible storage (Supabase Storage) | Falls back to local disk |
-| Monitoring | Prometheus metrics → Grafana Cloud, Sentry | `/metrics` is token-protected |
+| Monitoring | Sentry, UptimeRobot; optional Prometheus → Grafana | `/metrics` is token-protected; no Alloy agent runs in production |
 
 ## Backend apps
 

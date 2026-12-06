@@ -133,7 +133,7 @@ Variables: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_STORAGE_BUCKET_NAM
 
 | Variable | Purpose |
 |---|---|
-| `METRICS_TOKEN` | Bearer token for `/metrics` (403 in production when unset) |
+| `METRICS_TOKEN` | Optional. Bearer token for `/metrics`, used by the Grafana Alloy agent in `monitoring/` (403 in production when unset) |
 | `SENTRY_DSN` | Backend Sentry project (`montlify-server`): errors, tracing, logs, cron check-ins. Empty = off |
 | `SENTRY_TRACES_SAMPLE_RATE` | Trace sampling; default `1.0` when `DEBUG`, else `0.1` |
 | `SENTRY_LOGS_LEVEL` | Python log level sent to Sentry Logs (default `INFO`); `logger.error` also creates issues |

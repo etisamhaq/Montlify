@@ -11,7 +11,7 @@ and Nginx, see [DEPLOYMENT.md](DEPLOYMENT.md).
 | Database | **Supabase** Postgres (`montlify-db`, us-west-1) | Session pooler via `DATABASE_URL` |
 | Media | Supabase Storage bucket `media` (S3 API) | `AWS_*` variables |
 | Redis | Render Key Value (`montlify-redis`) | Cache, rate limits, broker |
-| Monitoring | Grafana Alloy → Grafana Cloud | Scrapes `/metrics` every 60 s |
+| Monitoring | Sentry (errors, traces, cron monitors) + UptimeRobot (`/healthz/` every 5 min) | Optional Prometheus/Grafana setup in `monitoring/` is not running in production |
 | Payments | Polar | Webhook to `/api/payments/webhook/polar/` |
 
 ## Deploy flow

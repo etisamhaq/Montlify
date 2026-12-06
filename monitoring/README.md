@@ -1,6 +1,11 @@
-# Monitoring — Prometheus metrics → Grafana Cloud
+# Monitoring — Prometheus metrics → Grafana Cloud (optional)
 
-Montlify's backend exposes Prometheus metrics at a **token-protected** `/metrics`
+> **Optional.** The hosted Montlify site does not run this: production
+> monitoring is Sentry plus UptimeRobot. Use this folder if you want Grafana
+> dashboards (request rate, errors, latency), for example when self-hosting.
+> It needs an always-on machine to run the Alloy agent.
+
+The backend exposes Prometheus metrics at a **token-protected** `/metrics`
 endpoint. A **Grafana Alloy** agent scrapes it and `remote_write`s the samples to
 **Grafana Cloud** (free tier), where you view them on the included dashboard.
 
@@ -12,15 +17,15 @@ Django /metrics ──scrape──▶ Grafana Alloy ──remote_write──▶ 
 > Grafana Cloud has no cloud-side scraper — an agent (Alloy) must run somewhere
 > that's **on** while you want data collected.
 
-## 1. Set the metrics token on the backend (Render)
+## 1. Set the metrics token on the backend
 
-Generate a long random string and set it as `METRICS_TOKEN` on the Render
-backend service (Environment tab). Without it, `/metrics` returns 403 in
+Generate a long random string and set it as `METRICS_TOKEN` in the backend's
+environment. Without it, `/metrics` returns 403 in
 production (this is intentional — the endpoint must never be public).
 
 Verify after it redeploys:
 ```bash
-curl -H "Authorization: Bearer <token>" https://montlify-backend-tnsi.onrender.com/metrics | head
+curl -H "Authorization: Bearer <token>" https://<your-backend-host>/metrics | head
 ```
 
 ## 2. Create a Grafana Cloud account (free)
@@ -42,13 +47,13 @@ docker logs -f montlify-alloy   # should show successful remote_write
 
 `.env` is gitignored — keep the token/keys out of the repo.
 
-- **Now (build the dashboard):** running Alloy on your machine is fine.
-- **24/7 later:** run the same compose file on an always-on host (a small VM /
+- **Trying it out:** running Alloy on your own machine is fine.
+- **24/7:** run the same compose file on an always-on host (a small VM or an
   always-free cloud box). The config is identical.
 
-> Note: keep-alive is currently handled by UptimeRobot pinging `/healthz/`
-> every 5 min. A 60s scrape would also keep the free Render service warm — but it consumes most of the ~750 free instance
-> hours/month. That's OK for a single service; mind it if you add others.
+> On Render's free tier, a 60 s scrape also keeps the service from sleeping,
+> and uses most of the ~750 free instance hours a month. That's fine for one
+> service; mind it if you add others.
 
 ## 4. Import the dashboard
 

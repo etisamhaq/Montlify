@@ -282,9 +282,12 @@ versioned), and holds rate-limit counters and 2FA failure counters.
 
 ## Observability
 
-- **Prometheus metrics** at `/metrics` (django-prometheus), protected by
-  `METRICS_TOKEN`; scraped by a Grafana Alloy agent into Grafana Cloud.
-- **Sentry** when `SENTRY_DSN` is set.
+- **Sentry** when `SENTRY_DSN` is set: errors, traces, logs and cron monitors.
+  This is the monitoring used in production.
+- **Prometheus metrics (optional)** at `/metrics` (django-prometheus),
+  protected by `METRICS_TOKEN`. Nothing scrapes it in production; to get
+  Grafana dashboards, run the Grafana Alloy agent from `monitoring/` on an
+  always-on host (see `monitoring/README.md`).
 - Request IDs and structured API logging middleware (`core/middleware.py`).
 - `/healthz/` — a DB-free liveness probe.
 
