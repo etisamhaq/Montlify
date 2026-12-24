@@ -66,6 +66,10 @@ def test_tool_catalogue(client, user):
     assert names['cat_a']['available'] is True
     # Free user: premium tools shown but marked unavailable.
     assert names['cat_b']['available'] is False
+    for name in ('generate_email', 'generate_social_media_posts'):
+        assert names[name]['available'] is True
+        assert names[name]['is_premium'] is False
+        assert names[name]['parameters'] == registry.get(name).parameters
 
 
 def test_streaming_endpoint_emits_sse_events(client, user, fake_router):

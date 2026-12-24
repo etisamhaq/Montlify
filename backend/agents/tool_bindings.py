@@ -401,6 +401,85 @@ def generate_cover_letter(
 
 
 @register_tool(
+    name='generate_email',
+    description='Draft an email with a subject and body for a recipient. Does not send email.',
+    parameters={
+        'type': 'object',
+        'properties': {
+            'email_type': {
+                'type': 'string',
+                'enum': [
+                    'professional', 'follow_up', 'cold_outreach', 'thank_you',
+                    'apology', 'introduction', 'meeting_request', 'resignation',
+                    'complaint', 'inquiry',
+                ],
+            },
+            'recipient': {'type': 'string', 'description': 'Recipient name or role, e.g. landlord.'},
+            'subject_context': {'type': 'string', 'description': 'What the email is about.'},
+            'key_points': {'type': 'string', 'default': ''},
+            'tone': {
+                'type': 'string',
+                'enum': ['formal', 'friendly', 'assertive', 'empathetic', 'neutral'],
+                'default': 'formal',
+            },
+            'sender_name': {'type': 'string', 'default': ''},
+        },
+        'required': ['email_type', 'recipient', 'subject_context'],
+    },
+    category='writing',
+)
+def generate_email(
+    email_type: str, recipient: str, subject_context: str,
+    key_points: str = '', tone: str = 'formal', sender_name: str = '',
+) -> Dict[str, Any]:
+    return _ai().generate_email(
+        email_type=email_type, recipient=recipient, subject_context=subject_context,
+        key_points=key_points, tone=tone, sender_name=sender_name,
+    )
+
+
+@register_tool(
+    name='generate_social_media_posts',
+    description='Draft social media posts tailored to one or more platforms, with optional hashtags and emojis.',
+    parameters={
+        'type': 'object',
+        'properties': {
+            'topic': {'type': 'string'},
+            'platforms': {
+                'type': 'array',
+                'items': {
+                    'type': 'string',
+                    'enum': ['twitter', 'linkedin', 'instagram', 'facebook', 'tiktok', 'threads'],
+                },
+                'minItems': 1,
+            },
+            'tone': {
+                'type': 'string',
+                'enum': [
+                    'professional', 'casual', 'humorous', 'inspirational',
+                    'educational', 'promotional',
+                ],
+                'default': 'casual',
+            },
+            'include_hashtags': {'type': 'boolean', 'default': True},
+            'include_emojis': {'type': 'boolean', 'default': True},
+            'num_variations': {'type': 'integer', 'minimum': 1, 'maximum': 5, 'default': 2},
+        },
+        'required': ['topic', 'platforms'],
+    },
+    category='writing',
+)
+def generate_social_media_posts(
+    topic: str, platforms: List[str], tone: str = 'casual',
+    include_hashtags: bool = True, include_emojis: bool = True, num_variations: int = 2,
+) -> Dict[str, Any]:
+    return _ai().generate_social_media_posts(
+        topic=topic, platforms=platforms, tone=tone, include_hashtags=include_hashtags,
+        include_emojis=include_emojis, num_variations=num_variations,
+    )
+
+
+@register_tool(
     name='generate_ad_copy',
     description='Generate ad copy variations for Google, Facebook, Instagram or LinkedIn. Premium.',
     parameters={
