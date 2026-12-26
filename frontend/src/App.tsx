@@ -61,6 +61,7 @@ const MarketplaceToolDetailPage = lazy(() => import('./pages/MarketplaceToolDeta
 // and YAML workflows.
 const AgentsPage = lazy(() => import('./pages/AgentsPage'));
 const AgentChatPage = lazy(() => import('./pages/AgentPage'));
+const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 
 const CommunityPage = lazy(() => import('./pages/community/CommunityPage'));
 const PostDetailPage = lazy(() => import('./pages/community/PostDetailPage'));
@@ -186,6 +187,7 @@ function App() {
 
                             {/* AI Agents — gallery (create/manage) + streaming chat */}
                             <Route path="/agents" element={<AgentsPage />} />
+                            <Route path="/agents/memory" element={<MemoryPage />} />
                             <Route path="/chat" element={<AgentChatPage />} />
 
                             <Route path="/referrals" element={<ReferralPage />} />

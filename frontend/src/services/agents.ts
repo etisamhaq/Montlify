@@ -93,6 +93,8 @@ export interface AgentConversation {
   agent?: string | null;
   agent_name?: string | null;
   agent_icon?: string | null;
+  /** Incognito chats neither use nor add to memory. */
+  incognito?: boolean;
   created_at: string;
   updated_at: string;
   last_message_at: string;
@@ -339,6 +341,8 @@ export interface StreamChatParams {
   conversation_id?: string;
   agent_id?: string;
   title?: string;
+  /** New chats only: don't use or add to memory. */
+  incognito?: boolean;
 }
 
 export interface StreamWorkflowParams {

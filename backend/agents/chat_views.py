@@ -564,7 +564,9 @@ class _StreamMixin:
 def stream_chat(request):
     """Run one user turn against the agent and stream events as SSE.
 
-    Body: ``{"message": str, "conversation_id"?: str, "title"?: str}``
+    Body: ``{"message": str, "conversation_id"?: str, "agent_id"?: str,
+    "title"?: str, "incognito"?: bool}``. ``incognito`` applies to a new chat:
+    it neither uses nor adds to the user's memory.
 
     Returns a ``text/event-stream`` response. A ``conversation`` event is
     emitted first so the client can persist the canonical conversation id.
@@ -605,6 +607,7 @@ def stream_chat(request):
         agent = _resolve_agent(agent_id)
         conv = Conversation.objects.create(
             user=user, title=title or message[:_AUTO_TITLE_MAX], agent=agent,
+            incognito=data.get('incognito') is True,
         )
 
     system_prompt = (agent.system_prompt.strip() if agent and agent.system_prompt else None) \

@@ -92,10 +92,11 @@ class ConversationListSerializer(serializers.ModelSerializer):
         model = Conversation
         fields = [
             'id', 'title', 'is_archived', 'message_count', 'agent',
-            'agent_name', 'agent_icon',
+            'agent_name', 'agent_icon', 'incognito',
             'last_message_at', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'agent', 'created_at', 'updated_at', 'last_message_at']
+        # Incognito is chosen when the chat starts and can't be switched later.
+        read_only_fields = ['id', 'agent', 'incognito', 'created_at', 'updated_at', 'last_message_at']
 
     def get_is_archived(self, obj):
         return obj.archived_at is not None

@@ -34,6 +34,9 @@ from multiple gunicorn workers without races.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+
 import copy
 import threading
 from dataclasses import dataclass, field
@@ -92,6 +95,40 @@ class ToolContext:
     extra: Dict[str, Any] = field(default_factory=dict)
 
 
+# The context of the tool call in progress. Tools run inside the in-process
+# MCP server (a background event loop), so the runner can't pass the user as
+# an argument; it sets this context variable around the call instead
+# (``services.mcp_bridge.call_tool``). Personal tools read it with
+# ``current_tool_context()``.
+_CURRENT_CONTEXT: 'contextvars.ContextVar[Optional[ToolContext]]' = contextvars.ContextVar(
+    'agent_tool_context', default=None,
+)
+
+
+def current_tool_context() -> Optional[ToolContext]:
+    return _CURRENT_CONTEXT.get()
+
+
+@contextlib.contextmanager
+def tool_context(ctx: Optional[ToolContext]):
+    """Set the current tool context for code running in this thread."""
+    token = _CURRENT_CONTEXT.set(ctx)
+    try:
+        yield ctx
+    finally:
+        _CURRENT_CONTEXT.reset(token)
+
+
+def require_user():
+    """The user the current tool call runs for. Raises if there is none
+    (a tool that needs a user was called outside an agent run)."""
+    ctx = _CURRENT_CONTEXT.get()
+    user = getattr(ctx, 'user', None)
+    if user is None or not getattr(user, 'is_authenticated', False):
+        raise PermissionError('This tool needs a signed-in user.')
+    return user
+
+
 @dataclass
 class AgentTool:
     name: str
@@ -107,6 +144,24 @@ class AgentTool:
     reads_untrusted: bool = False
     reads_private: bool = False
     egress: bool = False
+    # Personal tools (memory, My Files, connectors) are offered to every agent,
+    # even one that limits its tools, because they act on the user's own data.
+    core: bool = False
+    # Optional ``available(user) -> bool``: hide the tool from users it can't
+    # help (no files uploaded, no account connected), saving prompt tokens.
+    available: Optional[Callable[[Any], bool]] = None
+    # Run in the request thread instead of through the in-process MCP server.
+    # Needed by tools that use the database: the MCP server runs handlers on
+    # its own event-loop thread, where Django refuses database access.
+    direct: bool = False
+
+    def is_available_for(self, user) -> bool:
+        if self.available is None:
+            return True
+        try:
+            return bool(self.available(user))
+        except Exception:  # noqa: BLE001 - a broken check hides the tool
+            return False
 
     def __post_init__(self) -> None:
         if self.side_effect not in SIDE_EFFECTS:
@@ -209,6 +264,9 @@ def register_tool(
     reads_untrusted: bool = False,
     reads_private: bool = False,
     egress: bool = False,
+    core: bool = False,
+    available: Optional[Callable[[Any], bool]] = None,
+    direct: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator for declaring a new tool.
 
@@ -239,6 +297,9 @@ def register_tool(
             reads_untrusted=reads_untrusted,
             reads_private=reads_private,
             egress=egress,
+            core=core,
+            available=available,
+            direct=direct,
         )
         registry.register(tool)
         func.__agent_tool__ = tool  # type: ignore[attr-defined]

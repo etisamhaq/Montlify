@@ -1078,6 +1078,8 @@ class Conversation(models.Model):
     summary_message_count = models.PositiveIntegerField(default=0)
     last_message_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
+    # Incognito chats neither use nor add to the user's memory.
+    incognito = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1470,3 +1472,70 @@ class OutputRating(models.Model):
 
     def __str__(self):
         return f'rating({self.message_id}, {self.rating})'
+
+
+# ─── Personal agent features (Phase 2) ─────────────────────────────────────
+
+
+class AgentPreferences(models.Model):
+    """Per-user switches for the personal agent features."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_preferences',
+    )
+    memory_enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_preferences'
+
+    @classmethod
+    def for_user(cls, user) -> 'AgentPreferences':
+        prefs, _ = cls.objects.get_or_create(user=user)
+        return prefs
+
+
+class MemoryFact(models.Model):
+    """One thing Montlify remembers about a user (#23).
+
+    Facts are short, user-visible and editable on the Memory page. Agents add
+    them with the ``save_memory`` tool (a write, so it needs approval in a run
+    that read outside content) and see them in their system prompt.
+    """
+
+    CATEGORY_CHOICES = (
+        ('preference', 'Preference'),
+        ('about_me', 'About me'),
+        ('work', 'Work and projects'),
+        ('other', 'Other'),
+    )
+    SOURCE_CHOICES = (
+        ('user', 'Added by the user'),
+        ('agent', 'Saved by an agent'),
+        ('import', 'Imported'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='memory_facts',
+    )
+    text = models.CharField(max_length=300)
+    category = models.CharField(max_length=16, choices=CATEGORY_CHOICES, default='other')
+    source = models.CharField(max_length=8, choices=SOURCE_CHOICES, default='user')
+    conversation = models.ForeignKey(
+        'Conversation', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_memory_facts'
+        ordering = ['-updated_at']
+        indexes = [models.Index(fields=['user', '-updated_at'], name='ag_memory_user_idx')]
+
+    def __str__(self):
+        return self.text[:60]
+
+    @property
+    def short_id(self) -> str:
+        return str(self.id)[:8]

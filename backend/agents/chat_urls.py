@@ -8,6 +8,7 @@ under one prefix.
 from django.urls import path
 
 from . import chat_views as v
+from .personal import views as pv
 
 app_name = 'agents-chat'
 
@@ -48,6 +49,13 @@ urlpatterns = [
     path('approvals/<uuid:pk>/', v.ApprovalDecisionView.as_view(), name='approval-decide'),
 
     # Streaming (SSE) — long-lived; nginx has a dedicated location block.
+    # Memory (#23)
+    path('memory/', pv.MemoryListView.as_view(), name='memory-list'),
+    path('memory/settings/', pv.MemorySettingsView.as_view(), name='memory-settings'),
+    path('memory/clear/', pv.MemoryClearView.as_view(), name='memory-clear'),
+    path('memory/export/', pv.MemoryExportView.as_view(), name='memory-export'),
+    path('memory/import/', pv.MemoryImportView.as_view(), name='memory-import'),
+    path('memory/<uuid:pk>/', pv.MemoryDetailView.as_view(), name='memory-detail'),
     path('stream/', v.stream_chat, name='stream-chat'),
     path('runs/<uuid:pk>/resume/', v.stream_resume, name='run-resume'),
 ]

@@ -167,7 +167,10 @@ def test_runner_applies_agent_persona_and_tool_filter(user, fake_router):
     assert call['temperature'] == 0.3
     # Only the allowed tool is exposed to the model.
     tool_names = {t['function']['name'] for t in (call['tools'] or [])}
-    assert tool_names == {'tool_allowed'}
+    # The agent's own selection, plus the personal (core) tools every agent gets.
+    core = {t.name for t in registry.all() if t.core}
+    assert tool_names == {'tool_allowed'} | core
+    assert 'tool_blocked' not in tool_names
 
 
 @pytest.mark.django_db

@@ -257,3 +257,35 @@ test('a budget stop ends the turn with the server message', async () => {
   await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 2000 });
   expect(result.current.error).toContain("this month's AI budget");
 });
+
+test('incognito is sent with the first message only', async () => {
+  const done = (id: string) =>
+    makeReadableStream([
+      frame('conversation', { id: 'cid-inc', title: 'x' }),
+      frame('run_start', { run_id: id, conversation_id: 'cid-inc', user_message_id: 'u' }),
+      frame('done', { status: 'completed', run_id: id, final_output: 'ok' }),
+    ]);
+  (global.fetch as jest.Mock)
+    .mockResolvedValueOnce({ ok: true, body: done('r1') })
+    .mockResolvedValueOnce({ ok: true, body: done('r2') });
+
+  const { result } = renderHook(() => useAgentChat());
+  act(() => result.current.setIncognito(true));
+  act(() => {
+    result.current.sendMessage('first');
+  });
+  await waitFor(() => expect(result.current.status).toBe('idle'), { timeout: 2000 });
+  const firstBody = JSON.parse((global.fetch as jest.Mock).mock.calls[0][1].body);
+  expect(firstBody.incognito).toBe(true);
+
+  // Once the chat exists it can't switch, and later messages don't resend it.
+  act(() => result.current.setIncognito(false));
+  expect(result.current.incognito).toBe(true);
+  act(() => {
+    result.current.sendMessage('second');
+  });
+  await waitFor(() => expect((global.fetch as jest.Mock).mock.calls.length).toBe(2));
+  const secondBody = JSON.parse((global.fetch as jest.Mock).mock.calls[1][1].body);
+  expect(secondBody.incognito).toBeUndefined();
+  expect(secondBody.conversation_id).toBe('cid-inc');
+});

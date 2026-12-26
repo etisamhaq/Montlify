@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import AgentsSubNav from '../components/agents/AgentsSubNav';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -108,6 +109,8 @@ const AgentsPage: React.FC = () => {
           content="Create and chat with custom AI agents — each with its own persona and toolset."
         />
       </Helmet>
+
+      <AgentsSubNav />
 
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">

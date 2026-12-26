@@ -462,6 +462,9 @@ AGENTS_GLOBAL_DAILY_BUDGET_USD = float(os.getenv('AGENTS_GLOBAL_DAILY_BUDGET_USD
 # expires (and is treated as declined). Checked by the frequent cron job.
 AGENTS_APPROVAL_TTL_MINUTES = int(os.getenv('AGENTS_APPROVAL_TTL_MINUTES', '1440'))
 
+# Memory (#23): longest block of saved facts put in an agent's system prompt.
+AGENTS_MEMORY_PROMPT_MAX_CHARS = int(os.getenv('AGENTS_MEMORY_PROMPT_MAX_CHARS', '2500'))
+
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
 # always-available fallback.

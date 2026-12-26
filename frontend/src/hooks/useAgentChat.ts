@@ -52,6 +52,8 @@ export interface FlowStep {
 interface ChatState {
   conversationId: string | null;
   conversationTitle: string;
+  /** Incognito chats neither use nor add to memory. Chosen before the first message. */
+  incognito: boolean;
   messages: AgentMessage[];
   /** The token-streamed buffer for the *currently-arriving* assistant turn. */
   streamingText: string;
@@ -75,7 +77,8 @@ interface ChatState {
 
 type Action =
   | { type: 'reset'; conversationId?: string | null; title?: string }
-  | { type: 'load'; messages: AgentMessage[]; conversationId: string; title: string }
+  | { type: 'load'; messages: AgentMessage[]; conversationId: string; title: string; incognito?: boolean }
+  | { type: 'set_incognito'; incognito: boolean }
   | { type: 'user_send'; tempMessage: AgentMessage }
   | { type: 'event'; event: AgentStreamEvent }
   | { type: 'stream_error'; message: string }
@@ -87,6 +90,7 @@ type Action =
 const initialState: ChatState = {
   conversationId: null,
   conversationTitle: 'New chat',
+  incognito: false,
   messages: [],
   streamingText: '',
   toolInvocations: [],
@@ -156,7 +160,11 @@ function reducer(state: ChatState, action: Action): ChatState {
         conversationId: action.conversationId,
         conversationTitle: action.title,
         messages: action.messages,
+        incognito: !!action.incognito,
       };
+    case 'set_incognito':
+      // Only a chat that hasn't started can switch.
+      return state.conversationId ? state : { ...state, incognito: action.incognito };
     case 'user_send':
       return {
         ...state,
@@ -390,6 +398,7 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
           conversationId: data.id,
           title: data.title || 'Chat',
           messages: data.messages || [],
+          incognito: !!data.incognito,
         });
         // A run in this chat may still be waiting for approval.
         try {
@@ -461,6 +470,7 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
           // agent binds on the first message; afterwards the conversation
           // already carries its agent server-side.
           agent_id: !state.conversationId && agentId ? agentId : undefined,
+          incognito: !state.conversationId && state.incognito ? true : undefined,
         },
         {
           onEvent: (event) => dispatch({ type: 'event', event }),
@@ -470,7 +480,12 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
         }
       );
     },
-    [state.conversationId, state.status, agentId]
+    [state.conversationId, state.status, state.incognito, agentId]
+  );
+
+  const setIncognito = useCallback(
+    (incognito: boolean) => dispatch({ type: 'set_incognito', incognito }),
+    []
   );
 
   /**
@@ -536,6 +551,7 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
     sendMessage,
     cancel,
     respondToApproval,
+    setIncognito,
     startNewChat,
     renameConversation,
   };
