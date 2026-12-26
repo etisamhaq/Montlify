@@ -25,12 +25,14 @@ import {
   CheckCircleIcon,
   CurrencyDollarIcon,
   ChatBubbleLeftRightIcon,
+  EyeSlashIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-hot-toast';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
 import ApprovalCard from '../components/agents/ApprovalCard';
 import SafeMarkdown from '../components/agents/SafeMarkdown';
+import RunTrace from '../components/agents/RunTrace';
 import {
   agentsService,
   Agent,
@@ -358,9 +360,26 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat, agent }) => {
             </button>
           )}
         </form>
-        <p className="text-[11px] text-gray-500 dark:text-gray-500 mt-1.5">
-          Enter to send · Shift+Enter for newline · Tools run server-side with audit logs
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-500 dark:text-gray-500">
+          {chat.conversationId ? (
+            chat.incognito && (
+              <span className="inline-flex items-center gap-1 font-medium text-gray-700 dark:text-gray-300">
+                <EyeSlashIcon className="w-3.5 h-3.5" /> Incognito: memory is not used or saved
+              </span>
+            )
+          ) : (
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5 rounded"
+                checked={chat.incognito}
+                onChange={(e) => chat.setIncognito(e.target.checked)}
+              />
+              <EyeSlashIcon className="w-3.5 h-3.5" /> Incognito (don't use or save memories)
+            </label>
+          )}
+          <span>Enter to send · Shift+Enter for newline</span>
+        </div>
       </div>
     </>
   );
@@ -599,6 +618,7 @@ const MonthlyBudget: React.FC<{ usage: AgentUsage }> = ({ usage }) => {
 
 const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat }) => {
   const queryClient = useQueryClient();
+  const [traceOpen, setTraceOpen] = useState(false);
   const usageQ = useQuery({
     queryKey: ['agent-usage'],
     queryFn: () => agentsService.getUsage(),
@@ -667,6 +687,18 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
       <KV label="Prompt tokens" value={tokens.prompt.toLocaleString()} />
       <KV label="Completion tokens" value={tokens.completion.toLocaleString()} />
       <KV label="Cost (USD)" value={`$${cost.toFixed(6)}`} />
+      {chat.conversationId && (
+        <button
+          type="button"
+          onClick={() => setTraceOpen(true)}
+          className="w-full text-xs font-medium text-primary-700 dark:text-primary-300 hover:underline text-left"
+        >
+          View run trace →
+        </button>
+      )}
+      {traceOpen && chat.conversationId && (
+        <RunTrace conversationId={chat.conversationId} onClose={() => setTraceOpen(false)} />
+      )}
 
       {chat.toolInvocations.length > 0 && (
         <div className="pt-3 border-t border-gray-200 dark:border-gray-800">

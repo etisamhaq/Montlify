@@ -19,7 +19,7 @@ data + untrusted content + a way to send data out).
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from ..models import AgentRun
 from ..registry import AgentTool
@@ -31,17 +31,20 @@ UNTRUSTED_NOTE = (
 )
 
 
-def record_tool_read(run: AgentRun, tool: AgentTool) -> bool:
+def record_tool_read(run: AgentRun, tool: AgentTool, *, untrusted: Optional[bool] = None) -> bool:
     """Update the run's taint after ``tool`` returned content. Returns True
-    if anything changed (and was saved)."""
+    if anything changed (and was saved). ``untrusted`` overrides the tool's
+    static flag for this one result."""
+    if untrusted is None:
+        untrusted = tool.reads_untrusted
     changed = []
-    if tool.reads_untrusted and not run.tainted:
+    if untrusted and not run.tainted:
         run.tainted = True
         changed.append('tainted')
     if tool.reads_private and not run.read_private:
         run.read_private = True
         changed.append('read_private')
-    if (tool.reads_untrusted or tool.reads_private) and tool.name not in (run.taint_sources or []):
+    if (untrusted or tool.reads_private) and tool.name not in (run.taint_sources or []):
         run.taint_sources = [*(run.taint_sources or []), tool.name]
         changed.append('taint_sources')
     if changed:
@@ -49,9 +52,11 @@ def record_tool_read(run: AgentRun, tool: AgentTool) -> bool:
     return bool(changed)
 
 
-def model_view_of_result(tool: AgentTool, result: Any) -> Any:
+def model_view_of_result(tool: AgentTool, result: Any, *, untrusted: Optional[bool] = None) -> Any:
     """What the model is shown for a tool result."""
-    if tool is not None and tool.reads_untrusted:
+    if untrusted is None:
+        untrusted = tool is not None and tool.reads_untrusted
+    if untrusted:
         return {'untrusted_content': True, 'note': UNTRUSTED_NOTE, 'result': result}
     return result
 

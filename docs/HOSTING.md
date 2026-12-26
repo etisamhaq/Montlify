@@ -29,13 +29,16 @@ Backend (Render):
 - `GROQ_API_KEY` (+ `GROQ_API_KEY_1..`), `GROQ_MODEL`, `AGENTS_PLANNER_MODEL`
   — env values override code defaults
 - `TAVILY_API_KEY` (or Brave/Serper) for real web search
+- Optional: `GEMINI_API_KEY` (My Files embeddings); `GOOGLE_AGENT_CLIENT_ID` / `_SECRET` and `BACKEND_URL`
+  (Google connections, see docs/AGENTS.md)
 - `POLAR_*`, `RESEND_API_KEY` (+ `DEFAULT_FROM_EMAIL` on a Resend-verified domain), `GOOGLE_OAUTH_CLIENT_ID`
 - `METRICS_TOKEN`, `SENTRY_DSN` (Sentry org `etisam`, project `montlify-server`; frontend uses
   `REACT_APP_SENTRY_DSN` on Vercel → `montlify-frontend`). Scheduled jobs report to Sentry Crons
   as `montlify-cron-frequent` / `montlify-cron-daily`
 - `CELERY_TASK_ALWAYS_EAGER=true` (no worker on the free tier)
 - `CRON_SECRET` — scheduled jobs. GitHub Actions (`.github/workflows/cron.yml`) calls
-  `/api/internal/cron/frequent/` every 6 h and `/api/internal/cron/daily/` at 02:30 UTC;
+  `/api/internal/cron/frequent/` every 6 h, `/api/internal/cron/routines/` hourly at :07
+  (users' scheduled routines) and `/api/internal/cron/daily/` at 02:30 UTC;
   the repo needs secrets `CRON_SECRET` (same value) and `CRON_URL` (backend base URL)
 - `MFA_ENCRYPTION_KEY` (set once), `RBAC_REQUIRE_MFA`, optional `ADMIN_URL`, `ADMIN_ALLOWED_IPS`
 - `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` include the Vercel domain

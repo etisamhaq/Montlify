@@ -125,7 +125,7 @@ boundary for snappy initial paint.
 
 ## API surface
 
-All endpoints are mounted under `/api/agents/`.
+All endpoints are mounted under `/api/agents/chat/`.
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -135,9 +135,9 @@ All endpoints are mounted under `/api/agents/`.
 | `PATCH` | `/conversations/{id}/` | Rename or archive |
 | `DELETE` | `/conversations/{id}/` | Delete conversation + cascade |
 | `GET` | `/conversations/{id}/runs/` | List runs for a conversation |
-| `POST` | `/stream/` | **Stream chat (SSE)** — body `{message, conversation_id?, title?}` |
+| `POST` | `/stream/` | **Stream chat (SSE)** — body `{message, conversation_id?, title?, incognito?}`. `incognito: true` on a new chat: no memory is read or saved |
 | `GET` | `/runs/` | List user's runs |
-| `GET` | `/runs/{id}/` | Run detail with steps |
+| `GET` | `/runs/{id}/` | Run detail with steps, taint flags and approvals (the run trace) |
 | `GET` | `/tools/` | Tool catalogue (premium gating respected) |
 | `GET` | `/workflows/` | List built-in + user workflows |
 | `GET` | `/workflows/{slug}/` | Workflow detail |
@@ -149,6 +149,23 @@ All endpoints are mounted under `/api/agents/`.
 | `GET` | `/approvals/` | Tool calls waiting for the user's approval (`?status=pending` default, or `all`; `?conversation=<id>`) |
 | `POST` | `/approvals/{id}/` | Decide one: `{decision: "approve" \| "deny", arguments?}`. Edited `arguments` are validated against the tool's schema (400 if invalid); 409 if already decided or expired |
 | `POST` | `/runs/{id}/resume/` | **Continue a run after its approval was decided (SSE)**. 409 while the action is still pending or the run is not waiting |
+| `GET` | `/agents/{id}/export/` | The agent as a `.agent.yaml` file (own or starter agents) |
+| `POST` | `/agents/import/` | `{yaml}` → a new private agent; unknown tools are dropped and listed in `warnings` |
+| `GET` / `POST` | `/memory/` | List facts (+ usage, enabled) / add one `{text, category}` |
+| `PATCH` / `DELETE` | `/memory/{id}/` | Edit or delete a fact |
+| `PATCH` | `/memory/settings/` | `{enabled}`: turn memory on or off |
+| `POST` | `/memory/clear/` | `{confirm: true}`: delete every fact |
+| `GET` / `POST` | `/memory/export/`, `/memory/import/` | JSON export (`montlify-memory` v1) and import |
+| `GET` / `POST` | `/files/` | List documents (+ usage) / add one: multipart `file`, `{url}` or `{title, text}` |
+| `GET` / `PATCH` / `DELETE` | `/files/{id}/` | Preview, rename, delete |
+| `POST` | `/files/search/` | `{query, top_k?, document_id?}` → ranked passages with `cite_as` |
+| `GET` / `POST` | `/routines/` | List / create a routine |
+| `PATCH` / `DELETE` | `/routines/{id}/` | Edit, pause, resume (resets failures), delete |
+| `POST` | `/routines/{id}/run/` | Run it now (synchronous; uses the daily quota) |
+| `GET` | `/connections/` | Google connection status and the services this server offers |
+| `POST` | `/connections/google/start/` | `{services: [gmail, calendar, drive]}` → `{authorize_url}` |
+| `GET` | `/connections/google/callback/` | Google's redirect target; redirects to `/agents/connections?connected=google` or `?error=` |
+| `DELETE` | `/connections/google/` | Revoke at Google and delete stored tokens |
 
 All endpoints require `Authorization: Bearer <jwt>`. Streaming endpoints use
 the dedicated `agent_chat` and `agent_workflow` throttle scopes.
@@ -456,6 +473,85 @@ cd frontend && npm start
   fallback chain has at least one valid provider.
 - **Tool times out** — bump `AGENTS_TOOL_TIMEOUT` or the per-tool
   `timeout_s` in the registration.
+
+---
+
+## Personal agents: memory, files, routines, connections
+
+All of this lives in `agents/personal/`. Its tools are registered in
+`agents/personal/tools.py` (imported at the end of `tool_bindings.py`).
+
+**Tool flags.** `register_tool(..., core=True)` offers a tool to every agent,
+even one with an `allowed_tools` list. `available=<fn(user)>` hides it when it
+can't help (no files yet, memory off). `direct=True` runs the handler in the
+request thread instead of the MCP event-loop thread, which tools that use the
+database need. Handlers read the signed-in user with
+`registry.require_user()` (or `current_tool_context()`); the runner sets it
+for both direct and MCP calls.
+
+**Memory (#23).** `MemoryFact` rows (≤ 300 chars, category, source) are
+added to the system prompt, newest first, within
+`AGENTS_MEMORY_PROMPT_MAX_CHARS`. The agent saves and forgets facts with
+`save_memory` / `forget_memory`. Text that looks like a password, card number
+or API key is refused. Users see, edit, export and import everything on
+`/agents/memory`, can turn memory off, and can start an **incognito** chat
+(memory neither read nor written; the memory tools are removed).
+
+**My Files (#25).** PDF (with page numbers), Word, text, saved web pages and
+pasted text are split into ~1,100-character chunks that never cross a page.
+Search mixes BM25 keywords with embeddings (when a provider key is set) using
+reciprocal rank fusion. The agent's `search_my_files` returns passages with a
+`cite_as` label ("Title, p. 4"). URLs are fetched with an SSRF guard
+(`personal/fetch.py`: public IPs only, redirects re-checked, 3 MB cap).
+Uploads and pasted text count as private data; saved web pages also count
+as outside content.
+
+**Routines (#27).** A routine is a prompt, an optional agent and a schedule
+(daily, weekdays or weekly at a local time in the user's timezone). The
+hourly cron group `routines` claims due routines (a conditional update, so
+two calls never run the same one) and runs each in a new conversation with
+streaming off and a time cap, then emails the result (or leaves it in the
+app). A run that hits an approval waits for it like a chat does, and the
+email links to it. Three failures in a row pause the routine and email the
+user.
+
+**Run traces and agent files.** Every model call step stores provider, model,
+tokens, cost, time and which tools it asked for; tool steps store arguments,
+results and time. The chat's "View run trace" panel shows this with the run's
+taint sources and approvals. Agents export to and import from YAML
+(`format: montlify-agent`, `version: 1`; `personal/agent_files.py`), which
+imports as a private agent within the plan's agent limit.
+
+**Google connections (#26).** Gmail, Calendar and Drive are reached only
+through Google's remote MCP servers (`personal/google.py`), not the REST APIs,
+as Google's Workspace terms for AI agents require. The user signs in with
+OAuth (PKCE, offline access, only the scopes of the services they pick); the
+`state` is encrypted, so the callback needs no session. Tokens are stored
+encrypted (`personal/crypto.py`) and refreshed when near expiry; a refused
+refresh marks the connection "needs reconnecting".
+
+For each connected service the runner adds an allow-listed set of remote tools
+(names like `gmail_search_threads`, `calendar_create_event`), with schemas from
+the server's `tools/list` (cached 6 h) and Montlify's safety flags:
+
+| Tool | Flags |
+|------|-------|
+| `gmail_search_threads`, `gmail_get_thread`, `calendar_list_events`, `calendar_search_events`, `drive_search_files`, `drive_read_file_content` | private + outside content (taints the run) |
+| `calendar_suggest_time` | private |
+| `gmail_create_draft` | write (approval after outside content) |
+| `calendar_create_event`, `calendar_update_event` | send + egress (always needs the user's approval: events can invite other people) |
+
+Montlify uses Google's `/mcp/v1self` endpoints, meant for clients without MCP
+form elicitation. They have no `send_message`, so the agent drafts and the user
+sends from Gmail. Supporting `/mcp/v1` (sending, deleting) needs elicitation.
+
+Setup: in Google Cloud, enable the Gmail, Calendar and Drive APIs and their MCP
+services (`gmailmcp`, `calendarmcp`, `drivemcp.googleapis.com`), configure
+the consent screen with the scopes above, and create a **Web application**
+OAuth client with **Use this client for an AI-powered agent** selected and the
+redirect URI `<BACKEND_URL>/api/agents/chat/connections/google/callback/`.
+Then set `GOOGLE_AGENT_CLIENT_ID` and `GOOGLE_AGENT_CLIENT_SECRET`. Until the
+app passes Google's verification, only listed test users can connect.
 
 ---
 

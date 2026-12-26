@@ -70,10 +70,19 @@ def list_tool_specs() -> List[Dict[str, Any]]:
     return _run(_inner(), timeout=30)
 
 
-def call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, timeout: Optional[float] = 60) -> Any:
-    """Execute an MCP tool and return its (deserialized) result."""
+def call_tool(name: str, arguments: Optional[Dict[str, Any]] = None, timeout: Optional[float] = 60,
+              context=None) -> Any:
+    """Execute an MCP tool and return its (deserialized) result.
+
+    ``context`` (a ``registry.ToolContext``) is made available to the tool via
+    ``registry.current_tool_context()``. It is set inside the coroutine, so
+    the server tasks the in-memory client starts inherit it, and concurrent
+    calls never see each other's context.
+    """
+    from ..registry import _CURRENT_CONTEXT
 
     async def _inner():
+        _CURRENT_CONTEXT.set(context)
         async with _client() as client:
             result = await client.call_tool(name, arguments or {})
             return _extract_result(result)

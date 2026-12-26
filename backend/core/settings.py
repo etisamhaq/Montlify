@@ -462,6 +462,31 @@ AGENTS_GLOBAL_DAILY_BUDGET_USD = float(os.getenv('AGENTS_GLOBAL_DAILY_BUDGET_USD
 # expires (and is treated as declined). Checked by the frequent cron job.
 AGENTS_APPROVAL_TTL_MINUTES = int(os.getenv('AGENTS_APPROVAL_TTL_MINUTES', '1440'))
 
+# Memory (#23): longest block of saved facts put in an agent's system prompt.
+AGENTS_MEMORY_PROMPT_MAX_CHARS = int(os.getenv('AGENTS_MEMORY_PROMPT_MAX_CHARS', '2500'))
+
+# My Files (#25). Embeddings are optional: without a key search is keyword-only.
+AGENTS_FILES_MAX_UPLOAD_MB = int(os.getenv('AGENTS_FILES_MAX_UPLOAD_MB', '10'))
+EMBEDDINGS_PROVIDER = os.getenv('EMBEDDINGS_PROVIDER', 'auto')  # auto | gemini | openai | jina | none
+EMBEDDINGS_DIMENSIONS = int(os.getenv('EMBEDDINGS_DIMENSIONS', '768'))
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
+JINA_API_KEY = os.getenv('JINA_API_KEY', '')
+
+# Routines (#27): the hourly cron runs due routines within this many seconds
+# (the cron's HTTP call gives up at 240), at most this many per call.
+AGENTS_ROUTINES_TIME_BUDGET_S = int(os.getenv('AGENTS_ROUTINES_TIME_BUDGET_S', '170'))
+AGENTS_ROUTINES_BATCH = int(os.getenv('AGENTS_ROUTINES_BATCH', '5'))
+
+# Google connector (#26): a Google OAuth "Web application" client created with
+# "Use this client for an AI-powered agent". Leave empty to hide the feature.
+GOOGLE_AGENT_CLIENT_ID = os.getenv('GOOGLE_AGENT_CLIENT_ID', '')
+GOOGLE_AGENT_CLIENT_SECRET = os.getenv('GOOGLE_AGENT_CLIENT_SECRET', '')
+# Defaults to BACKEND_URL + /api/agents/chat/connections/google/callback/
+GOOGLE_AGENT_REDIRECT_URI = os.getenv('GOOGLE_AGENT_REDIRECT_URI', '')
+BACKEND_URL = os.getenv('BACKEND_URL', 'http://localhost:8000')
+# Fernet key for stored connector tokens; derived from SECRET_KEY when empty.
+CONNECTOR_ENCRYPTION_KEY = os.getenv('CONNECTOR_ENCRYPTION_KEY', '')
+
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
 # always-available fallback.

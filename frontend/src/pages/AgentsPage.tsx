@@ -6,8 +6,9 @@
  * with any of them.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Helmet } from 'react-helmet-async';
+import AgentsSubNav from '../components/agents/AgentsSubNav';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
@@ -19,6 +20,8 @@ import {
   SparklesIcon,
   XMarkIcon,
   RocketLaunchIcon,
+  ArrowDownTrayIcon,
+  ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 
 import {
@@ -69,6 +72,18 @@ const AgentsPage: React.FC = () => {
     staleTime: 10_000,
   });
 
+  const importInput = useRef<HTMLInputElement>(null);
+  const importMut = useMutation({
+    mutationFn: (yaml: string) => agentsService.importAgent(yaml),
+    onSuccess: (agent) => {
+      toast.success(`Imported “${agent.name}”`);
+      agent.warnings?.forEach((w) => toast(w));
+      queryClient.invalidateQueries({ queryKey: ['agents'] });
+      queryClient.invalidateQueries({ queryKey: ['agent-usage'] });
+    },
+    onError: (e: any) => toast.error(e?.response?.data?.detail || 'Could not import that file'),
+  });
+
   const deleteMut = useMutation({
     mutationFn: (id: string) => agentsService.deleteAgent(id),
     onSuccess: () => {
@@ -109,6 +124,8 @@ const AgentsPage: React.FC = () => {
         />
       </Helmet>
 
+      <AgentsSubNav />
+
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
         <div>
@@ -121,10 +138,32 @@ const AgentsPage: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-col items-start sm:items-end gap-1">
-          <button onClick={openCreate} className="btn btn-primary inline-flex items-center gap-2">
-            <PlusIcon className="h-5 w-5" />
-            New Agent
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={() => importInput.current?.click()}
+              className="btn btn-secondary inline-flex items-center gap-2"
+              disabled={importMut.isPending}
+            >
+              <ArrowUpTrayIcon className="h-5 w-5" />
+              Import
+            </button>
+            <button onClick={openCreate} className="btn btn-primary inline-flex items-center gap-2">
+              <PlusIcon className="h-5 w-5" />
+              New Agent
+            </button>
+          </div>
+          <input
+            ref={importInput}
+            type="file"
+            accept=".yaml,.yml,application/x-yaml,text/yaml"
+            className="hidden"
+            data-testid="agent-import-input"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) importMut.mutate(await file.text());
+            }}
+          />
           {usageQ.data && (
             <span className="text-xs text-gray-500 dark:text-gray-400">
               {usageQ.data.agents_used} / {usageQ.data.agents_limit} agents used
@@ -223,6 +262,20 @@ const AgentCard: React.FC<{
   onEdit?: () => void;
   onDelete?: () => void;
 }> = ({ agent, onChat, onEdit, onDelete }) => {
+  const exportFile = async () => {
+    try {
+      const text = await agentsService.exportAgent(agent.id);
+      const blob = new Blob([text], { type: 'application/x-yaml' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${agent.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'}.agent.yaml`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Could not export this agent');
+    }
+  };
   const toolLabel =
     !agent.allowed_tools || agent.allowed_tools.length === 0
       ? 'All tools'
@@ -251,6 +304,9 @@ const AgentCard: React.FC<{
         <button onClick={onChat} className="btn btn-primary btn-sm inline-flex items-center gap-1.5 flex-1 justify-center">
           <ChatBubbleLeftRightIcon className="h-4 w-4" />
           Chat
+        </button>
+        <button onClick={exportFile} aria-label={`Export ${agent.name}`} title="Export as YAML" className="btn btn-outline btn-sm px-2.5">
+          <ArrowDownTrayIcon className="h-4 w-4" />
         </button>
         {onEdit && (
           <button onClick={onEdit} aria-label="Edit agent" className="btn btn-outline btn-sm px-2.5">

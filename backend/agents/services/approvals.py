@@ -39,7 +39,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from ..models import AgentRun, PendingAction
-from ..registry import AgentTool
+from ..registry import AgentTool, registry
 
 REASON_TEXT = {
     'tool': 'This action reaches outside Montlify, so it needs your OK before it runs.',
@@ -66,6 +66,17 @@ class ApprovalError(Exception):
 
 def ttl() -> timedelta:
     return timedelta(minutes=int(getattr(settings, 'AGENTS_APPROVAL_TTL_MINUTES', 1440)))
+
+
+def _tool_for(action: PendingAction):
+    """The tool behind a pending action: a registered tool, or one built
+    for this user from a connected account."""
+    tool = registry.get(action.tool_name)
+    if tool is None:
+        from ..personal.google import find_tool
+
+        tool = find_tool(action.user, action.tool_name)
+    return tool
 
 
 def approval_reason(tool: AgentTool, run: AgentRun) -> Optional[str]:
@@ -102,9 +113,7 @@ def approval_event(action: PendingAction, tool: Optional[AgentTool]) -> Dict[str
 
 def serialize(action: PendingAction, tool: Optional[AgentTool] = None) -> Dict[str, Any]:
     if tool is None:
-        from ..registry import registry
-
-        tool = registry.get(action.tool_name)
+        tool = _tool_for(action)
     return {
         'action_id': str(action.id),
         'run_id': str(action.run_id),
@@ -128,7 +137,6 @@ def decide(action: PendingAction, *, approve: bool, arguments: Optional[Dict[str
     """Apply the user's decision. Raises :class:`ApprovalError` if it can't."""
     from accounts import audit
 
-    from ..registry import registry
     from .tool_guard import prepare_arguments
 
     with transaction.atomic():
@@ -140,7 +148,7 @@ def decide(action: PendingAction, *, approve: bool, arguments: Optional[Dict[str
 
         edited = None
         if approve and arguments is not None and arguments != action.arguments:
-            tool = registry.get(action.tool_name)
+            tool = _tool_for(action)
             if tool is None:
                 raise ApprovalError('This tool is no longer available.')
             prepared = prepare_arguments(tool, arguments)

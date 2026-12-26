@@ -1078,6 +1078,8 @@ class Conversation(models.Model):
     summary_message_count = models.PositiveIntegerField(default=0)
     last_message_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
+    # Incognito chats neither use nor add to the user's memory.
+    incognito = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -1470,3 +1472,210 @@ class OutputRating(models.Model):
 
     def __str__(self):
         return f'rating({self.message_id}, {self.rating})'
+
+
+# ─── Personal agent features (Phase 2) ─────────────────────────────────────
+
+
+class AgentPreferences(models.Model):
+    """Per-user switches for the personal agent features."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_preferences',
+    )
+    memory_enabled = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_preferences'
+
+    @classmethod
+    def for_user(cls, user) -> 'AgentPreferences':
+        prefs, _ = cls.objects.get_or_create(user=user)
+        return prefs
+
+
+class MemoryFact(models.Model):
+    """One thing Montlify remembers about a user (#23).
+
+    Facts are short, user-visible and editable on the Memory page. Agents add
+    them with the ``save_memory`` tool (a write, so it needs approval in a run
+    that read outside content) and see them in their system prompt.
+    """
+
+    CATEGORY_CHOICES = (
+        ('preference', 'Preference'),
+        ('about_me', 'About me'),
+        ('work', 'Work and projects'),
+        ('other', 'Other'),
+    )
+    SOURCE_CHOICES = (
+        ('user', 'Added by the user'),
+        ('agent', 'Saved by an agent'),
+        ('import', 'Imported'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='memory_facts',
+    )
+    text = models.CharField(max_length=300)
+    category = models.CharField(max_length=16, choices=CATEGORY_CHOICES, default='other')
+    source = models.CharField(max_length=8, choices=SOURCE_CHOICES, default='user')
+    conversation = models.ForeignKey(
+        'Conversation', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_memory_facts'
+        ordering = ['-updated_at']
+        indexes = [models.Index(fields=['user', '-updated_at'], name='ag_memory_user_idx')]
+
+    def __str__(self):
+        return self.text[:60]
+
+    @property
+    def short_id(self) -> str:
+        return str(self.id)[:8]
+
+
+class Document(models.Model):
+    """A file, web page or note the user added to My Files (#25).
+
+    Only the extracted text is kept (split into ``DocumentChunk`` rows), not
+    the original file: the hosts have no persistent disk.
+    """
+
+    SOURCE_CHOICES = (('upload', 'Uploaded file'), ('url', 'Web page'), ('text', 'Pasted text'))
+    STATUS_CHOICES = (('ready', 'Ready'), ('failed', 'Failed'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_documents')
+    title = models.CharField(max_length=255)
+    source_type = models.CharField(max_length=8, choices=SOURCE_CHOICES)
+    source_url = models.URLField(max_length=2000, blank=True, default='')
+    filename = models.CharField(max_length=255, blank=True, default='')
+    mime_type = models.CharField(max_length=120, blank=True, default='')
+    size_bytes = models.PositiveIntegerField(default=0)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
+    char_count = models.PositiveIntegerField(default=0)
+    chunk_count = models.PositiveIntegerField(default=0)
+    # Name of the embedding model used for the chunks ('' = keyword search only).
+    embedding_model = models.CharField(max_length=80, blank=True, default='')
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default='ready')
+    error = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_documents'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', '-created_at'], name='ag_doc_user_idx')]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_untrusted(self) -> bool:
+        """Web pages are written by others and may hide instructions."""
+        return self.source_type == 'url'
+
+
+class DocumentChunk(models.Model):
+    """A passage of a ``Document``, the unit My Files search returns."""
+
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='chunks')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    index = models.PositiveIntegerField()
+    page = models.PositiveIntegerField(null=True, blank=True)
+    text = models.TextField()
+    # Unit-length float32 vector (bytes), or null when no embedding provider is set.
+    embedding = models.BinaryField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'agent_document_chunks'
+        ordering = ['document', 'index']
+        indexes = [models.Index(fields=['user'], name='ag_chunk_user_idx')]
+        constraints = [
+            models.UniqueConstraint(fields=['document', 'index'], name='ag_chunk_doc_index_uniq'),
+        ]
+
+
+class Routine(models.Model):
+    """A prompt an agent runs on a schedule, with the answer emailed (#27).
+
+    The cron (``tasks.run_due_routines``) picks routines whose ``next_run_at``
+    has passed, runs them through the normal runner (so budgets, approvals and
+    taint rules apply) in a new conversation, and delivers the answer.
+    """
+
+    FREQUENCY_CHOICES = (('daily', 'Every day'), ('weekdays', 'Weekdays'), ('weekly', 'Once a week'))
+    DELIVERY_CHOICES = (('email', 'Email and chat'), ('app', 'Chat only'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_routines')
+    agent = models.ForeignKey('Agent', null=True, blank=True, on_delete=models.SET_NULL, related_name='routines')
+    name = models.CharField(max_length=120)
+    prompt = models.TextField()
+    frequency = models.CharField(max_length=10, choices=FREQUENCY_CHOICES, default='daily')
+    weekday = models.PositiveSmallIntegerField(null=True, blank=True)  # 0 = Monday, for weekly
+    time_of_day = models.TimeField()
+    timezone = models.CharField(max_length=64, default='UTC')
+    delivery = models.CharField(max_length=8, choices=DELIVERY_CHOICES, default='email')
+    enabled = models.BooleanField(default=True)
+
+    next_run_at = models.DateTimeField(null=True, blank=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_status = models.CharField(max_length=24, blank=True, default='')
+    last_error = models.CharField(max_length=500, blank=True, default='')
+    last_conversation = models.ForeignKey(
+        'Conversation', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    consecutive_failures = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_routines'
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['enabled', 'next_run_at'], name='ag_routine_due_idx')]
+
+    def __str__(self):
+        return self.name
+
+
+class ConnectedAccount(models.Model):
+    """A user's connection to an outside account (Google, #26).
+
+    Tokens are encrypted at rest (``agents.personal.crypto``). The agent
+    reaches the account only through the provider's own MCP servers, and
+    only with the scopes of the services the user chose.
+    """
+
+    PROVIDER_CHOICES = (('google', 'Google'),)
+    STATUS_CHOICES = (('active', 'Active'), ('error', 'Needs reconnecting'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='connected_accounts')
+    provider = models.CharField(max_length=16, choices=PROVIDER_CHOICES)
+    account_email = models.EmailField(blank=True, default='')
+    services = models.JSONField(default=list, blank=True)  # e.g. ['gmail', 'calendar']
+    scopes = models.JSONField(default=list, blank=True)
+    access_token_enc = models.TextField(blank=True, default='')
+    refresh_token_enc = models.TextField(blank=True, default='')
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default='active')
+    last_error = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_connected_accounts'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'provider'], name='ag_connected_user_provider_uniq'),
+        ]
+
+    def __str__(self):
+        return f'{self.provider}:{self.account_email}'

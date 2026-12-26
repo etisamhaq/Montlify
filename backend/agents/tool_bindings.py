@@ -735,3 +735,7 @@ def registered_tool_names() -> List[str]:
     """Used by tests / health checks."""
     from .registry import registry as _r
     return _r.names()
+
+
+# ─── Personal tools (memory, My Files, connectors) ────────────────────────
+from .personal import tools as _personal_tools  # noqa: E402,F401  (registers them)

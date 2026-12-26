@@ -92,10 +92,11 @@ class ConversationListSerializer(serializers.ModelSerializer):
         model = Conversation
         fields = [
             'id', 'title', 'is_archived', 'message_count', 'agent',
-            'agent_name', 'agent_icon',
+            'agent_name', 'agent_icon', 'incognito',
             'last_message_at', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'agent', 'created_at', 'updated_at', 'last_message_at']
+        # Incognito is chosen when the chat starts and can't be switched later.
+        read_only_fields = ['id', 'agent', 'incognito', 'created_at', 'updated_at', 'last_message_at']
 
     def get_is_archived(self, obj):
         return obj.archived_at is not None
@@ -150,15 +151,29 @@ class AgentRunListSerializer(serializers.ModelSerializer):
             'total_steps', 'total_prompt_tokens', 'total_completion_tokens',
             'total_cost_usd', 'provider', 'model',
             'started_at', 'finished_at', 'error_message',
+            # Trace details: taint tracking and resumes.
+            'tainted', 'read_private', 'taint_sources', 'resume_count',
         ]
         read_only_fields = fields
 
 
 class AgentRunDetailSerializer(AgentRunListSerializer):
     steps = AgentRunStepSerializer(many=True, read_only=True)
+    approvals = serializers.SerializerMethodField()
 
     class Meta(AgentRunListSerializer.Meta):
-        fields = AgentRunListSerializer.Meta.fields + ['steps']
+        fields = AgentRunListSerializer.Meta.fields + ['steps', 'approvals']
+
+    def get_approvals(self, run):
+        return [
+            {
+                'id': str(a.id), 'tool': a.tool_name, 'status': a.status, 'reason': a.reason,
+                'step_key': a.step_key, 'edited': a.edited_arguments is not None,
+                'created_at': a.created_at.isoformat() if a.created_at else None,
+                'decided_at': a.decided_at.isoformat() if a.decided_at else None,
+            }
+            for a in run.pending_actions.order_by('created_at')
+        ]
 
 
 class WorkflowSerializer(serializers.ModelSerializer):

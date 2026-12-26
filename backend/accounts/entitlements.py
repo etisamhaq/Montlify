@@ -32,6 +32,10 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'community_daily_posts': 3,
             # Dollar cap on AI spend (agents + tools) per calendar month.
             'ai_monthly_budget_usd': float(getattr(settings, 'AI_FREE_MONTHLY_BUDGET_USD', 1.0)),
+            'memory_max_facts': 50,
+            'files_max_documents': 10,
+            'files_max_chunks': 400,
+            'routines_max': 2,
         },
         PRO: {
             'premium_tools': True,
@@ -40,6 +44,10 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'agents_max_agents': int(getattr(settings, 'AGENTS_MAX_AGENTS_PRO', 100)),
             'community_daily_posts': None,  # unlimited
             'ai_monthly_budget_usd': float(getattr(settings, 'AI_PRO_MONTHLY_BUDGET_USD', 10.0)),
+            'memory_max_facts': 500,
+            'files_max_documents': 200,
+            'files_max_chunks': 6000,
+            'routines_max': 20,
         },
     }
 
