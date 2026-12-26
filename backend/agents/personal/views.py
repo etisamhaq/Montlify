@@ -11,8 +11,8 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..models import AgentPreferences, Document, MemoryFact
-from . import files, memory
+from ..models import AgentPreferences, Document, MemoryFact, Routine
+from . import files, memory, routines
 
 
 # ─── Memory (#23) ──────────────────────────────────────────────────────────
@@ -200,3 +200,75 @@ class FileSearchView(APIView):
             top_k = 5
         hits = files.search(request.user, query, top_k=top_k)
         return Response({'query': query, 'results': [files.serialize_hit(h) for h in hits]})
+
+
+# ─── Routines (#27) ────────────────────────────────────────────────────────
+
+
+def _routine_meta(user):
+    return {'count': Routine.objects.filter(user=user).count(), 'limit': routines.limit_for(user)}
+
+
+class RoutineListView(APIView):
+    """GET: the user's routines. POST: create one."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        items = Routine.objects.filter(user=request.user).select_related('agent')
+        return Response({**_routine_meta(request.user), 'results': [routines.serialize(r) for r in items]})
+
+    def post(self, request):
+        try:
+            routines.check_capacity(request.user)
+            fields = routines.validate(request.user, request.data or {})
+        except routines.RoutineError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        routine = Routine(user=request.user, **fields)
+        routine.next_run_at = routines.next_run_after(routine)
+        routine.save()
+        return Response(routines.serialize(routine), status=status.HTTP_201_CREATED)
+
+
+class RoutineDetailView(APIView):
+    """GET, PATCH (any field; re-enabling resets the failure count) or DELETE."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        return Response(routines.serialize(get_object_or_404(Routine, id=pk, user=request.user)))
+
+    def patch(self, request, pk):
+        routine = get_object_or_404(Routine, id=pk, user=request.user)
+        try:
+            fields = routines.validate(request.user, request.data or {}, instance=routine)
+        except routines.RoutineError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        was_enabled = routine.enabled
+        for key, value in fields.items():
+            setattr(routine, key, value)
+        if routine.enabled and not was_enabled:
+            routine.consecutive_failures = 0
+            routine.last_error = ''
+        routine.next_run_at = routines.next_run_after(routine)
+        routine.save()
+        return Response(routines.serialize(routine))
+
+    def delete(self, request, pk):
+        get_object_or_404(Routine, id=pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RoutineRunNowView(APIView):
+    """POST: run the routine now (and deliver it), without changing its schedule.
+
+    Runs inside this request, so it can take up to the per-run time cap.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        routine = get_object_or_404(Routine.objects.select_related('user', 'agent'), id=pk, user=request.user)
+        result = routines.run_routine(routine)
+        routine.refresh_from_db()
+        return Response({**result, 'routine': routines.serialize(routine)})

@@ -14,6 +14,10 @@ import {
   MemoryMeta,
   MyFile,
   MyFilesList,
+  Routine,
+  RoutineInput,
+  RoutineList,
+  RoutineRunResult,
 } from '../types/personal';
 
 const BASE = '/agents/chat';
@@ -46,4 +50,12 @@ export const filesService = {
   remove: (id: string) => apiClient.delete<void>(`${BASE}/files/${id}/`),
   search: (query: string) =>
     apiClient.post<{ query: string; results: FileSearchHit[] }>(`${BASE}/files/search/`, { query }),
+};
+
+export const routinesService = {
+  list: () => apiClient.get<RoutineList>(`${BASE}/routines/`),
+  create: (input: RoutineInput) => apiClient.post<Routine>(`${BASE}/routines/`, input),
+  update: (id: string, input: RoutineInput) => apiClient.patch<Routine>(`${BASE}/routines/${id}/`, input),
+  remove: (id: string) => apiClient.delete<void>(`${BASE}/routines/${id}/`),
+  runNow: (id: string) => apiClient.post<RoutineRunResult>(`${BASE}/routines/${id}/run/`),
 };

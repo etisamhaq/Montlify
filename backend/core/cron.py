@@ -30,6 +30,10 @@ def _jobs():
             agents_tasks.cleanup_stuck_runs,
             agents_tasks.expire_pending_approvals,
         ],
+        # Every hour: scheduled agent routines (#27)
+        'routines': [
+            agents_tasks.run_due_routines,
+        ],
         # Once a day
         'daily': [
             accounts_tasks.cleanup_old_sessions,
@@ -43,6 +47,7 @@ def _jobs():
 # GitHub's scheduler can run late, hence the generous check-in margin.
 MONITOR_SCHEDULES = {
     'frequent': '0 */6 * * *',
+    'routines': '7 * * * *',
     'daily': '30 2 * * *',
 }
 

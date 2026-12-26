@@ -472,6 +472,11 @@ EMBEDDINGS_DIMENSIONS = int(os.getenv('EMBEDDINGS_DIMENSIONS', '768'))
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
 JINA_API_KEY = os.getenv('JINA_API_KEY', '')
 
+# Routines (#27): the hourly cron runs due routines within this many seconds
+# (the cron's HTTP call gives up at 240), at most this many per call.
+AGENTS_ROUTINES_TIME_BUDGET_S = int(os.getenv('AGENTS_ROUTINES_TIME_BUDGET_S', '170'))
+AGENTS_ROUTINES_BATCH = int(os.getenv('AGENTS_ROUTINES_BATCH', '5'))
+
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
 # always-available fallback.

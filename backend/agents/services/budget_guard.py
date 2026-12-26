@@ -69,6 +69,11 @@ class RunBudget:
         self.max_tokens = int(getattr(settings, 'AGENTS_RUN_MAX_TOKENS', 0) or 0)
         self.max_cost = Decimal(str(getattr(settings, 'AGENTS_RUN_MAX_COST_USD', 0) or 0))
         self.max_seconds = float(getattr(settings, 'AGENTS_RUN_MAX_SECONDS', 0) or 0)
+        # A caller with a tighter deadline (a routine inside a cron request)
+        # can lower the time cap for this run via ``run.config['max_seconds']``.
+        override = float((run.config or {}).get('max_seconds') or 0)
+        if override > 0:
+            self.max_seconds = min(self.max_seconds, override) if self.max_seconds > 0 else override
         global_cap = Decimal(str(getattr(settings, 'AGENTS_GLOBAL_DAILY_BUDGET_USD', 0) or 0))
         self.global_cap = global_cap if global_cap > 0 else None
 

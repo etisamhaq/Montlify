@@ -325,6 +325,7 @@ class AgentRunner:
         allowed_tool_names: Optional[List[str]] = None,
         temperature: float = 0.7,
         stream: bool = True,
+        max_seconds: Optional[float] = None,
     ) -> Iterator[Dict[str, Any]]:
         """Execute one user turn and yield events.
 
@@ -356,6 +357,7 @@ class AgentRunner:
                 user=user, conversation=conversation, user_input=user_message,
                 config={
                     'system_prompt': system_prompt or '',
+                    'max_seconds': max_seconds,
                     'allowed_tool_names': list(allowed_tool_names or []),
                     'temperature': temperature,
                     # Prompt-injection sanity check. We don't refuse, but we

@@ -80,3 +80,46 @@ export interface FileSearchHit {
   text: string;
   score: number;
 }
+
+export type RoutineFrequency = 'daily' | 'weekdays' | 'weekly';
+
+export interface Routine {
+  id: string;
+  name: string;
+  prompt: string;
+  agent_id: string | null;
+  agent_name: string | null;
+  frequency: RoutineFrequency;
+  /** 0 = Monday; only for weekly routines. */
+  weekday: number | null;
+  /** Local time, "HH:MM". */
+  time_of_day: string;
+  timezone: string;
+  delivery: 'email' | 'app';
+  enabled: boolean;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  last_conversation_id: string | null;
+  consecutive_failures: number;
+  created_at: string | null;
+}
+
+export interface RoutineList {
+  count: number;
+  limit: number | null;
+  results: Routine[];
+}
+
+export type RoutineInput = Partial<
+  Pick<Routine, 'name' | 'prompt' | 'agent_id' | 'frequency' | 'weekday' | 'time_of_day' | 'timezone' | 'delivery' | 'enabled'>
+>;
+
+export interface RoutineRunResult {
+  status: string;
+  conversation?: string;
+  emailed?: boolean;
+  reason?: string;
+  routine: Routine;
+}

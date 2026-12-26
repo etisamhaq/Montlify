@@ -1601,3 +1601,46 @@ class DocumentChunk(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['document', 'index'], name='ag_chunk_doc_index_uniq'),
         ]
+
+
+class Routine(models.Model):
+    """A prompt an agent runs on a schedule, with the answer emailed (#27).
+
+    The cron (``tasks.run_due_routines``) picks routines whose ``next_run_at``
+    has passed, runs them through the normal runner (so budgets, approvals and
+    taint rules apply) in a new conversation, and delivers the answer.
+    """
+
+    FREQUENCY_CHOICES = (('daily', 'Every day'), ('weekdays', 'Weekdays'), ('weekly', 'Once a week'))
+    DELIVERY_CHOICES = (('email', 'Email and chat'), ('app', 'Chat only'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_routines')
+    agent = models.ForeignKey('Agent', null=True, blank=True, on_delete=models.SET_NULL, related_name='routines')
+    name = models.CharField(max_length=120)
+    prompt = models.TextField()
+    frequency = models.CharField(max_length=10, choices=FREQUENCY_CHOICES, default='daily')
+    weekday = models.PositiveSmallIntegerField(null=True, blank=True)  # 0 = Monday, for weekly
+    time_of_day = models.TimeField()
+    timezone = models.CharField(max_length=64, default='UTC')
+    delivery = models.CharField(max_length=8, choices=DELIVERY_CHOICES, default='email')
+    enabled = models.BooleanField(default=True)
+
+    next_run_at = models.DateTimeField(null=True, blank=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_status = models.CharField(max_length=24, blank=True, default='')
+    last_error = models.CharField(max_length=500, blank=True, default='')
+    last_conversation = models.ForeignKey(
+        'Conversation', null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
+    )
+    consecutive_failures = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_routines'
+        ordering = ['created_at']
+        indexes = [models.Index(fields=['enabled', 'next_run_at'], name='ag_routine_due_idx')]
+
+    def __str__(self):
+        return self.name

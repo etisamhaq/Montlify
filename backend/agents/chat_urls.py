@@ -60,6 +60,10 @@ urlpatterns = [
     path('files/', pv.FileListView.as_view(), name='file-list'),
     path('files/search/', pv.FileSearchView.as_view(), name='file-search'),
     path('files/<uuid:pk>/', pv.FileDetailView.as_view(), name='file-detail'),
+    # Routines (#27)
+    path('routines/', pv.RoutineListView.as_view(), name='routine-list'),
+    path('routines/<uuid:pk>/', pv.RoutineDetailView.as_view(), name='routine-detail'),
+    path('routines/<uuid:pk>/run/', pv.RoutineRunNowView.as_view(), name='routine-run'),
     path('stream/', v.stream_chat, name='stream-chat'),
     path('runs/<uuid:pk>/resume/', v.stream_resume, name='run-resume'),
 ]

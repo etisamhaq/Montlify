@@ -35,6 +35,7 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'memory_max_facts': 50,
             'files_max_documents': 10,
             'files_max_chunks': 400,
+            'routines_max': 2,
         },
         PRO: {
             'premium_tools': True,
@@ -46,6 +47,7 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'memory_max_facts': 500,
             'files_max_documents': 200,
             'files_max_chunks': 6000,
+            'routines_max': 20,
         },
     }
 

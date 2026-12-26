@@ -50,6 +50,11 @@ app.conf.beat_schedule = {
         'task': 'agents.tasks.expire_pending_approvals',
         'schedule': crontab(minute='*/30'),
     },
+    # Scheduled routines (#27). The hosted cron calls the same task hourly.
+    'agents-run-due-routines': {
+        'task': 'agents.tasks.run_due_routines',
+        'schedule': crontab(minute='*/10'),
+    },
 
     # ── Tools maintenance ─────────────────────────────────────────────────
     # Monitor Groq API keys (rate limit / circuit breaker state) every 5 minutes.

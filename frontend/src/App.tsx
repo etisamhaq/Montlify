@@ -63,6 +63,7 @@ const AgentsPage = lazy(() => import('./pages/AgentsPage'));
 const AgentChatPage = lazy(() => import('./pages/AgentPage'));
 const MemoryPage = lazy(() => import('./pages/MemoryPage'));
 const MyFilesPage = lazy(() => import('./pages/MyFilesPage'));
+const RoutinesPage = lazy(() => import('./pages/RoutinesPage'));
 
 const CommunityPage = lazy(() => import('./pages/community/CommunityPage'));
 const PostDetailPage = lazy(() => import('./pages/community/PostDetailPage'));
@@ -190,6 +191,7 @@ function App() {
                             <Route path="/agents" element={<AgentsPage />} />
                             <Route path="/agents/memory" element={<MemoryPage />} />
                             <Route path="/agents/files" element={<MyFilesPage />} />
+                            <Route path="/agents/routines" element={<RoutinesPage />} />
                             <Route path="/chat" element={<AgentChatPage />} />
 
                             <Route path="/referrals" element={<ReferralPage />} />

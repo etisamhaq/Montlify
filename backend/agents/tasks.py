@@ -124,3 +124,16 @@ def expire_pending_approvals(self):
     from agents.services.approvals import expire_overdue
 
     return expire_overdue()
+
+
+@shared_task(bind=True, name='agents.tasks.run_due_routines')
+def run_due_routines(self):
+    """Run scheduled routines whose time has come and email the results (#27).
+
+    Called every hour by the ``routines`` cron group. Runs as many due
+    routines as fit in ``AGENTS_ROUTINES_TIME_BUDGET_S``; the rest wait for
+    the next call.
+    """
+    from agents.personal.routines import run_due
+
+    return run_due()

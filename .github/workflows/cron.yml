@@ -9,6 +9,7 @@ name: Scheduled jobs
 on:
   schedule:
     - cron: '0 */6 * * *'   # frequent jobs, every 6 hours
+    - cron: '7 * * * *'     # scheduled agent routines, every hour
     - cron: '30 2 * * *'    # daily jobs, 02:30 UTC
   workflow_dispatch:
     inputs:
@@ -17,7 +18,7 @@ on:
         required: true
         default: frequent
         type: choice
-        options: [frequent, daily]
+        options: [frequent, routines, daily]
 
 concurrency:
   group: cron-${{ github.event.schedule || inputs.group }}
@@ -35,6 +36,8 @@ jobs:
             echo "group=${{ inputs.group }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "30 2 * * *" ]; then
             echo "group=daily" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "7 * * * *" ]; then
+            echo "group=routines" >> "$GITHUB_OUTPUT"
           else
             echo "group=frequent" >> "$GITHUB_OUTPUT"
           fi
