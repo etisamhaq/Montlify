@@ -435,6 +435,14 @@ AGENTS_TOOL_RESULT_OLD_CHARS = int(os.getenv('AGENTS_TOOL_RESULT_OLD_CHARS', '20
 # When every LLM provider is rate-limited and asks for a wait of at most this
 # many seconds, wait once and retry. 0 disables the retry.
 AGENTS_RATE_LIMIT_MAX_WAIT_S = float(os.getenv('AGENTS_RATE_LIMIT_MAX_WAIT_S', '8'))
+# Interrupted runs (server restart mid-run): a 'running' run with no saved
+# step for AGENTS_STUCK_RUN_MINUTES is resumed by the frequent cron job, at
+# most AGENTS_RESUME_BATCH per call and AGENTS_MAX_RESUMES times per run, while
+# it is younger than AGENTS_RESUME_MAX_AGE_HOURS. Otherwise it is marked failed.
+AGENTS_STUCK_RUN_MINUTES = int(os.getenv('AGENTS_STUCK_RUN_MINUTES', '15'))
+AGENTS_RESUME_BATCH = int(os.getenv('AGENTS_RESUME_BATCH', '2'))
+AGENTS_MAX_RESUMES = int(os.getenv('AGENTS_MAX_RESUMES', '1'))
+AGENTS_RESUME_MAX_AGE_HOURS = float(os.getenv('AGENTS_RESUME_MAX_AGE_HOURS', '12'))
 
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the

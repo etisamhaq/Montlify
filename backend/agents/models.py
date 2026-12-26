@@ -1205,6 +1205,14 @@ class AgentRun(models.Model):
     total_completion_tokens = models.PositiveIntegerField(default=0)
     total_cost_usd = models.DecimalField(max_digits=10, decimal_places=6, default=0)
 
+    # What the run started with (persona, allowed tools, temperature), so a
+    # resumed run behaves the same way.
+    config = models.JSONField(default=dict, blank=True)
+    # Updated every time a step is saved; a 'running' run whose heartbeat is
+    # old was interrupted and can be resumed (see tasks.cleanup_stuck_runs).
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    resume_count = models.PositiveSmallIntegerField(default=0)
+
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -1246,6 +1254,9 @@ class AgentRunStep(models.Model):
     )
     index = models.PositiveIntegerField(default=0)
     kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    # Stable id of the step within its run ("llm:3", "tool:3:<call id>").
+    # A step with a key is finished; resuming a run skips it.
+    step_key = models.CharField(max_length=160, blank=True, default='')
     tool_name = models.CharField(max_length=128, blank=True, default='')
     payload = models.JSONField(default=dict, blank=True)
     duration_ms = models.PositiveIntegerField(default=0)
@@ -1258,6 +1269,13 @@ class AgentRunStep(models.Model):
         indexes = [
             models.Index(fields=['run', 'index'], name='ag_chat_step_run_idx'),
             models.Index(fields=['kind'], name='ag_chat_step_kind_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['run', 'step_key'],
+                condition=~models.Q(step_key=''),
+                name='ag_chat_step_run_key_uniq',
+            ),
         ]
 
     def __str__(self):

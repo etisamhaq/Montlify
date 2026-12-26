@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from django.test import override_settings
 
 from agents.llm import ToolCall
 from agents.models import AgentRun, Conversation, Message
@@ -277,6 +278,7 @@ def test_safe_event_stream_closes_inner_generator_on_disconnect():
     assert closed == [True]
 
 
+@override_settings(AGENTS_MAX_RESUMES=0)
 def test_cleanup_stuck_runs_marks_old_running_runs_failed(user):
     from datetime import timedelta
     from django.utils import timezone
