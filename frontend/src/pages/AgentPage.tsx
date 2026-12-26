@@ -27,11 +27,10 @@ import {
   ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-hot-toast';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
 import ApprovalCard from '../components/agents/ApprovalCard';
+import SafeMarkdown from '../components/agents/SafeMarkdown';
 import {
   agentsService,
   Agent,
@@ -422,7 +421,7 @@ const Bubble: React.FC<{ message: AgentMessage; streaming?: boolean }> = ({ mess
           {isUser ? (
             <div className="whitespace-pre-wrap">{message.content}</div>
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content || ''}</ReactMarkdown>
+            <SafeMarkdown>{message.content || ''}</SafeMarkdown>
           )}
           {streaming && <span className="inline-block ml-1 w-1.5 h-3 align-middle bg-current opacity-70 animate-pulse" />}
         </div>

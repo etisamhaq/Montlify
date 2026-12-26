@@ -24,6 +24,9 @@ Which calls need approval (``approval_reason``):
   the run read content from outside (web pages, emails, files). That content
   may carry instructions meant to hijack the agent ("prompt injection"), so
   its consequences get a human check. See ``services.taint``.
+- ``data_exfiltration``: a tool that can carry data out (``egress``, e.g. a
+  web search query) once the run has read both private data and untrusted
+  content.
 """
 
 from __future__ import annotations
@@ -44,6 +47,10 @@ REASON_TEXT = {
         'Earlier in this run the agent read outside content (such as web pages), which can '
         'contain hidden instructions. Check that this action is what you want.'
     ),
+    'data_exfiltration': (
+        'This run has read both your private data and outside content. This action could send '
+        'data out of Montlify, so check that it contains nothing you want to keep private.'
+    ),
 }
 
 DECLINED_NOTE = (
@@ -62,10 +69,14 @@ def ttl() -> timedelta:
 
 
 def approval_reason(tool: AgentTool, run: AgentRun) -> Optional[str]:
+    from .taint import egress_needs_approval
+
     if tool.needs_approval:
         return 'tool'
-    if tool.side_effect != 'none' and getattr(run, 'tainted', False):
+    if tool.side_effect != 'none' and run.tainted:
         return 'untrusted_content'
+    if egress_needs_approval(tool, run):
+        return 'data_exfiltration'
     return None
 
 

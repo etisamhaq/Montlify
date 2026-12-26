@@ -1216,6 +1216,11 @@ class AgentRun(models.Model):
     # old was interrupted and can be resumed (see tasks.cleanup_stuck_runs).
     heartbeat_at = models.DateTimeField(null=True, blank=True)
     resume_count = models.PositiveSmallIntegerField(default=0)
+    # Taint tracking (services/taint.py): set once the run reads content from
+    # outside (web, email, shared files) or the user's private data.
+    tainted = models.BooleanField(default=False)
+    read_private = models.BooleanField(default=False)
+    taint_sources = models.JSONField(default=list, blank=True)
 
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)

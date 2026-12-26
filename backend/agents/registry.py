@@ -20,6 +20,13 @@ Each tool exposes:
   email or a post).
 - ``requires_approval`` — the user must approve each call before it runs
   (see ``services.approvals``). Implied for ``'send'`` tools.
+- ``reads_untrusted`` — returns content from outside that anyone could have
+  written (web pages, search results, emails, shared files). Such content can
+  hide instructions aimed at the agent; see ``services.taint``.
+- ``reads_private`` — returns the user's private data (their files, inbox,
+  memory).
+- ``egress`` — can carry data out of Montlify (a search query or URL the tool
+  sends to a third party counts).
 
 The registry is lock-protected so registration can happen during app boot
 from multiple gunicorn workers without races.
@@ -97,6 +104,9 @@ class AgentTool:
     requires_auth: bool = True
     side_effect: str = 'none'  # 'none' | 'write' | 'send'
     requires_approval: bool = False
+    reads_untrusted: bool = False
+    reads_private: bool = False
+    egress: bool = False
 
     def __post_init__(self) -> None:
         if self.side_effect not in SIDE_EFFECTS:
@@ -196,6 +206,9 @@ def register_tool(
     requires_auth: bool = True,
     side_effect: str = 'none',
     requires_approval: bool = False,
+    reads_untrusted: bool = False,
+    reads_private: bool = False,
+    egress: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator for declaring a new tool.
 
@@ -223,6 +236,9 @@ def register_tool(
             requires_auth=requires_auth,
             side_effect=side_effect,
             requires_approval=requires_approval,
+            reads_untrusted=reads_untrusted,
+            reads_private=reads_private,
+            egress=egress,
         )
         registry.register(tool)
         func.__agent_tool__ = tool  # type: ignore[attr-defined]
