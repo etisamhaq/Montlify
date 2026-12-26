@@ -116,10 +116,29 @@ export interface AgentRunStep {
   created_at: string;
 }
 
+export interface RunApproval {
+  id: string;
+  tool: string;
+  status: 'pending' | 'approved' | 'denied' | 'expired';
+  reason: string;
+  step_key: string;
+  edited: boolean;
+  created_at: string | null;
+  decided_at: string | null;
+}
+
 export interface AgentRun {
   id: string;
   conversation: string;
-  status: 'running' | 'completed' | 'failed' | 'moderation_blocked';
+  status:
+    | 'running'
+    | 'completed'
+    | 'failed'
+    | 'moderation_blocked'
+    | 'no_answer'
+    | 'cancelled'
+    | 'budget_exceeded'
+    | 'awaiting_approval';
   user_input: string;
   final_output: string;
   total_steps: number;
@@ -131,7 +150,14 @@ export interface AgentRun {
   started_at: string;
   finished_at?: string | null;
   error_message?: string;
+  /** The run read outside content (web pages, saved pages). */
+  tainted?: boolean;
+  /** The run read the user's private data (My Files, ...). */
+  read_private?: boolean;
+  taint_sources?: string[];
+  resume_count?: number;
   steps?: AgentRunStep[];
+  approvals?: RunApproval[];
 }
 
 export interface AgentTool {
@@ -242,6 +268,12 @@ export const agentsService = {
     apiClient.patch<Agent>(`${CHAT_BASE}/agents/${id}/`, input),
 
   deleteAgent: (id: string) => apiClient.delete<void>(`${CHAT_BASE}/agents/${id}/`),
+  /** The agent as a shareable `.agent.yaml` file (text). */
+  exportAgent: (id: string) =>
+    apiClient.get<string>(`${CHAT_BASE}/agents/${id}/export/`, { responseType: 'text', transformResponse: (d) => d }),
+  /** Create a private agent from an exported YAML file. */
+  importAgent: (yaml: string) =>
+    apiClient.post<Agent & { warnings: string[] }>(`${CHAT_BASE}/agents/import/`, { yaml }),
 
   /* Per-user usage / limits */
   getUsage: () => apiClient.get<AgentUsage>(`${CHAT_BASE}/usage/`),

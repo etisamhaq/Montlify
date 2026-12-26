@@ -17,6 +17,8 @@ urlpatterns = [
     path('agents/', v.AgentListCreateView.as_view(), name='agent-list'),
     path('usage/', v.AgentUsageView.as_view(), name='agent-usage'),
     path('agents/<uuid:pk>/', v.AgentDetailView.as_view(), name='agent-detail'),
+    path('agents/import/', v.AgentImportView.as_view(), name='agent-import'),
+    path('agents/<uuid:pk>/export/', v.AgentExportView.as_view(), name='agent-export'),
 
     # Conversations
     path('conversations/', v.ConversationListCreateView.as_view(), name='conversation-list'),

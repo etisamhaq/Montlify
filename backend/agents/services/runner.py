@@ -542,6 +542,7 @@ class AgentRunner:
                 # reject the reply if the model tries a tool with tool_choice='none'.
                 step_tools = (tool_schemas or None) if not last_step else None
 
+                llm_started = time.monotonic()
                 if stream:
                     for evt in self.router.stream_chat(
                         messages=step_messages, tools=step_tools,
@@ -581,6 +582,8 @@ class AgentRunner:
 
                 assistant_msg, step_cost = self._save_llm_step(
                     run, state, step_no, content_text, tool_calls, step_tokens,
+                    duration_ms=int((time.monotonic() - llm_started) * 1000),
+                    forced_final=forced_final,
                 )
                 state.llm_steps = step_no
 
@@ -802,7 +805,8 @@ class AgentRunner:
 
     # ─── persistence ──────────────────────────────────────────────────
 
-    def _save_llm_step(self, run, state, step_no, content_text, tool_calls, step_tokens):
+    def _save_llm_step(self, run, state, step_no, content_text, tool_calls, step_tokens, *,
+                       duration_ms: int = 0, forced_final: bool = False):
         """Save one LLM call: its message, its step row and the run totals,
         in one transaction so a crash never leaves half a step."""
         from ..llm import estimate_cost_usd  # local import to avoid cycle at module top
@@ -831,8 +835,14 @@ class AgentRunner:
                     'completion_tokens': step_tokens['completion'],
                     'cost_usd': str(step_cost),
                     'tool_call_count': len(tool_calls),
+                    'tool_names': [c.name for c in tool_calls],
                     'message_id': str(assistant_msg.id),
+                    'provider': provider,
+                    'model': model,
+                    # A budget cap forced this to be the final answer.
+                    'forced_final': forced_final,
                 },
+                duration_ms=duration_ms,
             )
             run.total_steps += 1
             run.total_prompt_tokens += step_tokens['prompt']

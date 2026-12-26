@@ -32,6 +32,7 @@ import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
 import ApprovalCard from '../components/agents/ApprovalCard';
 import SafeMarkdown from '../components/agents/SafeMarkdown';
+import RunTrace from '../components/agents/RunTrace';
 import {
   agentsService,
   Agent,
@@ -617,6 +618,7 @@ const MonthlyBudget: React.FC<{ usage: AgentUsage }> = ({ usage }) => {
 
 const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat }) => {
   const queryClient = useQueryClient();
+  const [traceOpen, setTraceOpen] = useState(false);
   const usageQ = useQuery({
     queryKey: ['agent-usage'],
     queryFn: () => agentsService.getUsage(),
@@ -685,6 +687,18 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
       <KV label="Prompt tokens" value={tokens.prompt.toLocaleString()} />
       <KV label="Completion tokens" value={tokens.completion.toLocaleString()} />
       <KV label="Cost (USD)" value={`$${cost.toFixed(6)}`} />
+      {chat.conversationId && (
+        <button
+          type="button"
+          onClick={() => setTraceOpen(true)}
+          className="w-full text-xs font-medium text-primary-700 dark:text-primary-300 hover:underline text-left"
+        >
+          View run trace →
+        </button>
+      )}
+      {traceOpen && chat.conversationId && (
+        <RunTrace conversationId={chat.conversationId} onClose={() => setTraceOpen(false)} />
+      )}
 
       {chat.toolInvocations.length > 0 && (
         <div className="pt-3 border-t border-gray-200 dark:border-gray-800">

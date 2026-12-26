@@ -266,6 +266,41 @@ class AgentListCreateView(generics.ListCreateAPIView):
         serializer.save(user=self.request.user, is_public=False)
 
 
+class AgentExportView(APIView):
+    """GET: the agent as a ``.agent.yaml`` file (own agents and public starters)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        from django.db.models import Q
+        from django.http import HttpResponse
+
+        from .personal.agent_files import export_yaml, filename_for
+
+        agent = get_object_or_404(Agent.objects.filter(Q(user=request.user) | Q(is_public=True)), id=pk)
+        response = HttpResponse(export_yaml(agent), content_type='application/x-yaml; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{filename_for(agent)}"'
+        return response
+
+
+class AgentImportView(APIView):
+    """POST ``{yaml}``: create a private agent from an exported file."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from .personal.agent_files import AgentFileError, parse
+
+        try:
+            fields, warnings = parse(str((request.data or {}).get('yaml') or ''))
+        except AgentFileError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = AgentSerializer(data=fields, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        AgentListCreateView(request=request, format_kwarg=None).perform_create(serializer)
+        return Response({**serializer.data, 'warnings': warnings}, status=status.HTTP_201_CREATED)
+
+
 class AgentDetailView(generics.RetrieveUpdateDestroyAPIView):
     """Retrieve / update / delete an agent. Public starters are read-only."""
 
