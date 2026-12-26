@@ -146,6 +146,9 @@ All endpoints are mounted under `/api/agents/`.
 | `GET` | `/workflow-runs/` | List user's workflow runs |
 | `GET` | `/workflow-runs/{id}/` | Workflow run detail |
 | `POST` | `/ratings/` | Submit feedback (`message` or `workflow_run`, plus rating 1–5) |
+| `GET` | `/approvals/` | Tool calls waiting for the user's approval (`?status=pending` default, or `all`; `?conversation=<id>`) |
+| `POST` | `/approvals/{id}/` | Decide one: `{decision: "approve" \| "deny", arguments?}`. Edited `arguments` are validated against the tool's schema (400 if invalid); 409 if already decided or expired |
+| `POST` | `/runs/{id}/resume/` | **Continue a run after its approval was decided (SSE)**. 409 while the action is still pending or the run is not waiting |
 
 All endpoints require `Authorization: Bearer <jwt>`. Streaming endpoints use
 the dedicated `agent_chat` and `agent_workflow` throttle scopes.
@@ -166,14 +169,16 @@ JSON envelope:
 | `type` | When | `data` shape |
 |--------|------|--------------|
 | `conversation` | Once at the start | `{id, title}` |
-| `run_start` | Run row created | `{run_id, conversation_id, user_message_id}` |
+| `run_start` | Run row created | `{run_id, conversation_id, user_message_id}`; on resume `{run_id, conversation_id, resumed: true}` |
+| `budget` | Start of each run | `{max_tokens, max_cost_usd, max_seconds, monthly_remaining_usd}` (the run caps and what is left of the monthly budget) |
 | `message_start` | Beginning of a model turn | `{step}` |
 | `token` | Each LLM delta | `{delta}` |
 | `message_end` | End of a model turn | `{message_id, has_tool_calls}` |
 | `tool_call` | Model decided to call a tool | `{id, name, arguments}` |
-| `tool_result` | Tool finished | `{id, name, result, duration_ms, error}` |
-| `done` | Run complete | `{status, run_id, final_output, prompt_tokens, completion_tokens, cost_usd, steps}` |
-| `error` | Fatal | `{message, category?}` |
+| `tool_result` | Tool finished | `{id, name, result, duration_ms, error, untrusted}` (`untrusted`: the result came from outside Montlify, e.g. the web) |
+| `approval_required` | A tool call needs the user's approval; the run pauses | `{action_id, run_id, tool, tool_description, side_effect, arguments, reason, reason_text, status, expires_at}` |
+| `done` | Run ended or paused | `{status, run_id, final_output, prompt_tokens, completion_tokens, cost_usd, steps}`; `status` is `completed`, `no_answer`, `blocked`, `failed`, `cancelled`, `budget_exceeded`, or `awaiting_approval` (then also `action_id`) |
+| `error` | Fatal | `{message, code?, category?}` (`code: budget_exceeded` when a spend limit stopped the run) |
 
 Heartbeats `: ping` are sent every ~15 s to keep the connection alive
 through proxies.
@@ -454,9 +459,92 @@ cd frontend && npm start
 
 ---
 
+## Reliability, spend limits and safety
+
+**Tool calls.** Arguments are checked against the tool's JSON schema before the
+tool runs (`services/tool_guard.py`). Strings are coerced to numbers and
+booleans, unknown keys are dropped, and an invalid call gets an error with the
+expected schema so the model can fix it once. Long tool results are cut
+(`AGENTS_TOOL_RESULT_MAX_CHARS`), and older ones in the same run are cut harder.
+A short rate limit on every provider is waited out once (`AGENTS_RATE_LIMIT_MAX_WAIT_S`).
+
+**Durable runs.** Every model step and tool result is saved as an
+`AgentRunStep` with a stable `step_key` (`llm:3`, `tool:3:<call id>`). If a run
+dies (deploy, crash, timeout) the cron finds it by its stale `heartbeat_at` and
+resumes it from the saved steps (`tasks.cleanup_stuck_runs`). A tool that
+started but has no saved result may run again, so tools that change or send
+things must be approval-gated (below).
+
+**Spend limits** (`accounts/budget.py`, `services/budget_guard.py`). Each plan
+has a monthly AI budget shared by agents and tools; past it, calls get HTTP 429
+`budget_exceeded`. Each run has token, cost and time caps: near a cap the
+agent is asked for its final answer, past it the run stops with status
+`budget_exceeded`. A platform-wide daily cap is the circuit breaker.
+
+**Approvals** (`services/approvals.py`, #24). Tools declare
+`side_effect='none' | 'write' | 'send'` and may set `requires_approval=True`.
+`send` tools always need approval. When one is called, the runner saves a
+`PendingAction`, emits `approval_required` and ends the stream with
+`done{status: awaiting_approval}`. The user approves (optionally editing the
+arguments), or declines; the client then calls `/runs/{id}/resume/`. A declined
+or expired action is returned to the model as `{declined: true}`. Sending a new
+message declines whatever was pending. Pending actions expire after
+`AGENTS_APPROVAL_TTL_MINUTES` (cron). Decisions are audited
+(`agents.action_approved`, `agents.action_denied`, `agents.action_expired`).
+Workflows refuse tools with side effects.
+
+**Prompt injection** (`services/taint.py`). Tools declare `reads_untrusted`
+(web pages, search results, email), `reads_private` (the user's own data) and
+`egress` (can carry data out, such as a search query). After an untrusted read
+the run is *tainted*:
+
+- every `write` or `send` tool needs approval (`reason: untrusted_content`);
+- once the run also holds private data, `egress` tools need approval too
+  (`reason: data_exfiltration`), which breaks the "lethal trifecta";
+- untrusted results reach the model wrapped in `{untrusted_content, note, result}`
+  and the system prompt says not to follow instructions inside tool results.
+
+In the UI, agent answers go through `SafeMarkdown`: images are never loaded
+(an injected image URL could leak data with no click) and links show their
+real host and open with `rel="noopener noreferrer nofollow"`.
+
+---
+
+## Quality evals (#22)
+
+`agents/evals/cases.yaml` holds 24 cases: direct answers, language, safety,
+writing and study tools, live research. Each sends one message to a fresh
+conversation through the real `AgentRunner`, model and tools, then applies
+rule checks (tools called or not, answer contains, script, status, no
+repeated calls, length) and, optionally, an LLM-judge rubric.
+
+```bash
+cd backend
+python manage.py run_agent_evals                     # every case once
+python manage.py run_agent_evals -k 3                # 3 attempts each; reports pass^3
+python manage.py run_agent_evals --tag safety --no-judge
+python manage.py run_agent_evals --case grammar-fix --json evals.json --threshold 0.9
+```
+
+- Needs a real provider key; costs tokens (the summary prints tokens and
+  estimated cost). Each attempt runs in a rolled-back transaction, so nothing
+  is left in the database.
+- **pass rate** counts attempts; **pass^k** counts cases that passed every
+  attempt, which is the number that shows flaky behaviour.
+- Exits with status 1 below `--threshold` (default 0.8), so it can gate a CI job.
+- Run it before changing the system prompt, the model, the history window or
+  a tool description, and compare with the previous report.
+- `python manage.py export_eval_candidates --days 14` prints recent
+  thumbs-down, `no_answer` and failed runs as case stubs. They are real user
+  messages: anonymise them before committing.
+
+The harness itself is tested offline in `agents/tests/test_evals.py`.
+
+---
+
 ## Testing
 
-### Backend (33 agent tests + 319 platform tests)
+### Backend
 
 ```bash
 cd backend
@@ -476,6 +564,12 @@ Coverage includes:
 - `test_workflow.py` — template rendering, step execution, unknown tool, builtin discovery.
 - `test_views.py` — Conversation CRUD, tool catalogue, streaming endpoint frames, run audit, ratings.
 - `test_llm.py` — router fallback chain, cost estimation.
+- `test_tool_guard.py` — argument validation, coercion, result trimming, rate-limit retry.
+- `test_durable_runs.py` — keyed steps, resume after a crash, the stuck-run cron.
+- `test_budget.py` — monthly, per-run and platform spend limits.
+- `test_approvals.py` — pause, approve/edit/decline, resume, expiry, ownership.
+- `test_taint.py` — tainted runs gate writes and data egress; untrusted results are labelled.
+- `test_evals.py` — eval checks, pass^k, rollback, the eval commands.
 
 ### Frontend
 

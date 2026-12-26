@@ -40,9 +40,14 @@ app.conf.beat_schedule = {
         'task': 'agents.tasks.cleanup_stale_conversations',
         'schedule': crontab(minute=0, hour=3),
     },
-    # Mark runs left 'running' by a restart or lost connection as failed.
+    # Resume runs interrupted by a restart; fail the ones that can't be.
     'agents-cleanup-stuck-runs': {
         'task': 'agents.tasks.cleanup_stuck_runs',
+        'schedule': crontab(minute='*/30'),
+    },
+    # Expire approval requests nobody answered (they count as declined).
+    'agents-expire-pending-approvals': {
+        'task': 'agents.tasks.expire_pending_approvals',
         'schedule': crontab(minute='*/30'),
     },
 

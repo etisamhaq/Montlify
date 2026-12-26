@@ -427,6 +427,40 @@ AGENTS_HISTORY_MAX_MESSAGES = int(os.getenv('AGENTS_HISTORY_MAX_MESSAGES', '20')
 AGENTS_HISTORY_SUMMARY_BATCH = int(os.getenv('AGENTS_HISTORY_SUMMARY_BATCH', '10'))
 AGENTS_HISTORY_MAX_CHARS = int(os.getenv('AGENTS_HISTORY_MAX_CHARS', '24000'))
 AGENTS_HISTORY_TOOL_RESULT_CHARS = int(os.getenv('AGENTS_HISTORY_TOOL_RESULT_CHARS', '1500'))
+# Tool results inside one run: the newest batch is sent up to
+# AGENTS_TOOL_RESULT_MAX_CHARS, results the model already read are shortened to
+# AGENTS_TOOL_RESULT_OLD_CHARS on later steps.
+AGENTS_TOOL_RESULT_MAX_CHARS = int(os.getenv('AGENTS_TOOL_RESULT_MAX_CHARS', '8000'))
+AGENTS_TOOL_RESULT_OLD_CHARS = int(os.getenv('AGENTS_TOOL_RESULT_OLD_CHARS', '2000'))
+# When every LLM provider is rate-limited and asks for a wait of at most this
+# many seconds, wait once and retry. 0 disables the retry.
+AGENTS_RATE_LIMIT_MAX_WAIT_S = float(os.getenv('AGENTS_RATE_LIMIT_MAX_WAIT_S', '8'))
+# Interrupted runs (server restart mid-run): a 'running' run with no saved
+# step for AGENTS_STUCK_RUN_MINUTES is resumed by the frequent cron job, at
+# most AGENTS_RESUME_BATCH per call and AGENTS_MAX_RESUMES times per run, while
+# it is younger than AGENTS_RESUME_MAX_AGE_HOURS. Otherwise it is marked failed.
+AGENTS_STUCK_RUN_MINUTES = int(os.getenv('AGENTS_STUCK_RUN_MINUTES', '15'))
+AGENTS_RESUME_BATCH = int(os.getenv('AGENTS_RESUME_BATCH', '2'))
+AGENTS_MAX_RESUMES = int(os.getenv('AGENTS_MAX_RESUMES', '1'))
+AGENTS_RESUME_MAX_AGE_HOURS = float(os.getenv('AGENTS_RESUME_MAX_AGE_HOURS', '12'))
+
+# Spend limits (accounts/budget.py). Each plan has a monthly AI budget in USD
+# covering agent runs and tool calls; 0 means no budget.
+AI_FREE_MONTHLY_BUDGET_USD = float(os.getenv('AI_FREE_MONTHLY_BUDGET_USD', '1.00'))
+AI_PRO_MONTHLY_BUDGET_USD = float(os.getenv('AI_PRO_MONTHLY_BUDGET_USD', '10.00'))
+AI_SPEND_CACHE_SECONDS = int(os.getenv('AI_SPEND_CACHE_SECONDS', '60'))
+# Caps on one agent run. When the next LLM call could cross a cap, the agent is
+# asked for its final answer instead; if even that doesn't fit, the run stops
+# with status 'budget_exceeded'. 0 disables a cap.
+AGENTS_RUN_MAX_TOKENS = int(os.getenv('AGENTS_RUN_MAX_TOKENS', '60000'))
+AGENTS_RUN_MAX_COST_USD = float(os.getenv('AGENTS_RUN_MAX_COST_USD', '0.05'))
+AGENTS_RUN_MAX_SECONDS = int(os.getenv('AGENTS_RUN_MAX_SECONDS', '240'))
+# Circuit breaker: stop all agent runs for the rest of the UTC day once total
+# agent spend reaches this. 0 disables it.
+AGENTS_GLOBAL_DAILY_BUDGET_USD = float(os.getenv('AGENTS_GLOBAL_DAILY_BUDGET_USD', '5.00'))
+# Approvals: how long a risky tool call waits for the user's OK before it
+# expires (and is treated as declined). Checked by the frequent cron job.
+AGENTS_APPROVAL_TTL_MINUTES = int(os.getenv('AGENTS_APPROVAL_TTL_MINUTES', '1440'))
 
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the

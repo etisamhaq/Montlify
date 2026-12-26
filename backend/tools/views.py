@@ -244,6 +244,12 @@ class BaseToolView(APIView):
                         f"Upgrade to Pro for more uses."
             )
 
+        # Monthly AI spend budget (agents + tools); raises a 429 with
+        # code "budget_exceeded" when it is used up.
+        from accounts.budget import check_budget
+
+        check_budget(user)
+
         # Check if this is a premium tool and user has access
         if tool.is_premium and not has_feature(user, 'premium_tools'):
             self.permission_denied(
@@ -279,6 +285,10 @@ class BaseToolView(APIView):
             error_message=error_message,
             **usage_fields,
         )
+        if usage.cost_usd:
+            from accounts.budget import invalidate_spend
+
+            invalidate_spend(user)
 
         # Only count successful requests toward usage limits
         if not error_message:

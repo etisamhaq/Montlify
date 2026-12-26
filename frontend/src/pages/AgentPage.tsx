@@ -27,16 +27,17 @@ import {
   ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-hot-toast';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
+import ApprovalCard from '../components/agents/ApprovalCard';
+import SafeMarkdown from '../components/agents/SafeMarkdown';
 import {
   agentsService,
   Agent,
   AgentConversation,
   AgentMessage,
   AgentTool,
+  AgentUsage,
 } from '../services/agents';
 
 const AgentPage: React.FC = () => {
@@ -309,6 +310,9 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat, agent }) => {
             {chat.status === 'thinking' ? 'Calling tools…' : 'Connecting…'}
           </div>
         )}
+        {chat.pendingApproval && chat.pendingApproval.status === 'pending' && (
+          <ApprovalCard approval={chat.pendingApproval} onDecide={chat.respondToApproval} />
+        )}
         {chat.status === 'error' && chat.error && (
           <div className="text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2 rounded-xl flex items-start gap-2">
             <ExclamationTriangleIcon className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -377,6 +381,10 @@ const Status: React.FC<{ status: ReturnType<typeof useAgentChat>['status'] }> = 
       label: 'Working',
       cls: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300',
     },
+    awaiting_approval: {
+      label: 'Needs approval',
+      cls: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300',
+    },
     error: {
       label: 'Error',
       cls: 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300',
@@ -413,7 +421,7 @@ const Bubble: React.FC<{ message: AgentMessage; streaming?: boolean }> = ({ mess
           {isUser ? (
             <div className="whitespace-pre-wrap">{message.content}</div>
           ) : (
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content || ''}</ReactMarkdown>
+            <SafeMarkdown>{message.content || ''}</SafeMarkdown>
           )}
           {streaming && <span className="inline-block ml-1 w-1.5 h-3 align-middle bg-current opacity-70 animate-pulse" />}
         </div>
@@ -555,6 +563,40 @@ const RailTab: React.FC<{
   </button>
 );
 
+/** This month's AI spend against the plan's budget (agents + tools). */
+const MonthlyBudget: React.FC<{ usage: AgentUsage }> = ({ usage }) => {
+  const budget = parseFloat(usage.monthly_budget_usd || '0');
+  const spent = parseFloat(usage.monthly_spend_usd || '0');
+  const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          AI budget this month
+        </span>
+        <span
+          className={`text-xs font-medium ${
+            usage.budget_exceeded ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+          }`}
+        >
+          ${spent.toFixed(4)} / ${budget.toFixed(2)}
+        </span>
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+        <div
+          className={`h-full rounded-full ${pct >= 100 ? 'bg-red-500' : 'bg-primary-500'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+        {usage.budget_exceeded
+          ? 'Budget used up — resets on the 1st of next month.'
+          : `${pct}% used · resets on the 1st of next month`}
+      </p>
+    </div>
+  );
+};
+
 const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat }) => {
   const queryClient = useQueryClient();
   const usageQ = useQuery({
@@ -613,6 +655,7 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
               ? `${usage.daily_run_remaining} left today${usage.is_pro ? '' : ' · resets at midnight UTC'}`
               : 'Daily limit reached — resets at midnight UTC.'}
           </p>
+          {usage.monthly_budget_usd && <MonthlyBudget usage={usage} />}
         </div>
       )}
 

@@ -87,6 +87,27 @@ Frontend build variables: see [FRONTEND.md](FRONTEND.md#environment-variables-bu
 | `AGENTS_HISTORY_SUMMARY_BATCH` | `10` | Summary refresh step |
 | `AGENTS_HISTORY_MAX_CHARS` | `24000` | History size cap |
 | `AGENTS_HISTORY_TOOL_RESULT_CHARS` | `1500` | Old tool output cap |
+| `AGENTS_TOOL_RESULT_MAX_CHARS` | `8000` | Longest tool result sent to the model in the current turn |
+| `AGENTS_TOOL_RESULT_OLD_CHARS` | `2000` | Tool results from earlier steps of the same run are cut to this |
+| `AGENTS_RATE_LIMIT_MAX_WAIT_S` | `8` | When every provider is rate-limited, wait at most this long (seconds) and try the chain once more |
+| `AGENTS_STUCK_RUN_MINUTES` | `15` | A running run with no step saved for this long counts as interrupted |
+| `AGENTS_RESUME_BATCH` | `2` | Interrupted runs the cron resumes per call |
+| `AGENTS_MAX_RESUMES` | `1` | Times one run may be resumed before it is marked failed |
+| `AGENTS_RESUME_MAX_AGE_HOURS` | `12` | Older interrupted runs are marked failed instead of resumed |
+| `AGENTS_APPROVAL_TTL_MINUTES` | `1440` | A tool call waiting for the user's approval expires (and the run ends) after this long |
+
+### AI spend limits
+
+Costs are the estimates in `agents/llm.py` and `ToolUsage.cost`; they cover agent runs and the AI tools together.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `AI_FREE_MONTHLY_BUDGET_USD` / `AI_PRO_MONTHLY_BUDGET_USD` | `1.00` / `10.00` | Monthly AI spend per user. Past it, agent runs and tools return HTTP 429 with code `budget_exceeded`. Staff with `bypass_plan_limits` have no limit |
+| `AI_SPEND_CACHE_SECONDS` | `60` | How long a user's month-to-date spend is cached |
+| `AGENTS_RUN_MAX_TOKENS` | `60000` | Tokens one run may use; near the cap the agent writes its final answer, past it the run stops |
+| `AGENTS_RUN_MAX_COST_USD` | `0.05` | Estimated cost one run may reach (same behaviour) |
+| `AGENTS_RUN_MAX_SECONDS` | `240` | Wall-clock time one run may take (same behaviour) |
+| `AGENTS_GLOBAL_DAILY_BUDGET_USD` | `5.00` | Circuit breaker: once all users together spend this much today, new agent model calls are refused until tomorrow (UTC). `0` turns it off |
 
 ## Web search
 

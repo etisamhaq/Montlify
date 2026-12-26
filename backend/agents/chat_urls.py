@@ -43,6 +43,11 @@ urlpatterns = [
     # Ratings (thumbs up/down)
     path('ratings/', v.RatingListCreateView.as_view(), name='rating-list'),
 
+    # Approvals (risky tool calls wait for the user's OK)
+    path('approvals/', v.ApprovalListView.as_view(), name='approval-list'),
+    path('approvals/<uuid:pk>/', v.ApprovalDecisionView.as_view(), name='approval-decide'),
+
     # Streaming (SSE) — long-lived; nginx has a dedicated location block.
     path('stream/', v.stream_chat, name='stream-chat'),
+    path('runs/<uuid:pk>/resume/', v.stream_resume, name='run-resume'),
 ]

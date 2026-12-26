@@ -193,5 +193,43 @@ def build_history(conversation, *, router) -> HistoryResult:
             'Summary of the earlier part of this conversation (older messages are not '
             'shown):\n' + summary
         )})
-    result.messages.extend(window)
+    result.messages.extend(close_dangling_tool_calls(window))
     return result
+
+
+UNFINISHED_TOOL_RESULT = json.dumps({
+    'error': 'This tool call did not finish (the run was interrupted, cancelled or not approved).',
+})
+
+
+def close_dangling_tool_calls(window: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Give every assistant tool call a result.
+
+    Providers reject a history where an assistant ``tool_calls`` entry has no
+    matching ``tool`` message. That happens when a run stops between the two:
+    a crash, a cancelled stream, or an action that was never approved. Without
+    this, one interrupted run would break every later turn of the chat.
+    """
+    out: List[Dict[str, Any]] = []
+    i = 0
+    while i < len(window):
+        entry = window[i]
+        out.append(entry)
+        i += 1
+        calls = entry.get('tool_calls') if entry.get('role') == 'assistant' else None
+        if not calls:
+            continue
+        answered = set()
+        while i < len(window) and window[i].get('role') == 'tool':
+            answered.add(window[i].get('tool_call_id'))
+            out.append(window[i])
+            i += 1
+        for call in calls:
+            call_id = call.get('id')
+            if call_id and call_id not in answered:
+                name = (call.get('function') or {}).get('name') or call.get('name') or 'tool'
+                out.append({
+                    'role': 'tool', 'tool_call_id': call_id, 'name': name,
+                    'content': UNFINISHED_TOOL_RESULT,
+                })
+    return out

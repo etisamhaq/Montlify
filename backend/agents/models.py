@@ -1180,6 +1180,10 @@ class AgentRun(models.Model):
         ('cancelled', 'cancelled'),
         # Finished its steps without writing an answer.
         ('no_answer', 'no_answer'),
+        # Stopped by a spend cap (run, monthly or platform budget).
+        ('budget_exceeded', 'budget_exceeded'),
+        # Paused until the user approves or declines a tool call.
+        ('awaiting_approval', 'awaiting_approval'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1205,6 +1209,19 @@ class AgentRun(models.Model):
     total_completion_tokens = models.PositiveIntegerField(default=0)
     total_cost_usd = models.DecimalField(max_digits=10, decimal_places=6, default=0)
 
+    # What the run started with (persona, allowed tools, temperature), so a
+    # resumed run behaves the same way.
+    config = models.JSONField(default=dict, blank=True)
+    # Updated every time a step is saved; a 'running' run whose heartbeat is
+    # old was interrupted and can be resumed (see tasks.cleanup_stuck_runs).
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    resume_count = models.PositiveSmallIntegerField(default=0)
+    # Taint tracking (services/taint.py): set once the run reads content from
+    # outside (web, email, shared files) or the user's private data.
+    tainted = models.BooleanField(default=False)
+    read_private = models.BooleanField(default=False)
+    taint_sources = models.JSONField(default=list, blank=True)
+
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
 
@@ -1228,6 +1245,10 @@ class AgentRun(models.Model):
             self.error_message = error
         self.finished_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'finished_at'])
+        # The run's cost now counts towards the user's monthly budget.
+        from accounts.budget import invalidate_spend
+
+        invalidate_spend(self.user)
 
 
 class AgentRunStep(models.Model):
@@ -1246,6 +1267,9 @@ class AgentRunStep(models.Model):
     )
     index = models.PositiveIntegerField(default=0)
     kind = models.CharField(max_length=16, choices=KIND_CHOICES)
+    # Stable id of the step within its run ("llm:3", "tool:3:<call id>").
+    # A step with a key is finished; resuming a run skips it.
+    step_key = models.CharField(max_length=160, blank=True, default='')
     tool_name = models.CharField(max_length=128, blank=True, default='')
     payload = models.JSONField(default=dict, blank=True)
     duration_ms = models.PositiveIntegerField(default=0)
@@ -1259,9 +1283,71 @@ class AgentRunStep(models.Model):
             models.Index(fields=['run', 'index'], name='ag_chat_step_run_idx'),
             models.Index(fields=['kind'], name='ag_chat_step_kind_idx'),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['run', 'step_key'],
+                condition=~models.Q(step_key=''),
+                name='ag_chat_step_run_key_uniq',
+            ),
+        ]
 
     def __str__(self):
         return f'AgentRunStep({self.run_id}#{self.index} {self.kind})'
+
+
+class PendingAction(models.Model):
+    """A tool call that waits for the user's approval before it runs.
+
+    The runner creates one when the model calls a tool that needs approval
+    (``AgentTool.needs_approval``, or a write/send tool after the run read
+    untrusted content), pauses the run as ``awaiting_approval`` and shows the
+    exact call to the user. Approving (optionally with edited arguments) or
+    declining resumes the run; nobody answering lets it expire, which counts
+    as declined.
+    """
+
+    STATUS_CHOICES = (
+        ('pending', 'pending'),
+        ('approved', 'approved'),
+        ('denied', 'denied'),
+        ('expired', 'expired'),
+    )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    run = models.ForeignKey(AgentRun, on_delete=models.CASCADE, related_name='pending_actions')
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_pending_actions',
+    )
+    # Same key as the tool step it gates ("tool:<step>:<call id>").
+    step_key = models.CharField(max_length=160)
+    tool_call_id = models.CharField(max_length=128)
+    tool_name = models.CharField(max_length=128)
+    arguments = models.JSONField(default=dict, blank=True)
+    # Set when the user changed the arguments before approving.
+    edited_arguments = models.JSONField(null=True, blank=True)
+    reason = models.CharField(max_length=32)  # 'tool' | 'untrusted_content'
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'agent_pending_actions'
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'status'], name='ag_pending_user_status_idx'),
+            models.Index(fields=['status', 'expires_at'], name='ag_pending_expiry_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(fields=['run', 'step_key'], name='ag_pending_run_step_uniq'),
+        ]
+
+    def __str__(self):
+        return f'PendingAction({self.tool_name}, {self.status})'
+
+    @property
+    def effective_arguments(self):
+        return self.edited_arguments if self.edited_arguments is not None else self.arguments
 
 
 class Workflow(models.Model):

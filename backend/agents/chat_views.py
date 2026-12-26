@@ -65,11 +65,18 @@ from .models import (
     Conversation,
     Message,
     OutputRating,
+    PendingAction,
     Workflow,
     WorkflowRun,
 )
 from .permissions import IsConversationOwner, IsRunOwner, can_view_user_content
 from .registry import registry
+from .services.approvals import (
+    ApprovalError,
+    decide,
+    decline_pending_for_conversation,
+    serialize as serialize_action,
+)
 from .services.runner import AgentRunner
 from .services.streaming import HeartbeatStream, safe_event_stream, sse_response
 from .services.workflow_runner import WorkflowRunner, sync_builtin_workflows
@@ -95,12 +102,20 @@ def _daily_run_limit(user) -> int:
     return int(feature_limit(user, 'agents_daily_runs'))
 
 
+# Runs that ended without a usable result because of our side (a provider
+# error, or the agent never wrote an answer) don't use up the daily limit.
+# Their cost still counts towards the monthly AI budget.
+_FREE_OF_CHARGE_STATUSES = ('failed', 'no_answer')
+
+
 def _daily_run_count(user) -> int:
     """Combined chat + workflow runs the user started today (server day)."""
     from django.utils import timezone
 
     start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    chat_runs = AgentRun.objects.filter(user=user, started_at__gte=start).count()
+    chat_runs = AgentRun.objects.filter(user=user, started_at__gte=start).exclude(
+        status__in=_FREE_OF_CHARGE_STATUSES,
+    ).count()
     workflow_runs = WorkflowRun.objects.filter(user=user, started_at__gte=start).count()
     return chat_runs + workflow_runs
 
@@ -111,7 +126,15 @@ def _agent_create_limit(user) -> int:
 
 
 def _quota_exceeded_response(user):
-    """Return a 429 Response if the user is over their daily run limit, else None."""
+    """Return a 429 Response if the user is over their daily run limit or
+    monthly AI budget, else None."""
+    from accounts.budget import BudgetExceeded, check_budget
+
+    try:
+        check_budget(user)
+    except BudgetExceeded as exc:
+        return Response(exc.detail, status=exc.status_code)
+
     limit = _daily_run_limit(user)
     if _daily_run_count(user) >= limit:
         tier = 'Pro' if _is_pro(user) else 'free'
@@ -280,6 +303,8 @@ class AgentUsageView(APIView):
         run_used = _daily_run_count(u)
         agent_limit = _agent_create_limit(u)
         agent_used = Agent.objects.filter(user=u).count()
+        from accounts.budget import budget_status
+
         return Response({
             'daily_run_limit': run_limit,
             'daily_run_used': run_used,
@@ -287,6 +312,7 @@ class AgentUsageView(APIView):
             'agents_used': agent_used,
             'agents_limit': agent_limit,
             'is_pro': _is_pro(u),
+            **budget_status(u),
         })
 
 
@@ -573,6 +599,8 @@ def stream_chat(request):
     if conversation_id:
         conv = get_object_or_404(Conversation, id=conversation_id, user=user)
         agent = conv.agent or _resolve_agent(agent_id)
+        # A new message replaces a run that was waiting for approval.
+        decline_pending_for_conversation(conv, request=request)
     else:
         agent = _resolve_agent(agent_id)
         conv = Conversation.objects.create(
@@ -603,6 +631,84 @@ def stream_chat(request):
         request=request,
     )
     return response
+
+
+# ─── Approvals ───────────────────────────────────────────────────────────
+
+
+class ApprovalListView(APIView):
+    """The caller's approval requests, newest first.
+
+    Query params: ``status`` (default ``pending``; ``all`` for every status)
+    and ``conversation`` (a conversation id) to restore the card when a chat
+    is reopened.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        qs = PendingAction.objects.filter(user=request.user).select_related('run')
+        status_filter = request.query_params.get('status', 'pending')
+        if status_filter != 'all':
+            qs = qs.filter(status=status_filter)
+        conversation = request.query_params.get('conversation')
+        if conversation:
+            qs = qs.filter(run__conversation_id=conversation)
+        return Response({'results': [serialize_action(a) for a in qs[:50]]})
+
+
+class ApprovalDecisionView(APIView):
+    """Approve or decline one pending action.
+
+    Body: ``{"decision": "approve" | "deny", "arguments"?: {...}}``. Edited
+    arguments are validated against the tool's schema. Only the run's owner
+    can decide. Then resume the run with ``POST runs/<run_id>/resume/``.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        action = get_object_or_404(PendingAction.objects.select_related('run'), pk=pk, user=request.user)
+        decision = (request.data or {}).get('decision')
+        if decision not in ('approve', 'deny'):
+            return Response({'detail': 'decision must be "approve" or "deny"'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        arguments = (request.data or {}).get('arguments')
+        if arguments is not None and not isinstance(arguments, dict):
+            return Response({'detail': 'arguments must be an object'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            action = decide(action, approve=decision == 'approve', arguments=arguments, request=request)
+        except ApprovalError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response(serialize_action(action))
+
+
+@api_view(['POST'])
+@permission_classes([permissions.IsAuthenticated])
+@throttle_classes([AgentChatThrottle])
+@renderer_classes([ServerSentEventRenderer, JSONRenderer])
+def stream_resume(request, pk):
+    """Continue a run that paused for approval, once every pending action in
+    it has been decided. Streams the same events as ``stream/``."""
+    from django.utils import timezone
+
+    run = get_object_or_404(AgentRun, pk=pk, user=request.user)
+    if run.pending_actions.filter(status='pending').exists():
+        return Response({'detail': 'Approve or decline the pending action first.'},
+                        status=status.HTTP_409_CONFLICT)
+    # Claim the run, so a double click can't resume it twice.
+    claimed = AgentRun.objects.filter(pk=run.pk, status='awaiting_approval').update(
+        status='running', heartbeat_at=timezone.now(),
+    )
+    if not claimed:
+        return Response({'detail': 'This run is not waiting for approval.'}, status=status.HTTP_409_CONFLICT)
+    run.refresh_from_db()
+    runner = AgentRunner()
+
+    def builder() -> Iterator[Dict[str, Any]]:
+        yield from runner.resume(run, stream=True)
+
+    return sse_response(HeartbeatStream(safe_event_stream(builder)), request=request)
 
 
 @api_view(['POST'])

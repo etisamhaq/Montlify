@@ -226,6 +226,11 @@ class WorkflowRunner:
                     raise ValueError(f'Workflow references unknown tool: {tool_name}')
                 if tool.is_premium and not _has_premium(user):
                     raise PermissionError(f'Tool {tool_name} requires Pro subscription')
+                if tool.needs_approval or tool.side_effect != 'none':
+                    # Workflows run unattended; tools that change or send
+                    # things must go through an agent chat, where the user
+                    # approves each call.
+                    raise PermissionError(f'Tool {tool_name} needs approval and cannot run in a workflow')
 
                 args = _render_value(step.get('args', {}), state)
                 yield {'type': 'step_start', 'data': {

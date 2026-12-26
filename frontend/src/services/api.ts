@@ -123,7 +123,10 @@ class ApiClient {
         if (error.response?.status === 429) {
           const detail = (error.response?.data as any)?.detail || '';
           const match = detail.match(/(\d+)\s*second/);
-          if (match) {
+          if ((error.response?.data as any)?.code === 'budget_exceeded') {
+            // Monthly AI budget used up: the server's message says when it resets.
+            toast.error(detail, { id: 'budget-exceeded' });
+          } else if (match) {
             const secs = parseInt(match[1], 10);
             const mins = Math.ceil(secs / 60);
             toast.error(`Too many requests. Please try again in ${mins > 1 ? mins + ' minutes' : secs + ' seconds'}.`);

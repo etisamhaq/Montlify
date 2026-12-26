@@ -586,6 +586,9 @@ def find_tool(query: str, limit: int = 5) -> Dict[str, Any]:
     },
     category='research',
     timeout_s=30,
+    # Results are written by anyone on the web, and the query leaves Montlify.
+    reads_untrusted=True,
+    egress=True,
 )
 def web_search(query: str, max_results: int = 5) -> Dict[str, Any]:
     from research.web_search import WebSearchError, search
@@ -653,6 +656,8 @@ def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
     category='research',
     is_premium=True,
     timeout_s=120,
+    reads_untrusted=True,
+    egress=True,
 )
 def research_topic(topic: str, depth: str = 'standard') -> Dict[str, Any]:
     """Search → read top pages → synthesize a brief that cites its sources.
