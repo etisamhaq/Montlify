@@ -39,3 +39,44 @@ export interface MemoryImportResult extends MemoryMeta {
   skipped: number;
   errors: string[];
 }
+
+export interface MyFile {
+  id: string;
+  title: string;
+  source_type: 'upload' | 'url' | 'text';
+  source_url: string | null;
+  filename: string | null;
+  mime_type: string;
+  size_bytes: number;
+  page_count: number | null;
+  char_count: number;
+  chunk_count: number;
+  /** Passages have embeddings, so search also matches meaning. */
+  semantic: boolean;
+  status: 'ready' | 'failed';
+  created_at: string | null;
+}
+
+export interface MyFilesUsage {
+  documents: number;
+  chunks: number;
+  max_documents: number | null;
+  max_chunks: number | null;
+  max_upload_mb: number;
+  semantic_search: boolean;
+}
+
+export interface MyFilesList {
+  usage: MyFilesUsage;
+  results: MyFile[];
+}
+
+export interface FileSearchHit {
+  document_id: string;
+  title: string;
+  page: number | null;
+  cite_as: string;
+  source_url: string | null;
+  text: string;
+  score: number;
+}

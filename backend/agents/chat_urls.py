@@ -56,6 +56,10 @@ urlpatterns = [
     path('memory/export/', pv.MemoryExportView.as_view(), name='memory-export'),
     path('memory/import/', pv.MemoryImportView.as_view(), name='memory-import'),
     path('memory/<uuid:pk>/', pv.MemoryDetailView.as_view(), name='memory-detail'),
+    # My Files (#25)
+    path('files/', pv.FileListView.as_view(), name='file-list'),
+    path('files/search/', pv.FileSearchView.as_view(), name='file-search'),
+    path('files/<uuid:pk>/', pv.FileDetailView.as_view(), name='file-detail'),
     path('stream/', v.stream_chat, name='stream-chat'),
     path('runs/<uuid:pk>/resume/', v.stream_resume, name='run-resume'),
 ]

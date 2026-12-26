@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..models import AgentPreferences, MemoryFact
-from . import memory
+from ..models import AgentPreferences, Document, MemoryFact
+from . import files, memory
 
 
 # ─── Memory (#23) ──────────────────────────────────────────────────────────
@@ -119,3 +120,83 @@ class MemoryImportView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
         result = memory.import_facts(request.user, items)
         return Response({**result, **_memory_meta(request.user)})
+
+
+# ─── My Files (#25) ────────────────────────────────────────────────────────
+
+
+class FileListView(APIView):
+    """GET: the user's files and plan usage.
+
+    POST, one of:
+    - multipart ``file``: upload a PDF, DOCX, TXT, Markdown, CSV or HTML file;
+    - ``{url}``: save a web page (fetched once, public addresses only);
+    - ``{title, text}``: save pasted text.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request):
+        docs = Document.objects.filter(user=request.user, status='ready').order_by('-created_at')
+        return Response({'usage': files.usage(request.user),
+                         'results': [files.serialize_document(d) for d in docs]})
+
+    def post(self, request):
+        data = request.data
+        try:
+            if 'file' in request.FILES:
+                doc = files.add_upload(request.user, request.FILES['file'])
+            elif data.get('url'):
+                doc = files.add_url(request.user, str(data['url']))
+            elif data.get('text'):
+                doc = files.add_text(request.user, str(data.get('title') or ''), str(data['text']))
+            else:
+                return Response({'detail': 'Send a file, a url, or text.'}, status=status.HTTP_400_BAD_REQUEST)
+        except files.FileError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(files.serialize_document(doc), status=status.HTTP_201_CREATED)
+
+
+class FileDetailView(APIView):
+    """GET: one file with a preview of its passages. PATCH ``{title}``. DELETE."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        doc = get_object_or_404(Document, id=pk, user=request.user)
+        preview = [
+            {'index': c.index, 'page': c.page, 'text': c.text[:400]}
+            for c in doc.chunks.order_by('index')[:5]
+        ]
+        return Response({**files.serialize_document(doc), 'preview': preview})
+
+    def patch(self, request, pk):
+        doc = get_object_or_404(Document, id=pk, user=request.user)
+        title = str((request.data or {}).get('title') or '').strip()
+        if not title:
+            return Response({'detail': 'title is required'}, status=status.HTTP_400_BAD_REQUEST)
+        doc.title = title[:255]
+        doc.save(update_fields=['title', 'updated_at'])
+        return Response(files.serialize_document(doc))
+
+    def delete(self, request, pk):
+        get_object_or_404(Document, id=pk, user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class FileSearchView(APIView):
+    """POST ``{query, top_k?}``: try My Files search (what an agent would get)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        query = str((request.data or {}).get('query') or '').strip()
+        if not query:
+            return Response({'detail': 'query is required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            top_k = int((request.data or {}).get('top_k') or 5)
+        except (TypeError, ValueError):
+            top_k = 5
+        hits = files.search(request.user, query, top_k=top_k)
+        return Response({'query': query, 'results': [files.serialize_hit(h) for h in hits]})

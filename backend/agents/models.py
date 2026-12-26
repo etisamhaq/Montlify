@@ -1539,3 +1539,65 @@ class MemoryFact(models.Model):
     @property
     def short_id(self) -> str:
         return str(self.id)[:8]
+
+
+class Document(models.Model):
+    """A file, web page or note the user added to My Files (#25).
+
+    Only the extracted text is kept (split into ``DocumentChunk`` rows), not
+    the original file: the hosts have no persistent disk.
+    """
+
+    SOURCE_CHOICES = (('upload', 'Uploaded file'), ('url', 'Web page'), ('text', 'Pasted text'))
+    STATUS_CHOICES = (('ready', 'Ready'), ('failed', 'Failed'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='agent_documents')
+    title = models.CharField(max_length=255)
+    source_type = models.CharField(max_length=8, choices=SOURCE_CHOICES)
+    source_url = models.URLField(max_length=2000, blank=True, default='')
+    filename = models.CharField(max_length=255, blank=True, default='')
+    mime_type = models.CharField(max_length=120, blank=True, default='')
+    size_bytes = models.PositiveIntegerField(default=0)
+    page_count = models.PositiveIntegerField(null=True, blank=True)
+    char_count = models.PositiveIntegerField(default=0)
+    chunk_count = models.PositiveIntegerField(default=0)
+    # Name of the embedding model used for the chunks ('' = keyword search only).
+    embedding_model = models.CharField(max_length=80, blank=True, default='')
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default='ready')
+    error = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_documents'
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', '-created_at'], name='ag_doc_user_idx')]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def is_untrusted(self) -> bool:
+        """Web pages are written by others and may hide instructions."""
+        return self.source_type == 'url'
+
+
+class DocumentChunk(models.Model):
+    """A passage of a ``Document``, the unit My Files search returns."""
+
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='chunks')
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='+')
+    index = models.PositiveIntegerField()
+    page = models.PositiveIntegerField(null=True, blank=True)
+    text = models.TextField()
+    # Unit-length float32 vector (bytes), or null when no embedding provider is set.
+    embedding = models.BinaryField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'agent_document_chunks'
+        ordering = ['document', 'index']
+        indexes = [models.Index(fields=['user'], name='ag_chunk_user_idx')]
+        constraints = [
+            models.UniqueConstraint(fields=['document', 'index'], name='ag_chunk_doc_index_uniq'),
+        ]

@@ -5,12 +5,15 @@
 
 import { apiClient } from './api';
 import {
+  FileSearchHit,
   MemoryCategory,
   MemoryExport,
   MemoryFact,
   MemoryImportResult,
   MemoryList,
   MemoryMeta,
+  MyFile,
+  MyFilesList,
 } from '../types/personal';
 
 const BASE = '/agents/chat';
@@ -28,4 +31,19 @@ export const memoryService = {
   exportAll: () => apiClient.get<MemoryExport>(`${BASE}/memory/export/`),
   importFacts: (payload: MemoryExport | string[]) =>
     apiClient.post<MemoryImportResult>(`${BASE}/memory/import/`, payload),
+};
+
+export const filesService = {
+  list: () => apiClient.get<MyFilesList>(`${BASE}/files/`),
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return apiClient.postFormData<MyFile>(`${BASE}/files/`, form);
+  },
+  addUrl: (url: string) => apiClient.post<MyFile>(`${BASE}/files/`, { url }),
+  addText: (title: string, text: string) => apiClient.post<MyFile>(`${BASE}/files/`, { title, text }),
+  rename: (id: string, title: string) => apiClient.patch<MyFile>(`${BASE}/files/${id}/`, { title }),
+  remove: (id: string) => apiClient.delete<void>(`${BASE}/files/${id}/`),
+  search: (query: string) =>
+    apiClient.post<{ query: string; results: FileSearchHit[] }>(`${BASE}/files/search/`, { query }),
 };

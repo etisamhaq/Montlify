@@ -90,6 +90,10 @@ GROQ_API_KEY = ''
 # Never call real fallback providers from tests, even if backend/.env has keys.
 OPENROUTER_API_KEY = ''
 OPENAI_API_KEY = ''
+# No embedding calls in tests unless a test turns them on (My Files).
+EMBEDDINGS_PROVIDER = 'none'
+GEMINI_API_KEY = ''
+JINA_API_KEY = ''
 ANTHROPIC_API_KEY = ''
 OLLAMA_BASE_URL = ''
 
