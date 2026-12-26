@@ -28,6 +28,7 @@ def _jobs():
             accounts_tasks.check_usage_limits,
             tools_tasks.monitor_api_keys,
             agents_tasks.cleanup_stuck_runs,
+            agents_tasks.expire_pending_approvals,
         ],
         # Once a day
         'daily': [

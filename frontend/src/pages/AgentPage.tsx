@@ -31,6 +31,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
+import ApprovalCard from '../components/agents/ApprovalCard';
 import {
   agentsService,
   Agent,
@@ -310,6 +311,9 @@ const ChatStream: React.FC<ChatStreamProps> = ({ chat, agent }) => {
             {chat.status === 'thinking' ? 'Calling tools…' : 'Connecting…'}
           </div>
         )}
+        {chat.pendingApproval && chat.pendingApproval.status === 'pending' && (
+          <ApprovalCard approval={chat.pendingApproval} onDecide={chat.respondToApproval} />
+        )}
         {chat.status === 'error' && chat.error && (
           <div className="text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 px-3 py-2 rounded-xl flex items-start gap-2">
             <ExclamationTriangleIcon className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -377,6 +381,10 @@ const Status: React.FC<{ status: ReturnType<typeof useAgentChat>['status'] }> = 
     thinking: {
       label: 'Working',
       cls: 'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300',
+    },
+    awaiting_approval: {
+      label: 'Needs approval',
+      cls: 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300',
     },
     error: {
       label: 'Error',

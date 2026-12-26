@@ -40,10 +40,11 @@ from django.conf import settings
 from django.db import transaction
 
 from ..llm import LLMError, LLMResponse, LLMRouter, LLMStreamEvent, ToolCall, get_router
-from ..models import AgentRun, AgentRunStep, Conversation, Message
+from ..models import AgentRun, AgentRunStep, Conversation, Message, PendingAction
 from ..registry import AgentTool, ToolContext, registry
 from .history import build_history
 from .moderation import detect_prompt_injection, moderate_input
+from .approvals import DECLINED_NOTE, EXPIRED_NOTE, approval_event, approval_reason, create_pending
 from .budget_guard import FINAL_ANSWER_MAX_TOKENS, RunBudget, estimate_prompt_tokens
 from .tool_guard import invalid_arguments_result, prepare_arguments
 
@@ -448,9 +449,11 @@ class AgentRunner:
             if resuming:
                 step_no, pending = self._unfinished_tool_calls(run)
                 if pending:
-                    yield from self._run_tool_calls(
+                    paused = yield from self._run_tool_calls(
                         run, state, step_no, pending, tool_index, messages=None,
                     )
+                    if paused:
+                        return
 
             # Bounded history: recent window + rolling summary of older turns.
             # It includes everything this run has saved so far.
@@ -574,9 +577,11 @@ class AgentRunner:
                     yield {'type': 'stage', 'data': {'stage': 'responding', 'label': 'Answering'}}
                     break
 
-                yield from self._run_tool_calls(
+                paused = yield from self._run_tool_calls(
                     run, state, step_no, tool_calls, tool_index, messages=messages,
                 )
+                if paused:
+                    return
 
             # A run that ends without any text is not a success: record it as
             # 'no_answer' so the usage dashboard counts it with the failures.
@@ -642,6 +647,9 @@ class AgentRunner:
         Sequential on purpose: parallel execution is an easy follow-up but
         breaks the streaming UX. ``messages`` is the working history to append
         results to (None when resuming before the history is built).
+
+        Returns True if the run paused to wait for the user's approval; the
+        remaining calls then run when the run is resumed.
         """
         for call in tool_calls:
             yield {'type': 'stage', 'data': {
@@ -677,21 +685,42 @@ class AgentRunner:
                 result_payload = {'skipped': True, 'note': REPEAT_CALL_NOTE}
                 is_error = False
             else:
-                executed = True
-                state.seen_calls.append(sig)
-                try:
-                    ctx = ToolContext(
-                        user=run.user,
-                        conversation_id=str(run.conversation_id),
-                        run_id=str(run.id),
-                    )
-                    tool_result = _execute_tool(tool, prepared.arguments, ctx)
-                    result_payload = self._serialize_tool_result(tool_result)
+                arguments = prepared.arguments
+                declined_note = None
+                reason = approval_reason(tool, run)
+                if reason:
+                    step_key = _tool_step_key(step_no, call.id)
+                    action = PendingAction.objects.filter(run=run, step_key=step_key).first()
+                    if action is None or action.status == 'pending':
+                        if action is None:
+                            action = create_pending(
+                                run, step_key=step_key, call=call, arguments=arguments, reason=reason,
+                            )
+                        yield from self._pause_for_approval(run, action, tool)
+                        return True
+                    if action.status == 'approved':
+                        arguments = action.effective_arguments
+                    else:
+                        declined_note = EXPIRED_NOTE if action.status == 'expired' else DECLINED_NOTE
+                if declined_note:
+                    result_payload = {'declined': True, 'note': declined_note}
                     is_error = False
-                except Exception as exc:  # noqa: BLE001
-                    logger.exception('Tool %s failed: %s', call.name, exc)
-                    result_payload = {'error': str(exc) or 'Tool failed'}
-                    is_error = True
+                else:
+                    executed = True
+                    state.seen_calls.append(sig)
+                    try:
+                        ctx = ToolContext(
+                            user=run.user,
+                            conversation_id=str(run.conversation_id),
+                            run_id=str(run.id),
+                        )
+                        tool_result = _execute_tool(tool, arguments, ctx)
+                        result_payload = self._serialize_tool_result(tool_result)
+                        is_error = False
+                    except Exception as exc:  # noqa: BLE001
+                        logger.exception('Tool %s failed: %s', call.name, exc)
+                        result_payload = {'error': str(exc) or 'Tool failed'}
+                        is_error = True
             duration_ms = int((time.monotonic() - t0) * 1000)
 
             self._save_tool_step(
@@ -712,6 +741,26 @@ class AgentRunner:
                 'duration_ms': duration_ms,
                 'error': is_error,
             }}
+        return False
+
+    def _pause_for_approval(self, run: AgentRun, action, tool: AgentTool) -> Iterator[Dict[str, Any]]:
+        from django.utils import timezone
+
+        run.status = 'awaiting_approval'
+        run.heartbeat_at = timezone.now()
+        run.save(update_fields=['status', 'heartbeat_at'])
+        yield {'type': 'stage', 'data': {
+            'stage': 'approval', 'tool': tool.name, 'label': 'Waiting for your approval',
+        }}
+        yield approval_event(action, tool)
+        yield {'type': 'done', 'data': {
+            'status': 'awaiting_approval',
+            'run_id': str(run.id),
+            'action_id': str(action.id),
+            'prompt_tokens': run.total_prompt_tokens,
+            'completion_tokens': run.total_completion_tokens,
+            'cost_usd': str(run.total_cost_usd),
+        }}
 
     # ─── persistence ──────────────────────────────────────────────────
 

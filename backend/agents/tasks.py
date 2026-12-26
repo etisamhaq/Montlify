@@ -112,3 +112,15 @@ def cleanup_stuck_runs(self, *, older_than_minutes: int | None = None):
         finished_at=timezone.now(),
     )
     return {'resumed': resumed, 'marked_failed': fixed, 'cutoff': cutoff.isoformat()}
+
+
+@shared_task(bind=True, name='agents.tasks.expire_pending_approvals')
+def expire_pending_approvals(self):
+    """Expire approval requests nobody answered (default deny).
+
+    An action waiting longer than ``AGENTS_APPROVAL_TTL_MINUTES`` is marked
+    expired and never runs; its run is closed as cancelled.
+    """
+    from agents.services.approvals import expire_overdue
+
+    return expire_overdue()

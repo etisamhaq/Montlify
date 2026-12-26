@@ -175,3 +175,85 @@ test('labels a skipped repeat tool call in the agent flow', async () => {
   expect(step.status).toBe('complete');
   expect(step.durationMs).toBeUndefined();
 });
+
+const approval = {
+  action_id: 'a1',
+  run_id: 'r9',
+  conversation_id: 'cid-9',
+  tool: 'send_email',
+  tool_description: 'Send an email',
+  side_effect: 'send',
+  arguments: { to: 'landlord@example.com', body: 'Heater is broken' },
+  edited_arguments: null,
+  reason: 'tool',
+  reason_text: 'This action reaches outside Montlify.',
+  status: 'pending',
+  created_at: null,
+  expires_at: null,
+  decided_at: null,
+};
+
+test('pauses for approval, then approves and resumes the run', async () => {
+  const { agentsService } = require('../services/agents');
+  const decide = jest.spyOn(agentsService, 'decideApproval').mockResolvedValue({ ...approval, status: 'approved' });
+
+  (global.fetch as jest.Mock)
+    .mockResolvedValueOnce({
+      ok: true,
+      body: makeReadableStream([
+        frame('conversation', { id: 'cid-9', title: 'Email' }),
+        frame('run_start', { run_id: 'r9', conversation_id: 'cid-9', user_message_id: 'um-9' }),
+        frame('tool_call', { id: 'c1', name: 'send_email', arguments: approval.arguments }),
+        frame('approval_required', approval),
+        frame('done', { status: 'awaiting_approval', run_id: 'r9', action_id: 'a1' }),
+      ]),
+    })
+    .mockResolvedValueOnce({
+      ok: true,
+      body: makeReadableStream([
+        frame('run_start', { run_id: 'r9', conversation_id: 'cid-9', resumed: true }),
+        frame('tool_result', { id: 'c1', name: 'send_email', result: { sent: true }, duration_ms: 5, error: false }),
+        frame('message_start', { step: 2 }),
+        frame('token', { delta: 'Sent.' }),
+        frame('message_end', { message_id: 'am-9', has_tool_calls: false }),
+        frame('done', { status: 'completed', run_id: 'r9', final_output: 'Sent.' }),
+      ]),
+    });
+
+  const { result } = renderHook(() => useAgentChat());
+  act(() => {
+    result.current.sendMessage('email my landlord');
+  });
+
+  await waitFor(() => expect(result.current.status).toBe('awaiting_approval'), { timeout: 2000 });
+  expect(result.current.pendingApproval?.tool).toBe('send_email');
+
+  await act(async () => {
+    await result.current.respondToApproval('approve');
+  });
+
+  expect(decide).toHaveBeenCalledWith('a1', 'approve', undefined);
+  const resumeUrl = (global.fetch as jest.Mock).mock.calls[1][0];
+  expect(resumeUrl).toContain('/agents/chat/runs/r9/resume/');
+  await waitFor(() => expect(result.current.status).toBe('idle'), { timeout: 2000 });
+  expect(result.current.pendingApproval).toBeNull();
+  expect(result.current.messages[result.current.messages.length - 1].content).toBe('Sent.');
+  decide.mockRestore();
+});
+
+test('a budget stop ends the turn with the server message', async () => {
+  (global.fetch as jest.Mock).mockResolvedValueOnce({
+    ok: true,
+    body: makeReadableStream([
+      frame('run_start', { run_id: 'r10', conversation_id: 'c10', user_message_id: 'u10' }),
+      frame('error', { message: "You've used this month's AI budget for your plan.", code: 'budget_exceeded' }),
+      frame('done', { status: 'budget_exceeded', run_id: 'r10' }),
+    ]),
+  });
+  const { result } = renderHook(() => useAgentChat());
+  act(() => {
+    result.current.sendMessage('hi');
+  });
+  await waitFor(() => expect(result.current.status).toBe('error'), { timeout: 2000 });
+  expect(result.current.error).toContain("this month's AI budget");
+});

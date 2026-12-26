@@ -16,10 +16,18 @@ import {
   agentsService,
   AgentMessage,
   AgentStreamEvent,
+  PendingApproval,
   StreamSubscription,
 } from '../services/agents';
 
-export type ChatStatus = 'idle' | 'connecting' | 'streaming' | 'thinking' | 'error';
+export type ChatStatus =
+  | 'idle'
+  | 'connecting'
+  | 'streaming'
+  | 'thinking'
+  // The run paused until the user approves or declines a tool call.
+  | 'awaiting_approval'
+  | 'error';
 
 export interface ToolInvocation {
   id: string;
@@ -61,6 +69,8 @@ interface ChatState {
    * turns). Steps with text carry their usage on the message itself.
    */
   liveUsage: { prompt: number; completion: number; cost: number };
+  /** A tool call the current run is waiting on the user to approve. */
+  pendingApproval: PendingApproval | null;
 }
 
 type Action =
@@ -70,7 +80,9 @@ type Action =
   | { type: 'event'; event: AgentStreamEvent }
   | { type: 'stream_error'; message: string }
   | { type: 'stream_done' }
-  | { type: 'set_title'; title: string };
+  | { type: 'set_title'; title: string }
+  | { type: 'restore_approval'; approval: PendingApproval }
+  | { type: 'approval_decided' };
 
 const initialState: ChatState = {
   conversationId: null,
@@ -84,6 +96,7 @@ const initialState: ChatState = {
   error: null,
   lastRunId: null,
   liveUsage: { prompt: 0, completion: 0, cost: 0 },
+  pendingApproval: null,
 };
 
 /**
@@ -154,7 +167,14 @@ function reducer(state: ChatState, action: Action): ChatState {
         availableTools: [],
         status: 'connecting',
         error: null,
+        // Sending a new message declines whatever was waiting (server-side).
+        pendingApproval: null,
       };
+    case 'restore_approval':
+      return { ...state, pendingApproval: action.approval, status: 'awaiting_approval' };
+    case 'approval_decided':
+      // The resumed run streams into the same turn.
+      return { ...state, pendingApproval: null, status: 'connecting', error: null };
     case 'set_title':
       return { ...state, conversationTitle: action.title };
     case 'stream_error':
@@ -164,9 +184,10 @@ function reducer(state: ChatState, action: Action): ChatState {
         ...state,
         // Don't clobber an error that the stream already surfaced (the SSE
         // `error`/`done:failed` events fire just before onComplete).
-        status: state.status === 'error' ? 'error' : 'idle',
+        status:
+          state.status === 'error' || state.status === 'awaiting_approval' ? state.status : 'idle',
         streamingText: '',
-        toolInvocations: [],
+        toolInvocations: state.status === 'awaiting_approval' ? state.toolInvocations : [],
       };
     case 'event':
       return applyEvent(state, action.event);
@@ -309,8 +330,15 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
         }),
       };
     }
+    case 'approval_required': {
+      const data = event.data as PendingApproval;
+      return { ...state, pendingApproval: data };
+    }
     case 'done': {
       const data = event.data as { status: string; final_output?: string };
+      if (data.status === 'awaiting_approval') {
+        return { ...state, status: 'awaiting_approval', streamingText: '' };
+      }
       // These end without an answer; the preceding `error` event explains why.
       const endedWithError = ['failed', 'budget_exceeded'].includes(data.status);
       return {
@@ -363,6 +391,15 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
           title: data.title || 'Chat',
           messages: data.messages || [],
         });
+        // A run in this chat may still be waiting for approval.
+        try {
+          const pending = await agentsService.listApprovals({ conversation: data.id });
+          if (!cancelled && pending.results.length > 0) {
+            dispatch({ type: 'restore_approval', approval: pending.results[0] });
+          }
+        } catch {
+          /* approvals are optional for showing the chat */
+        }
       } catch (err: any) {
         if (cancelled) return;
         dispatch({
@@ -436,6 +473,34 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
     [state.conversationId, state.status, agentId]
   );
 
+  /**
+   * Approve (optionally with edited arguments) or decline the pending tool
+   * call, then continue the run; its events stream into the current turn.
+   */
+  const respondToApproval = useCallback(
+    async (decision: 'approve' | 'deny', args?: Record<string, any>) => {
+      const approval = state.pendingApproval;
+      if (!approval) return;
+      try {
+        await agentsService.decideApproval(approval.action_id, decision, args);
+      } catch (err: any) {
+        dispatch({
+          type: 'stream_error',
+          message: err?.response?.data?.detail || err?.message || 'Could not save your decision',
+        });
+        return;
+      }
+      dispatch({ type: 'approval_decided' });
+      subscriptionRef.current?.cancel();
+      subscriptionRef.current = agentsService.streamResume(approval.run_id, {
+        onEvent: (event) => dispatch({ type: 'event', event }),
+        onError: (err) => dispatch({ type: 'stream_error', message: err.message || 'Stream error' }),
+        onComplete: () => dispatch({ type: 'stream_done' }),
+      });
+    },
+    [state.pendingApproval]
+  );
+
   const startNewChat = useCallback(() => {
     subscriptionRef.current?.cancel();
     subscriptionRef.current = null;
@@ -470,6 +535,7 @@ export function useAgentChat(options: UseAgentChatOptions = {}) {
       state.status === 'connecting',
     sendMessage,
     cancel,
+    respondToApproval,
     startNewChat,
     renameConversation,
   };

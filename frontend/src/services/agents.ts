@@ -176,6 +176,24 @@ export interface WorkflowRun {
   error_message?: string;
 }
 
+/** A tool call waiting for the user's approval (see backend services/approvals.py). */
+export interface PendingApproval {
+  action_id: string;
+  run_id: string;
+  conversation_id: string;
+  tool: string;
+  tool_description: string;
+  side_effect: 'none' | 'write' | 'send';
+  arguments: Record<string, any>;
+  edited_arguments: Record<string, any> | null;
+  reason: 'tool' | 'untrusted_content' | string;
+  reason_text: string;
+  status: 'pending' | 'approved' | 'denied' | 'expired';
+  created_at: string | null;
+  expires_at: string | null;
+  decided_at: string | null;
+}
+
 /* ─── SSE event shapes (server → client) ───────────────────────────────── */
 
 export type AgentStreamEventType =
@@ -189,6 +207,10 @@ export type AgentStreamEventType =
   | 'tool_result'
   | 'done'
   | 'error'
+  // A risky tool call is waiting for the user's OK (the run pauses).
+  | 'approval_required'
+  // Spend caps that apply to this run.
+  | 'budget'
   // Workflow events
   | 'workflow_start'
   | 'workflow_step_start'
@@ -283,9 +305,31 @@ export const agentsService = {
     comment?: string;
   }) => apiClient.post(`${CHAT_BASE}/ratings/`, params),
 
+  /* Approvals */
+  listApprovals: (params: { conversation?: string; status?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.conversation) query.set('conversation', params.conversation);
+    if (params.status) query.set('status', params.status);
+    const qs = query.toString();
+    return apiClient.get<{ results: PendingApproval[] }>(
+      `${CHAT_BASE}/approvals/${qs ? `?${qs}` : ''}`
+    );
+  },
+
+  decideApproval: (
+    actionId: string,
+    decision: 'approve' | 'deny',
+    args?: Record<string, any>
+  ) =>
+    apiClient.post<PendingApproval>(`${CHAT_BASE}/approvals/${actionId}/`, {
+      decision,
+      ...(args ? { arguments: args } : {}),
+    }),
+
   /* Streaming endpoints (SSE) — return a controllable subscription. */
   streamChat,
   streamWorkflow,
+  streamResume,
 };
 
 /* ─── Streaming helpers ────────────────────────────────────────────────── */
@@ -334,6 +378,11 @@ export function streamChat(
   handlers: StreamHandlers = {}
 ): StreamSubscription {
   return _stream(`${STREAM_API_URL}/agents/chat/stream/`, params, handlers);
+}
+
+/** Continue a run that paused for approval, once the action is decided. */
+export function streamResume(runId: string, handlers: StreamHandlers = {}): StreamSubscription {
+  return _stream(`${STREAM_API_URL}/agents/chat/runs/${runId}/resume/`, {}, handlers);
 }
 
 export function streamWorkflow(

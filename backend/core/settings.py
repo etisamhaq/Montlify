@@ -458,6 +458,9 @@ AGENTS_RUN_MAX_SECONDS = int(os.getenv('AGENTS_RUN_MAX_SECONDS', '240'))
 # Circuit breaker: stop all agent runs for the rest of the UTC day once total
 # agent spend reaches this. 0 disables it.
 AGENTS_GLOBAL_DAILY_BUDGET_USD = float(os.getenv('AGENTS_GLOBAL_DAILY_BUDGET_USD', '5.00'))
+# Approvals: how long a risky tool call waits for the user's OK before it
+# expires (and is treated as declined). Checked by the frequent cron job.
+AGENTS_APPROVAL_TTL_MINUTES = int(os.getenv('AGENTS_APPROVAL_TTL_MINUTES', '1440'))
 
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
