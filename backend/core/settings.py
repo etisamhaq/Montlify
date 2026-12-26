@@ -427,6 +427,14 @@ AGENTS_HISTORY_MAX_MESSAGES = int(os.getenv('AGENTS_HISTORY_MAX_MESSAGES', '20')
 AGENTS_HISTORY_SUMMARY_BATCH = int(os.getenv('AGENTS_HISTORY_SUMMARY_BATCH', '10'))
 AGENTS_HISTORY_MAX_CHARS = int(os.getenv('AGENTS_HISTORY_MAX_CHARS', '24000'))
 AGENTS_HISTORY_TOOL_RESULT_CHARS = int(os.getenv('AGENTS_HISTORY_TOOL_RESULT_CHARS', '1500'))
+# Tool results inside one run: the newest batch is sent up to
+# AGENTS_TOOL_RESULT_MAX_CHARS, results the model already read are shortened to
+# AGENTS_TOOL_RESULT_OLD_CHARS on later steps.
+AGENTS_TOOL_RESULT_MAX_CHARS = int(os.getenv('AGENTS_TOOL_RESULT_MAX_CHARS', '8000'))
+AGENTS_TOOL_RESULT_OLD_CHARS = int(os.getenv('AGENTS_TOOL_RESULT_OLD_CHARS', '2000'))
+# When every LLM provider is rate-limited and asks for a wait of at most this
+# many seconds, wait once and retry. 0 disables the retry.
+AGENTS_RATE_LIMIT_MAX_WAIT_S = float(os.getenv('AGENTS_RATE_LIMIT_MAX_WAIT_S', '8'))
 
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the

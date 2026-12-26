@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import json
 import logging
+import random
+import re
 import time
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -586,11 +588,66 @@ _PROVIDER_CLASSES: Dict[str, type] = {
 }
 
 
+_WAIT_RE = re.compile(r'(?:try again in|retry[- ]after[:\s]*)\s*(?:(\d+)m)?\s*(\d+(?:\.\d+)?)\s*(ms|s)?', re.I)
+
+
+def is_rate_limit_error(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return '429' in text or 'rate limit' in text or 'rate_limit' in text or 'too many requests' in text
+
+
+def rate_limit_wait_seconds(exc: BaseException) -> Optional[float]:
+    """How long the provider asked us to wait, if the error says so.
+
+    Groq puts it in the message ("Please try again in 1.53s", "in 2m3.5s");
+    other providers send a Retry-After header, which the SDKs copy into the
+    exception's ``response``.
+    """
+    response = getattr(exc, 'response', None)
+    headers = getattr(response, 'headers', None)
+    if headers is not None:
+        try:
+            value = headers.get('retry-after')
+            if value is not None:
+                return max(0.0, float(value))
+        except (TypeError, ValueError):
+            pass
+    match = _WAIT_RE.search(str(exc))
+    if not match:
+        return None
+    minutes = int(match.group(1) or 0)
+    amount = float(match.group(2))
+    if (match.group(3) or 's').lower() == 'ms':
+        amount /= 1000.0
+    return minutes * 60 + amount
+
+
+def _retry_delay(exc: BaseException) -> Optional[float]:
+    """Seconds to wait before one more pass over the chain, or None to give up.
+
+    Only short waits are worth it inside a chat request: a "tokens per day"
+    limit that resets in 20 minutes should fail fast with a clear message.
+    """
+    if not is_rate_limit_error(exc):
+        return None
+    max_wait = float(getattr(settings, 'AGENTS_RATE_LIMIT_MAX_WAIT_S', 8))
+    if max_wait <= 0:
+        return None
+    wait = rate_limit_wait_seconds(exc)
+    if wait is None:
+        wait = 2.0
+    if wait > max_wait:
+        return None
+    return wait + random.uniform(0, 0.5)
+
+
 class LLMRouter:
     """Tries each provider in order and falls back on transient failures.
 
-    The router does *not* retry the same provider — each provider is
-    expected to handle its own retries (Groq does so via the api-key pool).
+    The router does not retry a provider straight away; each provider handles
+    its own retries (Groq does so via the api-key pool). When every provider
+    in the chain is rate-limited and the wait they ask for is short, the
+    router waits (with jitter) and makes one more pass over the chain.
     """
 
     def __init__(self, chain: Optional[Iterable[str]] = None) -> None:
@@ -620,22 +677,28 @@ class LLMRouter:
         return chain
 
     def chat(self, **kwargs) -> LLMResponse:
-        last_exc: Optional[Exception] = None
         chain = self.configured_chain()
         if not chain:
             raise LLMError('No LLM providers are configured')
-        for provider in chain:
-            try:
-                t0 = time.monotonic()
-                res = provider.chat(**kwargs)
-                logger.info(
-                    'LLM chat ok provider=%s model=%s ms=%d',
-                    provider.name, res.model, int((time.monotonic() - t0) * 1000),
-                )
-                return res
-            except Exception as exc:
-                logger.warning('LLM provider %s failed: %s', provider.name, exc)
-                last_exc = exc
+        last_exc: Optional[Exception] = None
+        for attempt in range(2):
+            for provider in chain:
+                try:
+                    t0 = time.monotonic()
+                    res = provider.chat(**kwargs)
+                    logger.info(
+                        'LLM chat ok provider=%s model=%s ms=%d',
+                        provider.name, res.model, int((time.monotonic() - t0) * 1000),
+                    )
+                    return res
+                except Exception as exc:
+                    logger.warning('LLM provider %s failed: %s', provider.name, exc)
+                    last_exc = exc
+            delay = _retry_delay(last_exc) if attempt == 0 else None
+            if delay is None:
+                break
+            logger.info('All LLM providers rate-limited; retrying in %.1fs', delay)
+            time.sleep(delay)
         raise LLMError(f'All LLM providers failed: {last_exc}')
 
     def stream_chat(self, **kwargs) -> Iterator[LLMStreamEvent]:
@@ -643,23 +706,29 @@ class LLMRouter:
         if not chain:
             raise LLMError('No LLM providers are configured')
         last_exc: Optional[Exception] = None
-        for provider in chain:
-            yielded = False
-            try:
-                for evt in provider.stream_chat(**kwargs):
-                    yielded = True
-                    yield evt
-                return
-            except Exception as exc:
-                logger.warning('LLM stream provider %s failed: %s', provider.name, exc)
-                last_exc = exc
-                # We can only fall back to the next provider if this one hadn't
-                # streamed anything yet; otherwise the client already has a
-                # partial answer and restarting would duplicate/garble it.
-                if yielded:
-                    yield LLMStreamEvent(type='error', error=str(exc))
+        for attempt in range(2):
+            for provider in chain:
+                yielded = False
+                try:
+                    for evt in provider.stream_chat(**kwargs):
+                        yielded = True
+                        yield evt
                     return
-                # else: loop to the next provider in the fallback chain.
+                except Exception as exc:
+                    logger.warning('LLM stream provider %s failed: %s', provider.name, exc)
+                    last_exc = exc
+                    # We can only fall back to the next provider if this one hadn't
+                    # streamed anything yet; otherwise the client already has a
+                    # partial answer and restarting would duplicate/garble it.
+                    if yielded:
+                        yield LLMStreamEvent(type='error', error=str(exc))
+                        return
+                    # else: loop to the next provider in the fallback chain.
+            delay = _retry_delay(last_exc) if attempt == 0 else None
+            if delay is None:
+                break
+            logger.info('All LLM stream providers rate-limited; retrying in %.1fs', delay)
+            time.sleep(delay)
         yield LLMStreamEvent(type='error', error=f'All LLM providers failed: {last_exc}')
 
 

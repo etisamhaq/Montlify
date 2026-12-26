@@ -117,3 +117,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # The MFA requirement for privileged actions is covered by dedicated tests
 # that switch this back on.
 RBAC_REQUIRE_MFA = False
+
+# Don't sleep on simulated rate limits; tests that cover the retry set it.
+AGENTS_RATE_LIMIT_MAX_WAIT_S = 0

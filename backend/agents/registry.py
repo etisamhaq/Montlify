@@ -32,7 +32,7 @@ from typing import Any, Callable, Dict, List, Optional
 # call on a type mismatch ("expected integer, but got string"), which surfaces to
 # the user as a generic failure. We widen these types to also accept ``string`` so
 # the call passes validation; the value is coerced back to its real type before
-# the handler runs (see ``runner._coerce_tool_args``).
+# the handler runs (see ``services.tool_guard.coerce_arguments``).
 _WIDEN_TYPES = {'integer', 'number', 'boolean'}
 
 

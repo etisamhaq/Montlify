@@ -44,6 +44,7 @@ from ..models import AgentRun, AgentRunStep, Conversation, Message
 from ..registry import AgentTool, ToolContext, registry
 from .history import build_history
 from .moderation import detect_prompt_injection, moderate_input
+from .tool_guard import invalid_arguments_result, prepare_arguments
 
 logger = logging.getLogger(__name__)
 
@@ -186,53 +187,44 @@ REPEAT_CALL_NOTE = (
 )
 
 
-def _coerce_tool_args(tool: AgentTool, args: Dict[str, Any]) -> Dict[str, Any]:
-    """Coerce string-encoded numbers/booleans to their declared JSON-Schema type.
-
-    Groq's Llama models often emit integer/number/boolean arguments as strings
-    (``"5"``, ``"true"``). We widen the schema so Groq accepts them (see
-    ``registry._relax_schema_types``); here we convert them back so the tool
-    handler receives the real Python type instead of a string.
-    """
-    props = (tool.parameters or {}).get('properties') or {}
-    out: Dict[str, Any] = {}
-    for key, value in (args or {}).items():
-        spec = props.get(key) or {}
-        types = spec.get('type')
-        wanted = types if isinstance(types, list) else [types]
-        if isinstance(value, str):
-            try:
-                if 'integer' in wanted:
-                    out[key] = int(value.strip())
-                    continue
-                if 'number' in wanted:
-                    out[key] = float(value.strip())
-                    continue
-                if 'boolean' in wanted:
-                    low = value.strip().lower()
-                    if low in ('true', 'false'):
-                        out[key] = low == 'true'
-                        continue
-            except (ValueError, AttributeError):
-                pass  # leave the original string; let the handler/MCP decide
-        out[key] = value
-    return out
-
-
 def _execute_tool(tool: AgentTool, args: Dict[str, Any], ctx: ToolContext) -> Any:
     """Execute a tool through the in-process FastMCP server.
 
     This is a real (in-memory) MCP round-trip: the agent asks the MCP server to
-    run the tool by name and returns its result. Timeouts are enforced by the
-    bridge's background-loop future.
+    run the tool by name and returns its result. ``args`` must already be
+    validated (see ``tool_guard.prepare_arguments``). Timeouts are enforced by
+    the bridge's background-loop future.
     """
     from .mcp_bridge import call_tool
 
-    coerced = _coerce_tool_args(tool, dict(args or {}))
     try:
-        return call_tool(tool.name, coerced, timeout=tool.timeout_s)
+        return call_tool(tool.name, dict(args or {}), timeout=tool.timeout_s)
     except FuturesTimeoutError as exc:
         raise TimeoutError(f'Tool {tool.name} exceeded {tool.timeout_s}s timeout') from exc
+
+
+def _truncate_text(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return f'{text[:limit]}… [truncated {len(text) - limit} chars]'
+
+
+def _tool_message_content(result_payload: Any) -> str:
+    """The tool result as the model sees it, capped so one large page or
+    search dump can't crowd out the rest of the context."""
+    limit = int(getattr(settings, 'AGENTS_TOOL_RESULT_MAX_CHARS', 8000))
+    return _truncate_text(json.dumps(result_payload, default=str), max(500, limit))
+
+
+def _compact_older_tool_results(messages: List[Dict[str, Any]], keep_from: int) -> None:
+    """Shorten tool results that came before ``keep_from`` (an index into
+    ``messages``). The model has already read them, and long contexts make
+    models less reliable ("context rot"), so later steps see a short version.
+    """
+    limit = max(200, int(getattr(settings, 'AGENTS_TOOL_RESULT_OLD_CHARS', 2000)))
+    for m in messages[:keep_from]:
+        if m.get('role') == 'tool' and len(m.get('content') or '') > limit:
+            m['content'] = _truncate_text(m['content'], limit)
 
 
 def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> List[AgentTool]:
@@ -354,6 +346,8 @@ class AgentRunner:
         steps_done = 0
         final_text = ''
         seen_calls: List[Tuple[str, frozenset]] = []
+        invalid_calls: Dict[str, int] = {}
+        last_batch_start = 0
         provider_name = ''
         model_name = ''
 
@@ -391,6 +385,9 @@ class AgentRunner:
                     'step': steps_done,
                     'label': 'Thinking' if steps_done == 1 else 'Reviewing tool results',
                 }}
+
+                # Earlier steps' tool results were already read: shorten them.
+                _compact_older_tool_results(messages, last_batch_start)
 
                 content_buf: List[str] = []
                 tool_calls: List[ToolCall] = []
@@ -494,6 +491,7 @@ class AgentRunner:
                 }}
 
                 # Append model message to working history.
+                last_batch_start = len(messages)
                 messages.append(_model_message_to_dict(
                     content=content_text, tool_calls=tool_calls,
                 ))
@@ -519,14 +517,23 @@ class AgentRunner:
                     tool = tool_index.get(call.name)
                     t0 = time.monotonic()
                     sig = _call_signature(call.name, call.arguments)
-                    if tool is not None and _is_repeat(sig, seen_calls):
+                    prepared = prepare_arguments(tool, call.arguments) if tool is not None else None
+                    if tool is None:
+                        result_payload = {'error': f'Unknown tool: {call.name}'}
+                        is_error = True
+                    elif not prepared.ok:
+                        # Tell the model exactly what was wrong; it may fix the
+                        # call once, after that it should answer without it.
+                        invalid_calls[call.name] = invalid_calls.get(call.name, 0) + 1
+                        result_payload = invalid_arguments_result(
+                            tool, prepared, retry_allowed=invalid_calls[call.name] <= 1,
+                        )
+                        is_error = True
+                    elif _is_repeat(sig, seen_calls):
                         # Near-duplicate of an earlier call: don't spend time
                         # and tokens running it again.
                         result_payload = {'skipped': True, 'note': REPEAT_CALL_NOTE}
                         is_error = False
-                    elif tool is None:
-                        result_payload = {'error': f'Unknown tool: {call.name}'}
-                        is_error = True
                     else:
                         try:
                             ctx = ToolContext(
@@ -535,7 +542,7 @@ class AgentRunner:
                                 run_id=str(run.id),
                             )
                             seen_calls.append(sig)
-                            tool_result = _execute_tool(tool, call.arguments, ctx)
+                            tool_result = _execute_tool(tool, prepared.arguments, ctx)
                             result_payload = self._serialize_tool_result(tool_result)
                             is_error = False
                         except Exception as exc:  # noqa: BLE001
@@ -562,7 +569,7 @@ class AgentRunner:
                         'role': 'tool',
                         'tool_call_id': call.id,
                         'name': call.name,
-                        'content': json.dumps(result_payload, default=str)[:50000],
+                        'content': _tool_message_content(result_payload),
                     })
                     yield {'type': 'tool_result', 'data': {
                         'id': call.id,
