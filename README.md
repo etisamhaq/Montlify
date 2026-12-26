@@ -1,8 +1,14 @@
 # Montlify — open-source agentic AI platform
 
-**[Live demo → montlify.com](https://www.montlify.com)** · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+**[Live demo → montlify.com](https://www.montlify.com)** · [Watch the 35-second demo video](https://www.youtube.com/watch?v=MBTz4eSRZwk) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Good first issues](https://github.com/etisamhaq/Montlify/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
 
 ![Montlify home page: AI agents that get the work done](docs/assets/screenshots/home.jpg)
+
+### ▶️ See it in action
+
+[![Watch the Montlify demo: an AI agent works through a goal step by step (35 seconds)](https://img.youtube.com/vi/MBTz4eSRZwk/maxresdefault.jpg)](https://www.youtube.com/watch?v=MBTz4eSRZwk)
+
+*A 35-second tour: a real agent run, step by step, plus the ready-made agents and 30+ tools. [Watch on YouTube](https://www.youtube.com/watch?v=MBTz4eSRZwk).*
 
 <table>
   <tr>
@@ -25,7 +31,7 @@
 
 Montlify lets you build **AI agents that get work done**. Give an agent a role, the tools it may use, and a goal. It plans the steps, searches the live web with citations, calls the tools it needs (30+ built in, exposed through an in-process MCP server), and shows every step as it works. Every run is saved with its steps, tokens and cost.
 
-Use the hosted version at [montlify.com](https://www.montlify.com) (free plan; Pro is $12/month), or self-host it with Docker. Built with Django REST Framework and React; Groq (`openai/gpt-oss-120b`) by default, with optional OpenAI, Anthropic and Ollama fallbacks for agents.
+Use the hosted version at [montlify.com](https://www.montlify.com) (free plan; Pro is $12/month), or self-host it with Docker. Built with Django REST Framework and React; Groq (`openai/gpt-oss-120b`) by default, with OpenRouter's free models as the automatic fallback and optional OpenAI, Anthropic and Ollama providers for agents.
 
 **Where it's going:** personal agents that know you: they answer from your own files, remember your preferences, connect to Gmail and Google Calendar, and run daily routines for you. See the [roadmap](#-roadmap); every item is an open issue you can help build.
 
