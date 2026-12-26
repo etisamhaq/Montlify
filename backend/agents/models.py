@@ -1180,6 +1180,8 @@ class AgentRun(models.Model):
         ('cancelled', 'cancelled'),
         # Finished its steps without writing an answer.
         ('no_answer', 'no_answer'),
+        # Stopped by a spend cap (run, monthly or platform budget).
+        ('budget_exceeded', 'budget_exceeded'),
     )
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -1236,6 +1238,10 @@ class AgentRun(models.Model):
             self.error_message = error
         self.finished_at = timezone.now()
         self.save(update_fields=['status', 'error_message', 'finished_at'])
+        # The run's cost now counts towards the user's monthly budget.
+        from accounts.budget import invalidate_spend
+
+        invalidate_spend(self.user)
 
 
 class AgentRunStep(models.Model):

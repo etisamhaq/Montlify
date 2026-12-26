@@ -264,3 +264,18 @@ def test_empty_database_returns_zeros():
     assert data['summary']['tool_runs'] == 0 and data['summary']['total_cost_usd'] == 0
     assert data['tools'] == [] and data['users'] == [] and data['agent_models'] == []
     assert len(data['daily']) == 8
+
+
+@pytest.mark.django_db
+def test_tool_call_refused_when_monthly_budget_is_used_up(auth_client, user, tool, settings):
+    """#21: tools share the monthly AI budget with agents."""
+    from django.core.cache import cache
+
+    settings.AI_FREE_MONTHLY_BUDGET_USD = 0.01
+    cache.clear()
+    ToolUsage.objects.create(user=user, tool=tool, input_data={}, cost_usd=Decimal('0.02'))
+    resp = auth_client.post('/api/tools/paraphrase/', {'text': 'Make this better.', 'mode': 'standard'},
+                            format='json')
+    assert resp.status_code == 429
+    assert resp.json()['code'] == 'budget_exceeded'
+    cache.clear()

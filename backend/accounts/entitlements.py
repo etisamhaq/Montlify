@@ -30,6 +30,8 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'agents_daily_runs': int(getattr(settings, 'AGENTS_FREE_TIER_DAILY_LIMIT', 50)),
             'agents_max_agents': int(getattr(settings, 'AGENTS_MAX_AGENTS_FREE', 20)),
             'community_daily_posts': 3,
+            # Dollar cap on AI spend (agents + tools) per calendar month.
+            'ai_monthly_budget_usd': float(getattr(settings, 'AI_FREE_MONTHLY_BUDGET_USD', 1.0)),
         },
         PRO: {
             'premium_tools': True,
@@ -37,6 +39,7 @@ def _plans() -> Dict[str, Dict[str, Any]]:
             'agents_daily_runs': int(getattr(settings, 'AGENTS_PRO_TIER_DAILY_LIMIT', 500)),
             'agents_max_agents': int(getattr(settings, 'AGENTS_MAX_AGENTS_PRO', 100)),
             'community_daily_posts': None,  # unlimited
+            'ai_monthly_budget_usd': float(getattr(settings, 'AI_PRO_MONTHLY_BUDGET_USD', 10.0)),
         },
     }
 
@@ -60,6 +63,6 @@ def has_feature(user, feature: str) -> bool:
     return bool(features_for(user).get(feature))
 
 
-def feature_limit(user, feature: str) -> Optional[int]:
+def feature_limit(user, feature: str) -> Optional[float]:
     """Numeric limit for ``feature``; ``None`` means unlimited."""
     return features_for(user).get(feature)

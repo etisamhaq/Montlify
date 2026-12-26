@@ -37,6 +37,7 @@ import {
   AgentConversation,
   AgentMessage,
   AgentTool,
+  AgentUsage,
 } from '../services/agents';
 
 const AgentPage: React.FC = () => {
@@ -555,6 +556,40 @@ const RailTab: React.FC<{
   </button>
 );
 
+/** This month's AI spend against the plan's budget (agents + tools). */
+const MonthlyBudget: React.FC<{ usage: AgentUsage }> = ({ usage }) => {
+  const budget = parseFloat(usage.monthly_budget_usd || '0');
+  const spent = parseFloat(usage.monthly_spend_usd || '0');
+  const pct = budget > 0 ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+  return (
+    <div className="mt-3">
+      <div className="flex items-center justify-between mb-1.5">
+        <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+          AI budget this month
+        </span>
+        <span
+          className={`text-xs font-medium ${
+            usage.budget_exceeded ? 'text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300'
+          }`}
+        >
+          ${spent.toFixed(4)} / ${budget.toFixed(2)}
+        </span>
+      </div>
+      <div className="h-1.5 w-full rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
+        <div
+          className={`h-full rounded-full ${pct >= 100 ? 'bg-red-500' : 'bg-primary-500'}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+        {usage.budget_exceeded
+          ? 'Budget used up — resets on the 1st of next month.'
+          : `${pct}% used · resets on the 1st of next month`}
+      </p>
+    </div>
+  );
+};
+
 const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat }) => {
   const queryClient = useQueryClient();
   const usageQ = useQuery({
@@ -613,6 +648,7 @@ const RunDetails: React.FC<{ chat: ReturnType<typeof useAgentChat> }> = ({ chat 
               ? `${usage.daily_run_remaining} left today${usage.is_pro ? '' : ' · resets at midnight UTC'}`
               : 'Daily limit reached — resets at midnight UTC.'}
           </p>
+          {usage.monthly_budget_usd && <MonthlyBudget usage={usage} />}
         </div>
       )}
 

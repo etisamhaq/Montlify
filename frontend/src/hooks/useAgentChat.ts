@@ -97,6 +97,8 @@ function humanizeStreamError(raw: string): string {
   try {
     const parsed = JSON.parse(text);
     if (parsed && typeof parsed === 'object') {
+      // Our own spend-limit message is already user-facing.
+      if (parsed.code === 'budget_exceeded' && parsed.detail) return parsed.detail;
       text = parsed.detail || parsed.message || parsed.error || text;
     }
   } catch {
@@ -309,9 +311,11 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
     }
     case 'done': {
       const data = event.data as { status: string; final_output?: string };
+      // These end without an answer; the preceding `error` event explains why.
+      const endedWithError = ['failed', 'budget_exceeded'].includes(data.status);
       return {
         ...state,
-        status: data.status === 'failed' ? 'error' : 'idle',
+        status: endedWithError ? 'error' : 'idle',
         streamingText: '',
         flowSteps: state.flowSteps.map((s) =>
           s.status === 'active' ? { ...s, status: 'complete' as const } : s

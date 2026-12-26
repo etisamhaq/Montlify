@@ -444,6 +444,21 @@ AGENTS_RESUME_BATCH = int(os.getenv('AGENTS_RESUME_BATCH', '2'))
 AGENTS_MAX_RESUMES = int(os.getenv('AGENTS_MAX_RESUMES', '1'))
 AGENTS_RESUME_MAX_AGE_HOURS = float(os.getenv('AGENTS_RESUME_MAX_AGE_HOURS', '12'))
 
+# Spend limits (accounts/budget.py). Each plan has a monthly AI budget in USD
+# covering agent runs and tool calls; 0 means no budget.
+AI_FREE_MONTHLY_BUDGET_USD = float(os.getenv('AI_FREE_MONTHLY_BUDGET_USD', '1.00'))
+AI_PRO_MONTHLY_BUDGET_USD = float(os.getenv('AI_PRO_MONTHLY_BUDGET_USD', '10.00'))
+AI_SPEND_CACHE_SECONDS = int(os.getenv('AI_SPEND_CACHE_SECONDS', '60'))
+# Caps on one agent run. When the next LLM call could cross a cap, the agent is
+# asked for its final answer instead; if even that doesn't fit, the run stops
+# with status 'budget_exceeded'. 0 disables a cap.
+AGENTS_RUN_MAX_TOKENS = int(os.getenv('AGENTS_RUN_MAX_TOKENS', '60000'))
+AGENTS_RUN_MAX_COST_USD = float(os.getenv('AGENTS_RUN_MAX_COST_USD', '0.05'))
+AGENTS_RUN_MAX_SECONDS = int(os.getenv('AGENTS_RUN_MAX_SECONDS', '240'))
+# Circuit breaker: stop all agent runs for the rest of the UTC day once total
+# agent spend reaches this. 0 disables it.
+AGENTS_GLOBAL_DAILY_BUDGET_USD = float(os.getenv('AGENTS_GLOBAL_DAILY_BUDGET_USD', '5.00'))
+
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
 # always-available fallback.

@@ -44,6 +44,7 @@ from ..models import AgentRun, AgentRunStep, Conversation, Message
 from ..registry import AgentTool, ToolContext, registry
 from .history import build_history
 from .moderation import detect_prompt_injection, moderate_input
+from .budget_guard import FINAL_ANSWER_MAX_TOKENS, RunBudget, estimate_prompt_tokens
 from .tool_guard import invalid_arguments_result, prepare_arguments
 
 logger = logging.getLogger(__name__)
@@ -441,6 +442,9 @@ class AgentRunner:
         final_text = ''
 
         try:
+            budget = RunBudget(run)
+            yield {'type': 'budget', 'data': budget.limits()}
+
             if resuming:
                 step_no, pending = self._unfinished_tool_calls(run)
                 if pending:
@@ -482,6 +486,25 @@ class AgentRunner:
                 # the run ends with a reply built from what was gathered instead
                 # of "[Agent reached max steps ...]".
                 last_step = step_no == self.max_steps and step_no > 1
+                max_tokens = 2048
+
+                # Spend caps: may turn this step into the final answer, or stop.
+                decision = budget.check(
+                    prompt_tokens=estimate_prompt_tokens(messages, None if last_step else tool_schemas),
+                    final_prompt_tokens=estimate_prompt_tokens(messages, None),
+                    max_tokens=max_tokens,
+                    provider=state.provider or settings.AGENTS_DEFAULT_PROVIDER,
+                    model=state.model or settings.AGENTS_PLANNER_MODEL,
+                    can_finalize=not last_step,
+                )
+                if decision.action == 'stop':
+                    yield from self._stop_for_budget(run, decision)
+                    return
+                forced_final = decision.action == 'finalize'
+                if forced_final:
+                    last_step = True
+                    max_tokens = FINAL_ANSWER_MAX_TOKENS
+
                 if last_step and tool_schemas:
                     messages.append({'role': 'system', 'content': FINAL_STEP_PROMPT})
                 step_messages = _flatten_tool_history(messages) if last_step else messages
@@ -494,7 +517,7 @@ class AgentRunner:
                     for evt in self.router.stream_chat(
                         messages=step_messages, tools=step_tools,
                         tool_choice=tool_choice,
-                        temperature=temperature, max_tokens=2048,
+                        temperature=temperature, max_tokens=max_tokens,
                     ):
                         if evt.type == 'delta':
                             content_buf.append(evt.delta)
@@ -514,7 +537,7 @@ class AgentRunner:
                     res = self.router.chat(
                         messages=step_messages, tools=step_tools,
                         tool_choice=tool_choice,
-                        temperature=temperature, max_tokens=2048,
+                        temperature=temperature, max_tokens=max_tokens,
                     )
                     content_buf.append(res.content)
                     tool_calls = res.tool_calls
@@ -524,7 +547,7 @@ class AgentRunner:
                     state.model = res.model
 
                 content_text = ''.join(content_buf)
-                if last_step and tool_calls and content_text.strip():
+                if last_step and tool_calls and (content_text.strip() or forced_final):
                     tool_calls = []  # the model ignored tool_choice='none'; keep its text
 
                 assistant_msg, step_cost = self._save_llm_step(
@@ -590,6 +613,19 @@ class AgentRunner:
             info = _classify_error(exc)
             yield {'type': 'error', 'data': {'message': info['message'], 'code': info['code']}}
             yield {'type': 'done', 'data': {'status': 'failed', 'run_id': str(run.id)}}
+
+    def _stop_for_budget(self, run: AgentRun, decision) -> Iterator[Dict[str, Any]]:
+        logger.info('Agent run %s stopped by budget guard: %s', run.id, decision.reason)
+        run.mark_finished('budget_exceeded', error=f'Stopped by spend cap: {decision.reason}')
+        yield {'type': 'error', 'data': {'message': decision.message, 'code': decision.code}}
+        yield {'type': 'done', 'data': {
+            'status': 'budget_exceeded',
+            'run_id': str(run.id),
+            'reason': decision.reason,
+            'prompt_tokens': run.total_prompt_tokens,
+            'completion_tokens': run.total_completion_tokens,
+            'cost_usd': str(run.total_cost_usd),
+        }}
 
     def _run_tool_calls(
         self,

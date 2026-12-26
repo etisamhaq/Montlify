@@ -95,12 +95,20 @@ def _daily_run_limit(user) -> int:
     return int(feature_limit(user, 'agents_daily_runs'))
 
 
+# Runs that ended without a usable result because of our side (a provider
+# error, or the agent never wrote an answer) don't use up the daily limit.
+# Their cost still counts towards the monthly AI budget.
+_FREE_OF_CHARGE_STATUSES = ('failed', 'no_answer')
+
+
 def _daily_run_count(user) -> int:
     """Combined chat + workflow runs the user started today (server day)."""
     from django.utils import timezone
 
     start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    chat_runs = AgentRun.objects.filter(user=user, started_at__gte=start).count()
+    chat_runs = AgentRun.objects.filter(user=user, started_at__gte=start).exclude(
+        status__in=_FREE_OF_CHARGE_STATUSES,
+    ).count()
     workflow_runs = WorkflowRun.objects.filter(user=user, started_at__gte=start).count()
     return chat_runs + workflow_runs
 
@@ -111,7 +119,15 @@ def _agent_create_limit(user) -> int:
 
 
 def _quota_exceeded_response(user):
-    """Return a 429 Response if the user is over their daily run limit, else None."""
+    """Return a 429 Response if the user is over their daily run limit or
+    monthly AI budget, else None."""
+    from accounts.budget import BudgetExceeded, check_budget
+
+    try:
+        check_budget(user)
+    except BudgetExceeded as exc:
+        return Response(exc.detail, status=exc.status_code)
+
     limit = _daily_run_limit(user)
     if _daily_run_count(user) >= limit:
         tier = 'Pro' if _is_pro(user) else 'free'
@@ -280,6 +296,8 @@ class AgentUsageView(APIView):
         run_used = _daily_run_count(u)
         agent_limit = _agent_create_limit(u)
         agent_used = Agent.objects.filter(user=u).count()
+        from accounts.budget import budget_status
+
         return Response({
             'daily_run_limit': run_limit,
             'daily_run_used': run_used,
@@ -287,6 +305,7 @@ class AgentUsageView(APIView):
             'agents_used': agent_used,
             'agents_limit': agent_limit,
             'is_pro': _is_pro(u),
+            **budget_status(u),
         })
 
 

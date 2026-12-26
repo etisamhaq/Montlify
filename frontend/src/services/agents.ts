@@ -79,6 +79,11 @@ export interface AgentUsage {
   agents_used: number;
   agents_limit: number;
   is_pro: boolean;
+  /** Monthly AI budget in USD (agents + tools); null means unlimited. */
+  monthly_budget_usd: string | null;
+  monthly_spend_usd: string;
+  monthly_budget_remaining_usd: string | null;
+  budget_exceeded: boolean;
 }
 
 export interface AgentConversation {
