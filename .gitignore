@@ -123,3 +123,7 @@ prometheus-data/
 .env.production
 # Local MCP client config
 .mcp.json
+
+# Local research notes and reports
+/research_notes/
+/reports/
