@@ -66,6 +66,11 @@ urlpatterns = [
     path('routines/', pv.RoutineListView.as_view(), name='routine-list'),
     path('routines/<uuid:pk>/', pv.RoutineDetailView.as_view(), name='routine-detail'),
     path('routines/<uuid:pk>/run/', pv.RoutineRunNowView.as_view(), name='routine-run'),
+    # Connected accounts (#26)
+    path('connections/', pv.ConnectionListView.as_view(), name='connection-list'),
+    path('connections/google/start/', pv.GoogleConnectStartView.as_view(), name='google-connect-start'),
+    path('connections/google/callback/', pv.GoogleConnectCallbackView.as_view(), name='google-connect-callback'),
+    path('connections/google/', pv.GoogleDisconnectView.as_view(), name='google-disconnect'),
     path('stream/', v.stream_chat, name='stream-chat'),
     path('runs/<uuid:pk>/resume/', v.stream_resume, name='run-resume'),
 ]

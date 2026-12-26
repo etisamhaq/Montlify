@@ -251,7 +251,15 @@ def _allowed_tools_for(user, allowed_tool_names: Optional[List[str]] = None) -> 
         allowed = set(allowed_tool_names)
         # Core (personal-data) tools stay available to every agent.
         tools = [t for t in tools if t.name in allowed or t.core]
-    return [t for t in tools if t.is_available_for(user)]
+    tools = [t for t in tools if t.is_available_for(user)]
+    # Tools from the user's connected accounts (Google, #26), built per user.
+    from ..personal.google import tools_for as connector_tools
+
+    try:
+        tools.extend(connector_tools(user))
+    except Exception:  # noqa: BLE001 - a connector problem must not break the chat
+        logger.exception('Could not load connector tools')
+    return tools
 
 
 NO_ANSWER_TEXT = '[Agent reached max steps without producing a final answer]'

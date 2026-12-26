@@ -477,6 +477,16 @@ JINA_API_KEY = os.getenv('JINA_API_KEY', '')
 AGENTS_ROUTINES_TIME_BUDGET_S = int(os.getenv('AGENTS_ROUTINES_TIME_BUDGET_S', '170'))
 AGENTS_ROUTINES_BATCH = int(os.getenv('AGENTS_ROUTINES_BATCH', '5'))
 
+# Google connector (#26): a Google OAuth "Web application" client created with
+# "Use this client for an AI-powered agent". Leave empty to hide the feature.
+GOOGLE_AGENT_CLIENT_ID = os.getenv('GOOGLE_AGENT_CLIENT_ID', '')
+GOOGLE_AGENT_CLIENT_SECRET = os.getenv('GOOGLE_AGENT_CLIENT_SECRET', '')
+# Defaults to BACKEND_URL + /api/agents/chat/connections/google/callback/
+GOOGLE_AGENT_REDIRECT_URI = os.getenv('GOOGLE_AGENT_REDIRECT_URI', '')
+BACKEND_URL = os.getenv('BACKEND_URL', 'http://localhost:8000')
+# Fernet key for stored connector tokens; derived from SECRET_KEY when empty.
+CONNECTOR_ENCRYPTION_KEY = os.getenv('CONNECTOR_ENCRYPTION_KEY', '')
+
 # Web search for the agent's web_search / research_topic tools and the research
 # app. 'auto' = first configured of tavily, brave, serper; Wikipedia is the
 # always-available fallback.

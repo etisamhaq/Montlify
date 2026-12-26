@@ -109,6 +109,25 @@ Costs are the estimates in `agents/llm.py` and `ToolUsage.cost`; they cover agen
 | `AGENTS_RUN_MAX_SECONDS` | `240` | Wall-clock time one run may take (same behaviour) |
 | `AGENTS_GLOBAL_DAILY_BUDGET_USD` | `5.00` | Circuit breaker: once all users together spend this much today, new agent model calls are refused until tomorrow (UTC). `0` turns it off |
 
+### Personal agents (memory, My Files, routines, connections)
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `AGENTS_MEMORY_PROMPT_MAX_CHARS` | `2500` | Most memory text added to the agent's prompt (newest facts first) |
+| `AGENTS_FILES_MAX_UPLOAD_MB` | `10` | Largest file a user may upload to My Files |
+| `EMBEDDINGS_PROVIDER` | `auto` | `gemini`, `openai`, `jina`, `none` or `auto` (the first with a key). Without one, My Files search is keyword-only |
+| `EMBEDDINGS_DIMENSIONS` | `768` | Vector size requested from the embeddings provider |
+| `GEMINI_API_KEY` / `JINA_API_KEY` | empty | Keys for those embeddings providers (OpenAI uses `OPENAI_API_KEY`) |
+| `AGENTS_ROUTINES_TIME_BUDGET_S` | `170` | Seconds one cron call may spend running due routines (the GitHub Actions curl allows 240) |
+| `AGENTS_ROUTINES_BATCH` | `5` | Most routines run per cron call; the rest run on the next call |
+| `BACKEND_URL` | `http://localhost:8000` | Public backend URL, used to build the Google redirect URI |
+| `GOOGLE_AGENT_CLIENT_ID` / `GOOGLE_AGENT_CLIENT_SECRET` | empty | Google OAuth Web client created with "Use this client for an AI-powered agent". Empty hides Google connections |
+| `GOOGLE_AGENT_REDIRECT_URI` | `BACKEND_URL` + `/api/agents/chat/connections/google/callback/` | Must match the redirect URI registered on the client |
+| `CONNECTOR_ENCRYPTION_KEY` | derived from `SECRET_KEY` | Fernet key for stored OAuth tokens. Changing it (or `SECRET_KEY` when unset) means users reconnect |
+
+Plan limits (Free / Pro): 50 / 500 memory facts, 10 / 200 files with
+400 / 6,000 chunks, 2 / 20 routines (`accounts/entitlements.py`).
+
 ## Web search
 
 | Variable | Default | Purpose |

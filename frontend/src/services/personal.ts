@@ -6,6 +6,8 @@
 import { apiClient } from './api';
 import {
   FileSearchHit,
+  GoogleConnection,
+  GoogleService,
   MemoryCategory,
   MemoryExport,
   MemoryFact,
@@ -58,4 +60,11 @@ export const routinesService = {
   update: (id: string, input: RoutineInput) => apiClient.patch<Routine>(`${BASE}/routines/${id}/`, input),
   remove: (id: string) => apiClient.delete<void>(`${BASE}/routines/${id}/`),
   runNow: (id: string) => apiClient.post<RoutineRunResult>(`${BASE}/routines/${id}/run/`),
+};
+
+export const connectionsService = {
+  list: () => apiClient.get<{ google: GoogleConnection }>(`${BASE}/connections/`),
+  startGoogle: (services: GoogleService[]) =>
+    apiClient.post<{ authorize_url: string }>(`${BASE}/connections/google/start/`, { services }),
+  disconnectGoogle: () => apiClient.delete<void>(`${BASE}/connections/google/`),
 };

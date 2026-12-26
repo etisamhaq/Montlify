@@ -123,3 +123,17 @@ export interface RoutineRunResult {
   reason?: string;
   routine: Routine;
 }
+
+export type GoogleService = 'gmail' | 'calendar' | 'drive';
+
+export interface GoogleConnection {
+  /** The server has a Google OAuth client set up. */
+  configured: boolean;
+  connected: boolean;
+  email: string | null;
+  services: GoogleService[];
+  status: 'active' | 'error' | null;
+  last_error: string | null;
+  connected_at: string | null;
+  available_services: { key: GoogleService; label: string }[];
+}

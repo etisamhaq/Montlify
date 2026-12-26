@@ -1644,3 +1644,38 @@ class Routine(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ConnectedAccount(models.Model):
+    """A user's connection to an outside account (Google, #26).
+
+    Tokens are encrypted at rest (``agents.personal.crypto``). The agent
+    reaches the account only through the provider's own MCP servers, and
+    only with the scopes of the services the user chose.
+    """
+
+    PROVIDER_CHOICES = (('google', 'Google'),)
+    STATUS_CHOICES = (('active', 'Active'), ('error', 'Needs reconnecting'))
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='connected_accounts')
+    provider = models.CharField(max_length=16, choices=PROVIDER_CHOICES)
+    account_email = models.EmailField(blank=True, default='')
+    services = models.JSONField(default=list, blank=True)  # e.g. ['gmail', 'calendar']
+    scopes = models.JSONField(default=list, blank=True)
+    access_token_enc = models.TextField(blank=True, default='')
+    refresh_token_enc = models.TextField(blank=True, default='')
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default='active')
+    last_error = models.CharField(max_length=500, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'agent_connected_accounts'
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'provider'], name='ag_connected_user_provider_uniq'),
+        ]
+
+    def __str__(self):
+        return f'{self.provider}:{self.account_email}'
