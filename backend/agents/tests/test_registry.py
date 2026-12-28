@@ -104,3 +104,34 @@ def test_writing_tool(name, required, options, defaults):
         method.reset_mock()
         assert tool.handler(**required, **options) is method.return_value
         method.assert_called_once_with(**required, **options)
+
+
+@pytest.mark.parametrize(('name', 'category', 'premium', 'required'), [
+    ('build_resume', 'writing', True, ['full_name', 'target_role', 'experience']),
+    ('optimize_linkedin_post', 'seo', False, ['content']),
+    ('generate_itinerary', 'utility', False, ['destination', 'duration', 'budget']),
+])
+def test_generator_registration(name, category, premium, required):
+    tool = registry.get(name)
+    assert tool is not None
+    assert tool.category == category
+    assert tool.is_premium is premium
+
+    schema = tool.to_openai_function()
+    assert schema['type'] == 'function'
+    function = schema['function']
+    assert function['name'] == name
+    assert function['description']
+    parameters = function['parameters']
+    assert parameters['type'] == 'object'
+    assert set(parameters['required']) == set(required)
+    assert set(required) <= parameters['properties'].keys()
+
+    arguments = {key: 'example' for key in required}
+    defaults = {
+        key: prop['default'] for key, prop in parameters['properties'].items() if key not in required
+    }
+    with patch('tools.ai_service.AIService', autospec=True) as service:
+        method = getattr(service.return_value, name)
+        assert tool.handler(**arguments) is method.return_value
+        method.assert_called_once_with(**arguments, **defaults)

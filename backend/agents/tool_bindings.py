@@ -401,6 +401,39 @@ def generate_cover_letter(
 
 
 @register_tool(
+    name='build_resume',
+    description='Build a resume from work experience for a specific role or job posting. Premium.',
+    parameters={
+        'type': 'object',
+        'properties': {
+            'full_name': {'type': 'string'},
+            'target_role': {'type': 'string'},
+            'experience': {'type': 'string'},
+            'education': {'type': 'string', 'default': ''},
+            'skills': {'type': 'string', 'default': ''},
+            'job_description': {'type': 'string', 'default': ''},
+            'style': {
+                'type': 'string',
+                'enum': ['professional', 'creative', 'technical', 'executive', 'entry_level'],
+                'default': 'professional',
+            },
+        },
+        'required': ['full_name', 'target_role', 'experience'],
+    },
+    category='writing',
+    is_premium=True,
+)
+def build_resume(
+    full_name: str, target_role: str, experience: str,
+    education: str = '', skills: str = '', job_description: str = '', style: str = 'professional',
+) -> Any:
+    return _ai().build_resume(
+        full_name=full_name, target_role=target_role, experience=experience,
+        education=education, skills=skills, job_description=job_description, style=style,
+    )
+
+
+@register_tool(
     name='generate_email',
     description='Draft an email with a subject and body for a recipient. Does not send email.',
     parameters={
@@ -480,6 +513,37 @@ def generate_social_media_posts(
 
 
 @register_tool(
+    name='optimize_linkedin_post',
+    description='Rewrite an existing LinkedIn post for a specific goal, such as engagement or lead generation.',
+    parameters={
+        'type': 'object',
+        'properties': {
+            'content': {'type': 'string'},
+            'goal': {
+                'type': 'string',
+                'enum': ['engagement', 'brand_awareness', 'lead_generation', 'thought_leadership', 'networking'],
+                'default': 'engagement',
+            },
+            'tone': {'type': 'string', 'default': 'professional'},
+            'include_hashtags': {'type': 'boolean', 'default': True},
+            'include_cta': {'type': 'boolean', 'default': True},
+            'include_emoji': {'type': 'boolean', 'default': True},
+        },
+        'required': ['content'],
+    },
+    category='seo',
+)
+def optimize_linkedin_post(
+    content: str, goal: str = 'engagement', tone: str = 'professional',
+    include_hashtags: bool = True, include_cta: bool = True, include_emoji: bool = True,
+) -> Any:
+    return _ai().optimize_linkedin_post(
+        content=content, goal=goal, tone=tone,
+        include_hashtags=include_hashtags, include_cta=include_cta, include_emoji=include_emoji,
+    )
+
+
+@register_tool(
     name='generate_ad_copy',
     description='Generate ad copy variations for Google, Facebook, Instagram or LinkedIn. Premium.',
     parameters={
@@ -510,6 +574,36 @@ def generate_ad_copy(
 
 
 # ─── Discovery / utility tools ────────────────────────────────────────────
+
+
+@register_tool(
+    name='generate_itinerary',
+    description='Plan a day-by-day trip to a destination based on the available time, budget and interests.',
+    parameters={
+        'type': 'object',
+        'properties': {
+            'destination': {'type': 'string'},
+            'duration': {'type': 'string'},
+            'budget': {'type': 'string'},
+            'interests': {'type': 'array', 'items': {'type': 'string'}, 'default': []},
+            'group_size': {'type': 'string', 'default': ''},
+            'travel_style': {'type': 'string', 'default': ''},
+            'special_requirements': {'type': 'string', 'default': ''},
+        },
+        'required': ['destination', 'duration', 'budget'],
+    },
+    category='utility',
+)
+def generate_itinerary(
+    destination: str, duration: str, budget: str,
+    interests: Optional[List[str]] = None, group_size: str = '',
+    travel_style: str = '', special_requirements: str = '',
+) -> Any:
+    return _ai().generate_itinerary(
+        destination=destination, duration=duration, budget=budget,
+        interests=interests or [], group_size=group_size,
+        travel_style=travel_style, special_requirements=special_requirements,
+    )
 
 
 @register_tool(
