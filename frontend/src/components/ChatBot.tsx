@@ -12,7 +12,7 @@
  * existing `<ConditionalChatBot/>` slot in `App.tsx`.
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -38,6 +38,7 @@ import { useAuthStore } from '../store/authStore';
 import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import { agentsService, AgentConversation, AgentMessage } from '../services/agents';
 import AssistantPane from './AssistantPane';
+import MessageSources from './agents/MessageSources';
 
 const QUICK_SUGGESTIONS = [
   'Write a 600-word blog post about morning routines',
@@ -505,6 +506,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ message, streaming }) => 
               {message.content || ''}
             </ReactMarkdown>
           )}
+          {message.role === 'assistant' && <MessageSources sources={message.sources} />}
           {streaming && <span className="inline-block ml-1 w-1.5 h-3 align-middle bg-current opacity-70 animate-pulse" />}
         </div>
       </div>

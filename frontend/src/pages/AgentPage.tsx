@@ -32,6 +32,7 @@ import { useAgentChat, ToolInvocation } from '../hooks/useAgentChat';
 import AgentFlow from '../components/agents/AgentFlow';
 import ApprovalCard from '../components/agents/ApprovalCard';
 import SafeMarkdown from '../components/agents/SafeMarkdown';
+import MessageSources from '../components/agents/MessageSources';
 import RunTrace from '../components/agents/RunTrace';
 import {
   agentsService,
@@ -442,6 +443,7 @@ const Bubble: React.FC<{ message: AgentMessage; streaming?: boolean }> = ({ mess
           ) : (
             <SafeMarkdown>{message.content || ''}</SafeMarkdown>
           )}
+          {message.role === 'assistant' && <MessageSources sources={message.sources} />}
           {streaming && <span className="inline-block ml-1 w-1.5 h-3 align-middle bg-current opacity-70 animate-pulse" />}
         </div>
         {message.cost_usd && parseFloat(message.cost_usd) > 0 && !isUser && (

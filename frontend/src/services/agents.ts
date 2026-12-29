@@ -30,10 +30,17 @@ const STREAM_API_URL = process.env.REACT_APP_STREAM_API_URL || API_URL;
 
 export type AgentRole = 'system' | 'user' | 'assistant' | 'tool';
 
+export interface AgentSource {
+  title: string;
+  url: string;
+}
+
 export interface AgentMessage {
   id: string;
   role: AgentRole;
   content: string;
+  /** Derived in the client from search tool results for this answer. */
+  sources?: AgentSource[];
   tool_call_id?: string | null;
   tool_name?: string | null;
   tool_calls?: any[];
