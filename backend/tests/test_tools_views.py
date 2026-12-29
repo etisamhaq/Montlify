@@ -142,6 +142,139 @@ class TestTitleGeneratorView:
         assert resp.status_code == status.HTTP_200_OK
 
 
+@pytest.mark.django_db
+class TestKeywordExtractorView:
+    url = "/api/tools/keyword-extractor/"
+
+    @pytest.fixture(autouse=True)
+    def keyword_tool(self, db):
+        return Tool.objects.create(
+            name="Keyword Extractor", slug="keyword-extractor",
+            description="Extract keywords", category="seo", icon="key",
+        )
+
+    @patch("tools.views.AIService")
+    def test_keyword_extractor_success(self, MockAI, auth_client):
+        mock_extract = MockAI.return_value.extract_keywords
+        mock_extract.return_value = {"keywords": ["django", "testing"]}
+        resp = auth_client.post(self.url, {"text": "Testing Django apps", "max_keywords": 5})
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["result"] == {"keywords": ["django", "testing"]}
+        mock_extract.assert_called_once_with(text="Testing Django apps", max_keywords=5)
+
+    @pytest.mark.parametrize("payload", [
+        {},
+        {"text": ""},
+        {"text": "Testing Django apps", "max_keywords": 4},
+        {"text": "Testing Django apps", "max_keywords": 31},
+    ])
+    @patch("tools.views.AIService")
+    def test_keyword_extractor_invalid_input(self, MockAI, auth_client, payload):
+        resp = auth_client.post(self.url, payload)
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        MockAI.assert_not_called()
+
+    @patch("tools.views.AIService")
+    def test_keyword_extractor_unauthenticated(self, MockAI, api_client):
+        resp = api_client.post(self.url, {"text": "Testing Django apps"})
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+        MockAI.assert_not_called()
+
+
+@pytest.mark.django_db
+class TestToneAnalyzerView:
+    """The tone analyzer is in PREMIUM_TOOL_SLUGS, so it needs a Pro user."""
+    url = "/api/tools/tone-analyzer/"
+
+    @pytest.fixture(autouse=True)
+    def tone_tool(self, db):
+        return Tool.objects.create(
+            name="Tone Analyzer", slug="tone-analyzer",
+            description="Analyze tone", category="writing", icon="smile",
+        )
+
+    @patch("tools.views.AIService")
+    def test_tone_analyzer_success(self, MockAI, pro_auth_client):
+        mock_analyze = MockAI.return_value.analyze_tone
+        mock_analyze.return_value = {"primary_tone": "friendly"}
+        resp = pro_auth_client.post(self.url, {"text": "Thanks so much for your help!"})
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["result"] == {"primary_tone": "friendly"}
+        mock_analyze.assert_called_once_with(text="Thanks so much for your help!")
+
+    @pytest.mark.parametrize("payload", [{}, {"text": ""}, {"text": "a" * 10001}])
+    @patch("tools.views.AIService")
+    def test_tone_analyzer_invalid_input(self, MockAI, pro_auth_client, payload):
+        resp = pro_auth_client.post(self.url, payload)
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        MockAI.assert_not_called()
+
+    @patch("tools.views.AIService")
+    def test_tone_analyzer_unauthenticated(self, MockAI, api_client):
+        resp = api_client.post(self.url, {"text": "Thanks so much for your help!"})
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+        MockAI.assert_not_called()
+
+    @patch("tools.views.AIService")
+    def test_tone_analyzer_free_user_denied(self, MockAI, auth_client):
+        resp = auth_client.post(self.url, {"text": "Thanks so much for your help!"})
+        assert resp.status_code == status.HTTP_403_FORBIDDEN
+        MockAI.assert_not_called()
+
+
+@pytest.mark.django_db
+class TestMetaDescriptionGeneratorView:
+    url = "/api/tools/meta-description-generator/"
+
+    @pytest.fixture(autouse=True)
+    def meta_description_tool(self, db):
+        return Tool.objects.create(
+            name="Meta Description Generator", slug="meta-description-generator",
+            description="Generate meta descriptions", category="seo", icon="search",
+        )
+
+    @patch("tools.views.AIService")
+    def test_meta_description_success(self, MockAI, auth_client):
+        mock_generate = MockAI.return_value.generate_meta_description
+        mock_generate.return_value = {"descriptions": ["Light shoes for every run."]}
+        resp = auth_client.post(
+            self.url,
+            {
+                "content": "A page about running shoes",
+                "keywords": ["running", "shoes"],
+                "tone": "casual",
+                "target_length": 140,
+            },
+            format="json",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        assert resp.data["result"] == {"descriptions": ["Light shoes for every run."]}
+        mock_generate.assert_called_once_with(
+            content="A page about running shoes",
+            keywords=["running", "shoes"],
+            tone="casual",
+            target_length=140,
+        )
+
+    @pytest.mark.parametrize("payload", [
+        {},
+        {"content": "A page about running shoes", "tone": "angry"},
+        {"content": "A page about running shoes", "target_length": 119},
+        {"content": "A page about running shoes", "target_length": 161},
+    ])
+    @patch("tools.views.AIService")
+    def test_meta_description_invalid_input(self, MockAI, auth_client, payload):
+        resp = auth_client.post(self.url, payload, format="json")
+        assert resp.status_code == status.HTTP_400_BAD_REQUEST
+        MockAI.assert_not_called()
+
+    @patch("tools.views.AIService")
+    def test_meta_description_unauthenticated(self, MockAI, api_client):
+        resp = api_client.post(self.url, {"content": "A page about running shoes"})
+        assert resp.status_code == status.HTTP_401_UNAUTHORIZED
+        MockAI.assert_not_called()
+
+
 # ── Document CRUD ──────────────────────────────────────────────────
 
 @pytest.mark.django_db
