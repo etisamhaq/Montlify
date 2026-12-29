@@ -15,6 +15,7 @@ import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   agentsService,
   AgentMessage,
+  AgentSource,
   AgentStreamEvent,
   PendingApproval,
   StreamSubscription,
@@ -57,6 +58,8 @@ interface ChatState {
   messages: AgentMessage[];
   /** The token-streamed buffer for the *currently-arriving* assistant turn. */
   streamingText: string;
+  /** Search results awaiting the final answer, across tool rounds and approvals. */
+  pendingSources: AgentSource[];
   /** Tools called during the current turn (cleared on next turn). */
   toolInvocations: ToolInvocation[];
   /** Visual-flow timeline for the current turn. */
@@ -93,6 +96,7 @@ const initialState: ChatState = {
   incognito: false,
   messages: [],
   streamingText: '',
+  pendingSources: [],
   toolInvocations: [],
   flowSteps: [],
   availableTools: [],
@@ -146,6 +150,56 @@ function humanizeStreamError(raw: string): string {
   return text;
 }
 
+function addSearchSources(current: AgentSource[], name: string | null | undefined, raw: unknown) {
+  if (name !== 'web_search' && name !== 'research_topic') return current;
+  // History stores JSON, with external content wrapped by model_view_of_result.
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return current;
+    }
+  }
+  if (!raw || typeof raw !== 'object') return current;
+  const data = raw as Record<string, unknown>;
+  const payload = (data.untrusted_content ? data.result : data) as Record<string, unknown> | null;
+  const rows = name === 'web_search' ? payload?.results : payload?.sources;
+  if (!Array.isArray(rows)) return current;
+
+  const sources = [...current];
+  for (const row of rows) {
+    if (typeof row?.url !== 'string') continue;
+    try {
+      const url = new URL(row.url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
+      if (url.username || url.password) continue;
+      if (sources.some((source) => source.url === url.href)) continue;
+      const title = typeof row.title === 'string' ? row.title.trim() : '';
+      sources.push({ url: url.href, title: title || 'Untitled page' });
+    } catch {
+      // Skip malformed URLs without dropping other search results.
+    }
+  }
+  return sources;
+}
+
+function restoreSearchSources(history: AgentMessage[]) {
+  let pendingSources: AgentSource[] = [];
+  const messages = history.map((message) => {
+    if (message.role === 'user') pendingSources = [];
+    if (message.role === 'tool' && !message.is_error) {
+      pendingSources = addSearchSources(pendingSources, message.tool_name, message.content);
+    }
+    if (message.role === 'assistant' && !message.tool_calls?.length && pendingSources.length) {
+      const sources = pendingSources;
+      pendingSources = [];
+      return { ...message, sources };
+    }
+    return message;
+  });
+  return { messages, pendingSources };
+}
+
 function reducer(state: ChatState, action: Action): ChatState {
   switch (action.type) {
     case 'reset':
@@ -159,7 +213,7 @@ function reducer(state: ChatState, action: Action): ChatState {
         ...initialState,
         conversationId: action.conversationId,
         conversationTitle: action.title,
-        messages: action.messages,
+        ...restoreSearchSources(action.messages),
         incognito: !!action.incognito,
       };
     case 'set_incognito':
@@ -170,6 +224,7 @@ function reducer(state: ChatState, action: Action): ChatState {
         ...state,
         messages: [...state.messages, action.tempMessage],
         streamingText: '',
+        pendingSources: [],
         toolInvocations: [],
         flowSteps: [],
         availableTools: [],
@@ -272,6 +327,9 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
               id: data.message_id || `tmp-${Date.now()}`,
               role: 'assistant' as const,
               content: state.streamingText,
+              ...(!data.has_tool_calls && state.pendingSources.length
+                ? { sources: state.pendingSources }
+                : {}),
               created_at: new Date().toISOString(),
               prompt_tokens: prompt,
               completion_tokens: completion,
@@ -279,6 +337,7 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
             },
           ],
           streamingText: '',
+          pendingSources: data.has_tool_calls ? state.pendingSources : [],
           status: data.has_tool_calls ? 'thinking' : state.status,
         };
       }
@@ -319,6 +378,9 @@ function applyEvent(state: ChatState, event: AgentStreamEvent): ChatState {
       };
       return {
         ...state,
+        pendingSources: data.error
+          ? state.pendingSources
+          : addSearchSources(state.pendingSources, data.name, data.result),
         toolInvocations: state.toolInvocations.map((t) =>
           t.id === data.id
             ? { ...t, result: data.result, duration_ms: data.duration_ms, error: data.error }

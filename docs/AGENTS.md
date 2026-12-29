@@ -81,6 +81,9 @@ end-to-end so you can extend, debug, and operate it confidently.
 
 The frontend (`useAgentChat`) consumes the SSE event stream, applies events
 to a reducer, and renders messages, in-flight tool cards, and live tokens.
+When a turn uses `web_search` or `research_topic`, the final answer includes
+a numbered list of source links and their domains. Both chat views rebuild
+the list from saved tool messages when a conversation is reopened.
 
 ---
 

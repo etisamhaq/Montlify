@@ -6,8 +6,10 @@
  * the events correctly.
  */
 
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { render, renderHook, act, screen, waitFor } from '@testing-library/react';
+import MessageSources from '../components/agents/MessageSources';
 import { useAgentChat } from '../hooks/useAgentChat';
+import { agentsService } from '../services/agents';
 
 function frame(type: string, data: any) {
   return `data: ${JSON.stringify({ type, data })}\n\n`;
@@ -94,6 +96,84 @@ test('records a tool round-trip then a final assistant turn', async () => {
 
   expect(result.current.messages.length).toBe(2);
   expect(result.current.messages[1].content).toBe('Done');
+});
+
+test('attaches safe, distinct search sources to the final answer of just that turn', async () => {
+  const first = { title: 'First', url: 'https://example.org/one' };
+  const second = { title: 'Second', url: 'https://example.org/two' };
+  const stream = makeReadableStream([
+    frame('tool_result', {
+      name: 'web_search',
+      result: {
+        results: [{ ...first, snippet: 'omit' }, null, { url: 'bad url' }, { url: 'data:text/html,x' }],
+      },
+    }),
+    frame('token', { delta: 'Checking…' }),
+    frame('message_end', { message_id: 'progress', has_tool_calls: true }),
+    frame('tool_result', {
+      name: 'research_topic',
+      result: { sources: [first, { ...second, id: 2 }] },
+    }),
+    frame('token', { delta: 'Answer' }),
+    frame('message_end', { message_id: 'answer', has_tool_calls: false }),
+    frame('done', { status: 'completed' }),
+  ]);
+  const followUp = makeReadableStream([
+    frame('tool_result', { name: 'web_search', error: true, result: { results: [first] } }),
+    frame('tool_result', { name: 'other_tool', result: { sources: [second] } }),
+    frame('token', { delta: 'No search' }),
+    frame('message_end', { message_id: 'next', has_tool_calls: false }),
+    frame('done', { status: 'completed' }),
+  ]);
+  (global.fetch as jest.Mock)
+    .mockResolvedValueOnce({ ok: true, body: stream })
+    .mockResolvedValueOnce({ ok: true, body: followUp });
+
+  const { result } = renderHook(() => useAgentChat());
+  act(() => result.current.sendMessage('Look it up'));
+  await waitFor(() => expect(result.current.status).toBe('idle'));
+  expect(result.current.messages[1]).not.toHaveProperty('sources');
+  expect(result.current.messages[2]).toMatchObject({ content: 'Answer', sources: [first, second] });
+  const { rerender } = render(<MessageSources sources={result.current.messages[2].sources} />);
+  expect(screen.getByRole('list', { name: 'Sources' }).tagName).toBe('OL');
+  const links = screen.getAllByRole('link');
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([first.url, second.url]);
+  expect(links[0]).toHaveTextContent('example.org');
+  expect(links[0]).toHaveAttribute('target', '_blank');
+  expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer nofollow');
+
+  act(() => result.current.sendMessage('Thanks'));
+  await waitFor(() => expect(result.current.status).toBe('idle'));
+  expect(result.current.messages[4]).not.toHaveProperty('sources');
+  rerender(<MessageSources sources={result.current.messages[4].sources} />);
+  expect(screen.queryByText('Sources')).toBeNull();
+});
+
+test('restores sources from saved tool messages, skipping incomplete JSON', async () => {
+  const source = { title: 'Report', url: 'https://example.org/report' };
+  const content = JSON.stringify({ untrusted_content: true, result: { sources: [source] } });
+  const created_at = '2026-01-01T00:00:00Z';
+  const load = jest.spyOn(agentsService, 'getConversation').mockResolvedValue({
+    id: 'saved',
+    title: 'Saved',
+    is_archived: false,
+    created_at,
+    updated_at: created_at,
+    last_message_at: created_at,
+    messages: [
+      { id: '1', role: 'tool', tool_name: 'web_search', content: '{"results":', created_at },
+      { id: '2', role: 'tool', tool_name: 'research_topic', content, created_at },
+      { id: '3', role: 'assistant', content: 'Answer', created_at },
+    ],
+  });
+  const approvals = jest.spyOn(agentsService, 'listApprovals').mockResolvedValue({ results: [] });
+  try {
+    const { result } = renderHook(() => useAgentChat({ conversationId: 'saved' }));
+    await waitFor(() => expect(result.current.messages[2]?.sources).toEqual([source]));
+  } finally {
+    approvals.mockRestore();
+    load.mockRestore();
+  }
 });
 
 test('stream errors put the hook into error state', async () => {
